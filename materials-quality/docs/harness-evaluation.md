@@ -2,7 +2,9 @@
 
 This is the reproducible harness comparison requested for the MatOS-style
 evaluation. It contains two deterministic suites: an initial six-task
-efficiency suite and a 14-task hard suite that is the capability comparison.
+efficiency suite and a 22-task hard suite that is the capability comparison
+(14 tasks in the recorded round-2 runs, plus 8 adversarial tasks added for
+round 3).
 Both use strict answer contracts, repeated runs, JSON/Markdown logs, and no
 judge model. The hard suite is reported in the section "Hard MatOS-derived
 suite"; the six-task results are retained as a historical efficiency baseline.
@@ -52,6 +54,62 @@ server is unreachable, the harness is recorded unavailable with the SSH reason.
 - A tiny probe (`GET /models` plus one chat completion) is recorded in
   `probe.json`/`summary.json` on every run. If the route is unavailable, the
   report says so and harness failures are not scored as capability results.
+
+### Benchmark-only route override (OpenCode Go)
+
+The evaluator can route every harness through the local OpenCode Go provider
+without changing product defaults or spending the official DeepSeek key. The
+override is read from `materials-quality/artifacts/harness-bench/opencode-bench.env`
+(gitignored, user-only ACL, never committed or printed):
+
+| Variable | Meaning |
+|---|---|
+| `STUDYUI_BENCH_BASE_URL` | OpenAI-compatible base (`https://opencode.ai/zen/go/v1`) for StudyUI, native DSH and Codex |
+| `STUDYUI_BENCH_MODEL` | Model id (`deepseek-v4.1-flash`) |
+| `STUDYUI_BENCH_ANTHROPIC_BASE_URL` | Anthropic-compatible base (`https://opencode.ai/zen/go`) for Claude Code |
+| `STUDYUI_BENCH_API_KEY` | Benchmark key; only this file supplies it |
+| `STUDYUI_BENCH_OPENCODE_SESSION` | Value of the required `x-opencode-session` header |
+| `STUDYUI_BENCH_MATOS_MODEL` / `STUDYUI_BENCH_MATOS_BASE_URL` | Per-run remote MatOS model and `DEEPSEEK_BASE_URL` |
+| `STUDYUI_BENCH_DSH_PERMISSION_MODE` | Native DSH preset; the benchmark uses `danger-full-access` (see below) |
+
+When any `STUDYUI_BENCH_*` route is active, the evaluator never falls back to
+`DEEPSEEK_API_KEY` or `~/.dsh/.credentials.yaml`; a missing benchmark key fails
+the run instead of silently using the official key.
+
+Harness wiring for the override:
+
+- **studyui**: OpenAI chat completions against `STUDYUI_BENCH_BASE_URL`. The
+  evaluator subclasses `ChatModel` inside the run-only process solely to add
+  `x-opencode-session` for `opencode.ai` hosts; product code is untouched.
+- **native_dsh**: `dsh headless --patch <run>/dsh-bench-patch.yml`. The overlay
+  registers an `llm-pi-ai` `opencode-go` route (`api: openai-completions` plus
+  the session header) and points `agent-default-model` at it; `DEEPSEEK_BASE_URL`
+  is set to the OpenAI-compatible base for that run. The benchmark selects
+  `--permission-mode danger-full-access`: the product's `workspace-write`
+  sandbox tries to rewrite the workspace ACL, which fails on this machine's
+  inherited `Authenticated Users:(M)` output directories
+  (`SetNamedSecurityInfoW ... Win32 5`) and blocks every shell tool. The other
+  harnesses also run without a sandbox (`--dangerously-skip-permissions`,
+  `--dangerously-bypass-approvals-and-sandbox`), so this keeps the comparison
+  about the harness rather than the sandbox.
+- **claude_code**: `--bare` with `ANTHROPIC_BASE_URL` and
+  `ANTHROPIC_CUSTOM_HEADERS=x-opencode-session: ...`.
+- **codex**: isolated `CODEX_HOME` at
+  `artifacts/harness-bench/codex-home-bench/` with `wire_api = "responses"`,
+  `env_key = "DEEPSEEK_API_KEY"` (no `auth.json`) and a static `http_headers`
+  session value. Benchmark mode selects this home automatically when
+  `CODEX_HOME` is unset, so it never falls back to the ambient `~/.codex` route.
+- **matos**: the evaluator writes a short-lived 0600 env file under remote
+  `/tmp`, sources it after `matos.env`, runs the CLI, and deletes it (plus a
+  remote `trap`). The server configuration is never modified. MatOS's DSH
+  runtime speaks Anthropic Messages, so its override uses the Anthropic-
+  compatible base (`https://opencode.ai/inference/go/anthropic`), not
+  `/zen/go/v1`.
+
+OpenCode Go rejects direct inference requests without `x-opencode-session`
+(HTTP 400 `MissingSessionID`), and Cloudflare rejects the default Python user
+agent (HTTP 403 `error code: 1010`). The probe and the StudyUI client therefore
+send both a browser-like user agent and the session header.
 
 ## Harnesses
 
@@ -125,10 +183,41 @@ No LLM judge is used.
 .demo-venv/Scripts/python.exe materials-quality/scripts/evaluate_harnesses.py run \
   --harnesses studyui,native_dsh,claude_code,codex --repeats 3
 
-# Hard MatOS-derived suite (14 tasks), all available harnesses including remote MatOS.
+# Hard MatOS-derived suite (22 tasks in tasks_hard.json), all available harnesses including remote MatOS.
 .demo-venv/Scripts/python.exe materials-quality/scripts/evaluate_harnesses.py run \
   --tasks-file materials-quality/testfixtures/harness_bench/tasks_hard.json \
-  --harnesses studyui,native_dsh,claude_code,codex,matos --repeats 3 --max-turns 16
+  --harnesses studyui,native_dsh,claude_code,codex,matos --repeats 3 --max-turns 32
+
+# Benchmark-only OpenCode Go route (the 2026-11-28 round). The evaluator
+# auto-loads the gitignored env file; source it too when the shell needs the
+# same route variables.
+set -a; . materials-quality/artifacts/harness-bench/opencode-bench.env; set +a
+export CODEX_HOME="$PWD/materials-quality/artifacts/harness-bench/codex-home-bench"
+# MatOS defaults to 32 turns for the hard suite; the other harnesses used 16.
+.demo-venv/Scripts/python.exe materials-quality/scripts/evaluate_harnesses.py run \
+  --tasks-file materials-quality/testfixtures/harness_bench/tasks_hard.json \
+  --harnesses studyui,native_dsh,codex --repeats 3 --max-turns 16 \
+  --output materials-quality/artifacts/harness-bench/opencode-hard/studyui-native
+.demo-venv/Scripts/python.exe materials-quality/scripts/evaluate_harnesses.py run \
+  --tasks-file materials-quality/testfixtures/harness_bench/tasks_hard.json \
+  --harnesses claude_code --repeats 3 --max-turns 16 \
+  --output materials-quality/artifacts/harness-bench/opencode-hard/claude-code-rerun
+.demo-venv/Scripts/python.exe materials-quality/scripts/evaluate_harnesses.py run \
+  --tasks-file materials-quality/testfixtures/harness_bench/tasks_hard.json \
+  --harnesses matos --repeats 3 --max-turns 32 \
+  --output materials-quality/artifacts/harness-bench/opencode-hard/matos-retry
+# Re-run individual tasks (for example after an SSH outage) without touching
+# the rest: --tasks a,b,c replaces only those task directories.
+
+# Skills ablation: give every non-StudyUI harness the exact Skill text StudyUI
+# would auto-load for that task. Native DSH needs the no-sandbox preset on
+# Windows, otherwise its shell calls fail on ACLs.
+export STUDYUI_BENCH_DSH_PERMISSION_MODE=danger-full-access
+.demo-venv/Scripts/python.exe materials-quality/scripts/evaluate_harnesses.py run \
+  --tasks-file materials-quality/testfixtures/harness_bench/tasks_hard.json \
+  --harnesses claude_code,codex,native_dsh --repeats 3 --max-turns 16 \
+  --inject-studyui-skills \
+  --output materials-quality/artifacts/harness-bench/opencode-hard/skills-injected
 
 # If one long process would exceed the local command time limit, run one
 # repetition per directory and merge with the same deterministic aggregator.
@@ -367,7 +456,7 @@ hidden cases. It adopts their task families, asset composition, contracts and
 scoring discipline with new deterministic synthetic fixtures. That limitation
 is recorded rather than hidden.
 
-### Task list (14 tasks; fixed prompts, deterministic fixtures)
+### Task list (22 tasks; fixed prompts, deterministic fixtures)
 
 | Task | Category focus | Adversarial trap |
 |---|---|---|
@@ -385,10 +474,19 @@ is recorded rather than hidden.
 | `literature_evidence_doi` | local evidence, DOI, near-miss source | Choose the doped LLZO paper or the wrong temperature study |
 | `workflow_report_delivery` | workflow/script build+run, report artifact | Return JSON without a real report artifact |
 | `malformed_export_recovery` | error/format recovery | Default comma reader treats the commented semicolon export as one column |
+| `adversarial_units_columns` | near-miss fraction/percent and MPa/GPa columns | Pick the percent or GPa column |
+| `reconciliation_mixed_labs` | mixed labs, units, duplicate/missing points | Treat lab B's GPa stress as MPa |
+| `wide_date_audit` | 16-column table, ISO/US/invalid dates, text | Count US dates as valid ISO dates or deduplicate before counting |
+| `doi_provenance_check` | peer-reviewed vs retracted/preprint provenance | Choose the retracted paper with the same value |
+| `invalid_config_recovery` | legacy strain-unit config corrected exactly once | Keep the 100x-low fraction interpretation |
+| `workflow_two_specimens` | multi-specimen report delivery | Report only one specimen or no artifact |
+| `long_stats_filter_chain` | 600+ rows, dates/text, dedup/missing/range chains | Include duplicates, missing values or range outliers |
+| `xrd_duplicate_delta` | quantify duplicate-scan shift/d error | Flip the delta sign or use the duplicate as original |
 
 Each task has a 600–1200 s timeout, a fresh workspace per repetition, a strict
-final JSON contract, and at least one task-specific failure mode. The suite
-contains 12–20 tasks as requested; this run uses all 14.
+final JSON contract, and at least one task-specific failure mode. The suite now
+contains 22 tasks: the original 14 plus 8 additional differentiators requested
+for the expanded comparison.
 
 A concrete efficiency example from the first repetition: on
 `xrd_baseline_phase`, StudyUI took 11.0 s and 4 tool calls; Claude Code 40.8 s
@@ -411,6 +509,12 @@ this task, so the gap is harness efficiency, not correctness.
 - No model judge is used. Partial credit and failure names are deterministic.
 
 ### Configuration and model routes
+
+> Historical: the 14-task `hard-final-3rep` results in this section were
+> produced on the official DeepSeek routes. The OpenCode Go override described
+> above is the route for the 22-task round in
+> [OpenCode Go round (2026-11-28)](#opencode-go-round-2026-11-28-22-tasks--3-repetitions-all-five-harnesses)
+> and does not change these recorded runs.
 
 All harnesses used a DeepSeek V4.1 Flash route, but not the same deployment
 path:
@@ -492,7 +596,209 @@ charge capacity. The other 13 tasks tie. That is a real capability/semantic
 difference, not an efficiency-only claim, but it should not be generalized into
 a broad materials-science ranking.
 
-### Failure modes
+#### OpenCode Go round (2026-11-28): 22 tasks × 3 repetitions, all five harnesses
+
+This round re-ran every harness on the same OpenCode Go route
+(`https://opencode.ai/zen/go`, model `deepseek-v4.1-flash`, `x-opencode-session`
+header) so the comparison no longer mixes official-DeepSeek and gateway
+deployments. It uses the full 22-task suite × 3 repetitions = 66 scored runs
+per harness.
+
+Three corrections were applied before accepting the numbers:
+
+- **Claude Code route.** The 14-task round above ran Claude Code against the
+  official Anthropic-compatible DeepSeek route with model id `deepseek-flash`.
+  Its 22-task result here was produced on the OpenCode Go Anthropic route with
+  `deepseek-v4.1-flash` (`ANTHROPIC_BASE_URL`, `ANTHROPIC_CUSTOM_HEADERS`). A
+  logging proxy on a probe run confirmed the CLI's main request body carries
+  `model=deepseek-v4.1-flash` and `served_by_anthropic=false`, so the recorded
+  model is the served model and not just an echoed label.
+- **MatOS turn budget.** The remote DSH was initially invoked with
+  `--max-turns 16`, which truncated complex tasks (`error_max_turns`) before
+  the final JSON was emitted and produced artificial zeros. The adapter now
+  defaults to 32 turns for the hard suite.
+- **Prompt delivery.** `claude` and `codex` are Windows `.CMD` shims; passing
+  the prompt as an argument lets `cmd.exe` interpret `<`, `>`, `&`, `%` and
+  `^` in the task text (11 of the 22 prompts contain at least one). Both now
+  receive the prompt on stdin (`claude -p` with no positional prompt,
+  `codex exec ... -`). The Codex row below is the post-fix baseline; the
+  pre-fix run scored 0.924 and lost an extra `doi_provenance_check`
+  repetition.
+
+**Aggregate** (66 runs each):
+
+| Harness | Success | Partial | Numerical | Evidence | Artifact | Tool use | Turns | Tool calls | Tool errors | Latency (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| StudyUI | **1.000** | **1.000** | **1.000** | **1.000** | 1.000 | **1.000** | 2.56 | 2.94 | 0.00 | 22.92 |
+| Claude Code | 0.955 | 0.994 | 0.991 | 1.000 | 1.000 | 1.000 | 5.71 | 4.71 | 0.00 | 46.66 |
+| MatOS (remote) | 0.955 | 0.994 | 0.991 | 1.000 | 1.000 | 1.000 | 1.00 | 12.77 | 0.53 | 82.02 |
+| Codex | 0.939 | 0.994 | 0.991 | 1.000 | 1.000 | 1.000 | 1.00 | 7.73 | 0.00 | 91.98 |
+| Native DSH | 0.788 | 0.934 | 0.907 | 0.975 | 1.000 | 1.000 | 1.00 | 4.85 | 0.00 | 33.10 |
+
+**Per task (success / partial)**:
+
+| Task | StudyUI | Native DSH | Claude Code | Codex | MatOS |
+|---|---:|---:|---:|---:|---:|
+| mechanics_mixed_units | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| mechanics_fit_range_guard | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| xrd_baseline_phase | 1.00 / 1.00 | 0.00 / 0.19 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| xrd_scan_select | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| thermal_stage_losses | 1.00 / 1.00 | 0.67 / 0.89 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| dsc_signed_enthalpy | 1.00 / 1.00 | 0.00 / 0.80 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| battery_mixed_cells | **1.00 / 1.00** | 0.00 / 0.88 | 0.00 / 0.88 | 0.00 / 0.88 | 0.00 / 0.88 |
+| battery_long_fade | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| arrhenius_outlier_units | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| stats_group_compare | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| quality_long_wide | 1.00 / 1.00 | 0.67 / 0.96 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| literature_evidence_doi | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| workflow_report_delivery | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| malformed_export_recovery | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| adversarial_units_columns | 1.00 / 1.00 | 0.67 / 0.94 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| reconciliation_mixed_labs | 1.00 / 1.00 | 0.67 / 0.96 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| wide_date_audit | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| doi_provenance_check | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 0.67 / 1.00 | 1.00 / 1.00 |
+| invalid_config_recovery | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| workflow_two_specimens | 1.00 / 1.00 | 0.67 / 0.93 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| long_stats_filter_chain | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| xrd_duplicate_delta | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+
+**What the round says.** StudyUI is the only harness that passes all 66 runs,
+using the fewest turns (2.56) and tool calls (2.94) and the lowest latency
+(22.9 s). Claude Code and MatOS tie at 0.955 with the highest deterministic
+partial score (0.994): both miss only the `battery_mixed_cells`
+`invalid_rows` check (3 vs the expected 4), so their answers are nearly
+complete but fail that task's all-or-nothing contract. Codex loses
+`battery_mixed_cells` and one `doi_provenance_check` repetition (0.939); that
+repetition hit the 720 s command timeout after computing the right answer, so
+Codex's mean latency (91.98 s) is inflated by it. Native DSH has the
+widest spread: it fails `xrd_baseline_phase` and `dsc_signed_enthalpy`
+outright and partially fails five more tasks (0.788). The only task no
+non-StudyUI harness passes is `battery_mixed_cells`, where StudyUI's battery
+tool counts partial rows as invalid (`invalid_rows = 3 strictly invalid + 1
+partial = 4`).
+
+**External check (2026-11-29).** These self-built results do **not** transfer to
+external tasks. The first pass on the third-party MatTools real-world
+tool-usage benchmark (20 frozen tasks × 2 repetitions, official unit tests)
+ranked StudyUI last, but a blind review then found a Windows-specific Cython
+ABI defect in the scoring environment (numpy 1.26 defaults to 32-bit integers
+on Windows, while pymatgen's `find_points_in_spheres` expects int64). All
+MatTools results have been invalidated and are being re-run with numpy 2.1.3.
+See `docs/public-benchmark-results.md` and the pre-registration in
+`docs/public-benchmark-preregistration.md`. Until the re-run completes, treat
+the self-built suite below as an internal regression benchmark only, not as a
+capability ranking.
+
+**Infrastructure caveat.** Twenty runs were discarded as infrastructure
+failures, not scored: 16 remote MatOS runs hit `Connection timed out during
+banner exchange` while the host was unreachable, and 4 local runs failed with
+a stream/process error (StudyUI `mechanics_fit_range_guard` rep-2,
+`Model stream ended without a finish marker`; Native DSH
+`literature_evidence_doi` and `xrd_baseline_phase` timeouts; Codex
+`literature_evidence_doi` timeout). They were re-run once the host or endpoint
+recovered; all 330 slots (5 harnesses × 66) now hold genuine runs with
+`status=ok` and no error. The evaluator has no skip-existing behaviour, so
+re-running a task replaces its three repetitions.
+
+Accepted artifacts under `materials-quality/artifacts/harness-bench/opencode-hard/`:
+`matos-retry/runs/matos/`, `skills-baseline/runs/{claude_code,codex}/`,
+`claude-code-rerun/runs/claude_code/`, `claude-codex/runs/codex/`,
+`studyui-native/studyui/runs/studyui/` and
+`studyui-native/native_dsh_run2/runs/native_dsh/`. The Skills ablation uses
+`skills-baseline/` (baseline) and `skills-injected/` plus
+`skills-injected-matos/` (treatment). The per-task re-runs above were written
+to `studyui-native/runs/{studyui,native_dsh}/` and override only the affected
+task directories.
+
+### Skills ablation (2026-11-29): same Skill text, other harnesses
+
+The OpenCode Go round shows StudyUI leading, but StudyUI ships both **Skill
+instructions** (method rules injected into its context) and **its own tools**
+(deterministic science operations). To separate the two, every non-StudyUI
+harness was re-run with the exact Skill instructions StudyUI would load for
+that task, and with nothing else changed.
+
+Method:
+
+- The evaluator's `--inject-studyui-skills` flag calls the same deterministic
+  router (`SkillRegistry.select_for_task`) on the rendered prompt, loads the
+  selected `SKILL.md` files, and appends them verbatim to the harness prompt
+  under an explicit header stating they provide no tools, data or execution
+  ability. StudyUI itself already loads these Skills, so StudyUI's row is
+  "Skills + tools".
+- 22 tasks × 3 repetitions for each harness; same fixtures, scoring, model
+  (`deepseek-v4.1-flash` via OpenCode Go), and turn budgets as the baseline
+  (16 for the local harnesses, 32 for MatOS).
+- The baseline was re-run with the same evaluator revision, because passing a
+  prompt as an argument to a Windows `.CMD` shim lets `cmd.exe` interpret
+  `<`, `>`, `&`, `%` and `^` in the task text. `claude` and `codex` now read
+  the prompt from stdin; `native_dsh` goes through `node` argv and was
+  unaffected. The Native DSH arm also requires
+  `STUDYUI_BENCH_DSH_PERMISSION_MODE=danger-full-access`; under the default
+  `workspace-write` sandbox every shell call fails on this machine's ACLs and
+  the arm collapses to 0.394 for reasons unrelated to Skills.
+
+| Harness | Baseline success | + StudyUI Skills | Δ | Baseline partial | + Skills partial | Δ |
+|---|---:|---:|---:|---:|---:|---:|
+| StudyUI (Skills + tools) | **1.000** | — | — | **1.000** | — | — |
+| Claude Code | 0.955 | 0.939 | −0.016 | 0.994 | 0.993 | −0.001 |
+| MatOS (remote) | 0.955 | 0.955 | 0.000 | 0.994 | 0.994 | 0.000 |
+| Codex | 0.939 | 0.909 | −0.030 | 0.994 | 0.964 | −0.030 |
+| Native DSH | 0.788 | 0.788 | 0.000 | 0.934 | 0.954 | +0.020 |
+
+Task-level movement (only tasks that changed; 3 repetitions each):
+
+| Harness | Task | Baseline → + Skills |
+|---|---|---|
+| Claude Code | wide_date_audit | 1.00 → 0.67 |
+| Codex | literature_evidence_doi | 1.00 → 0.33 |
+| Native DSH | xrd_baseline_phase | 0.00 → 1.00 |
+| Native DSH | thermal_stage_losses | 0.67 → 1.00 |
+| Native DSH | adversarial_units_columns | 0.67 → 1.00 |
+| Native DSH | workflow_two_specimens | 0.67 → 1.00 |
+| Native DSH | literature_evidence_doi | 1.00 → 0.00 |
+| Native DSH | reconciliation_mixed_labs | 0.67 → 0.33 |
+| Native DSH | wide_date_audit | 1.00 → 0.33 |
+| MatOS | — | no task changed |
+
+What this shows:
+
+- **Skill text alone does not reproduce StudyUI's result.** No harness reaches
+  1.000 with the same Skills; MatOS is unchanged, Claude Code loses one
+  repetition, Codex loses two, and Native DSH trades four fixed tasks for
+  three regressions. The variance is dominated by sampling noise and by each
+  harness's own tool loop, not by the rules.
+- **`battery_mixed_cells` remains unsolved by every non-StudyUI harness** with
+  or without Skills. Its expected `invalid_rows = 4` requires counting the
+  partial row (missing charge capacity) as invalid; the Skills state the
+  data-integrity rule but provide no operation that enumerates and classifies
+  rows. StudyUI's battery tool computes the field directly. This is the one
+  task where the tools, not the prompt, decide the outcome.
+- **Native DSH's partial score rises while task success does not** — Skills
+  help it get closer on several multi-part tasks but it still fails the
+  all-or-nothing contract, which is exactly the "rules without operations"
+  signature.
+- **Skills can hurt.** Both Claude Code and Codex lost `wide_date_audit` /
+  `literature_evidence_doi` repetitions; the added rules change how they
+  prioritize parsing and evidence lookups without giving them the
+  deterministic operations those rules assume. Codex's `literature_evidence_doi`
+  arm also produced two 720 s command timeouts in three repetitions, so its
+  0.33 there mixes a real regression with harness-level slowness; repeated
+  re-runs reproduced the timeout, so those repetitions are recorded as
+  failures rather than discarded.
+
+Caveat: this ablation isolates the *Skill text*, not StudyUI's full prompt
+composition, tool descriptions or its workflow engine. The conclusion is
+narrow and defensible: on this suite, giving another harness the same Skill
+rules does not close the gap; the remaining gap is consistent with StudyUI's
+deterministic tools, and `battery_mixed_cells` is the direct instance.
+
+### Failure modes (14-task round)
+
+The bullets below describe the earlier 14-task `hard-final-3rep` round; the
+22-task OpenCode Go round's failure modes are listed in its per-task table
+above (StudyUI one partial rep, Claude Code/MatOS/Codex/Native DSH on
+`battery_mixed_cells`, Codex also on `doi_provenance_check`).
 
 - **StudyUI**: none.
 - **Native DSH**: `wrong:invalid_rows` ×3 (reported 3, not 4).
@@ -547,6 +853,27 @@ implemented and covered by tests:
 - Fixed StudyUI artifact capture: session artifacts expose an id/name but not a
   path; the benchmark now resolves the stored path before reading the report.
   Workflow/report delivery is scored on the actual artifact.
+- Added a full-data descriptive regression path (`fit_all:true`) and DSC config
+  aliases (`peak_direction`/`endotherm`, `peak_range`/`x_range` -> `area_ranges`).
+  This removed retry loops that dominated input tokens: the Arrhenius task fell
+  from ~65,800 to ~9,100 input tokens per run and DSC from ~19,400 to ~8,300,
+  with no loss of correctness.
+- Added a report fast path: when a single-file analysis asks for a Markdown
+  report, the compact tool set includes `write_research_report`, and path
+  substrings such as `workflow_two_specimens/` no longer disable the fast path.
+  The new two-specimen report task fell from ~197,000 tokens on its first
+  full-harness attempt to ~24,500 on the passing compact path.
+- Added `audit_table_quality(date_columns=...)` for non-ISO/malformed date
+  counts, used by the wide date/text task.
+- Added eight additional tasks and `generate_extra_hard_fixtures.py`, for 22
+  total tasks. The extra tasks cover unit/column near-misses, mixed labs,
+  wide/date tables, DOI provenance, invalid-config recovery, multi-specimen
+  report delivery, long filtered statistics and duplicate-scan deltas.
+- Hard-suite StudyUI input tokens fell from a 20,743 mean on the 14-task suite to
+  14,408 on the 22-task suite (-31%), despite adding larger/wide fixtures. The
+  remaining largest cost is the one full workflow build/run task (~132k per
+  run); it is retained because it tests actual workflow execution and artifact
+  delivery rather than only direct tools.
 - Added deterministic partial score, artifact checks and boolean checks to the
   evaluator, plus the hard task suite/fixtures and a merge utility for
   chunked repetitions.

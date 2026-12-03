@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -111,8 +113,9 @@ def test_boolean_and_artifact_checks_drive_partial_score():
 
 
 def test_hard_task_suite_loads_and_has_expected_coverage():
-    tasks = bench.load_tasks(None, Path(bench.__file__).parent.parent / "testfixtures" / "harness_bench" / "tasks_hard.json")
-    assert len(tasks) == 14
+    suite = Path(bench.__file__).parent.parent / "testfixtures" / "harness_bench" / "tasks_hard.json"
+    tasks = bench.load_tasks(None, suite)
+    assert len(tasks) == 22
     categories = {category for task in tasks for category in task.get("categories", [])}
     for required in {
         "multi_step",
@@ -130,3 +133,42 @@ def test_hard_task_suite_loads_and_has_expected_coverage():
     }:
         assert required in categories
     assert any(task.get("artifacts") for task in tasks)
+
+
+def test_skill_injection_matches_studyui_selector(tmp_path):
+    source = Path(__file__).resolve().parents[1] / "src"
+    prompt = "请分析这份 XRD 图谱，给出主峰位置、d 间距和物相证据，并附 DOI。"
+    text, names = bench.studyui_skill_context(prompt, source, tmp_path)
+    assert names, "expected at least the always-on baseline skills"
+    assert "studyui-harness-operations" in names
+    assert "studyui-raw-data-integrity" in names
+    assert "studyui-powder-xrd" in names
+    assert text.startswith("\n\n---\n\n")
+    assert "研究 Skill 指令" in text
+    for name in names:
+        assert f'<skill name="{name}">' in text
+
+
+def test_skill_injection_does_not_grant_tools_or_change_prompt_prefix(tmp_path):
+    source = Path(__file__).resolve().parents[1] / "src"
+    prompt = "统计两组样本差异。"
+    text, _names = bench.studyui_skill_context(prompt, source, tmp_path)
+    assert "不提供任何工具" in text
+    assert text.count("<skill name=") >= 2
+
+
+def test_run_process_feeds_stdin(tmp_path):
+    cmd = [sys.executable, "-c", "import sys; print(sys.stdin.read().strip())"]
+    out, _err, code, timed_out = bench.run_process(
+        cmd, cwd=str(tmp_path), env=os.environ.copy(), timeout=30, input_text="hello"
+    )
+    assert (out.strip(), code, timed_out) == ("hello", 0, False)
+
+
+def test_run_process_kills_the_child_on_timeout(tmp_path):
+    cmd = [sys.executable, "-c", "import time; time.sleep(30)"]
+    started = time.monotonic()
+    _out, _err, code, timed_out = bench.run_process(cmd, cwd=str(tmp_path), env=os.environ.copy(), timeout=1)
+    assert timed_out is True
+    assert code == 124
+    assert time.monotonic() - started < 20

@@ -44,6 +44,7 @@ import platform
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -61,11 +62,82 @@ FIXTURES = MQ / "testfixtures" / "harness_bench"
 TASKS_FILE = FIXTURES / "tasks.json"
 DEFAULT_OUTPUT = MQ / "artifacts" / "harness-bench"
 
-MODEL = "deepseek-flash"
-MODEL_LABEL = "DeepSeek V4.1 Flash (official deepseek-flash)"
-BASE_URL = "https://api.deepseek.com"
-ANTHROPIC_BASE_URL = "https://api.deepseek.com/anthropic"
-MODEL_PROBE_URL = BASE_URL + "/chat/completions"
+OFFICIAL_MODEL = "deepseek-flash"
+OFFICIAL_MODEL_LABEL = "DeepSeek V4.1 Flash (official deepseek-flash)"
+OFFICIAL_BASE_URL = "https://api.deepseek.com"
+OFFICIAL_ANTHROPIC_BASE_URL = "https://api.deepseek.com/anthropic"
+
+BENCH_ENV_FILE = DEFAULT_OUTPUT / "opencode-bench.env"
+
+
+def _load_bench_env_file(path: Path = BENCH_ENV_FILE) -> None:
+    """Load the gitignored benchmark env file without ever echoing its values.
+
+    Only benchmark-prefixed variables are accepted, so an accidental product
+    ``.env`` cannot steer the evaluator. Existing process values win.
+    """
+    if os.environ.get("STUDYUI_BENCH_API_KEY", "").strip():
+        return
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export ") :].strip()
+        if "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        name = name.strip()
+        if not name.startswith("STUDYUI_BENCH_"):
+            continue
+        value = value.strip().strip("'\"")
+        os.environ.setdefault(name, value)
+
+
+_load_bench_env_file()
+
+
+def _route_override(name: str, default: str) -> str:
+    """Benchmark-only route override; official defaults stay untouched."""
+    value = os.environ.get(name, "").strip()
+    return value or default
+
+
+MODEL = _route_override("STUDYUI_BENCH_MODEL", OFFICIAL_MODEL)
+BASE_URL = _route_override("STUDYUI_BENCH_BASE_URL", OFFICIAL_BASE_URL)
+ANTHROPIC_BASE_URL = _route_override("STUDYUI_BENCH_ANTHROPIC_BASE_URL", OFFICIAL_ANTHROPIC_BASE_URL)
+OPENCODE_SESSION = os.environ.get("STUDYUI_BENCH_OPENCODE_SESSION", "").strip()
+MODEL_LABEL = _route_override(
+    "STUDYUI_BENCH_MODEL_LABEL",
+    (
+        OFFICIAL_MODEL_LABEL
+        if MODEL == OFFICIAL_MODEL
+        else f"DeepSeek V4.1 Flash via benchmark route ({MODEL})"
+    ),
+)
+MODEL_PROBE_URL = BASE_URL.rstrip("/") + "/chat/completions"
+BENCH_ROUTE_ACTIVE = bool(
+    MODEL != OFFICIAL_MODEL
+    or BASE_URL != OFFICIAL_BASE_URL
+    or ANTHROPIC_BASE_URL != OFFICIAL_ANTHROPIC_BASE_URL
+    or os.environ.get("STUDYUI_BENCH_API_KEY", "").strip()
+)
+# Native DSH's workspace-write sandbox rewrites the workspace ACL on Windows,
+# which fails when the benchmark output directory only grants Modify (not
+# WRITE_DAC). The benchmark may select a fixed no-sandbox preset; the default
+# stays the product's workspace-write posture for official runs.
+DSH_PERMISSION_MODE = _route_override("STUDYUI_BENCH_DSH_PERMISSION_MODE", "workspace-write")
+# Benchmark mode must never fall back to the ambient ~/.codex route. If the
+# caller did not set CODEX_HOME, use the isolated OpenCode home prepared under
+# the benchmark artifacts.
+if BENCH_ROUTE_ACTIVE and not os.environ.get("CODEX_HOME", "").strip():
+    _bench_codex_home = DEFAULT_OUTPUT / "codex-home-bench"
+    if (_bench_codex_home / "config.toml").is_file():
+        os.environ["CODEX_HOME"] = str(_bench_codex_home)
 
 _DSH_BIN_ENV = os.environ.get("DSH_BIN", "").strip()
 DEFAULT_DSH_BIN = (
@@ -92,15 +164,56 @@ SSH = os.environ.get("STUDYUI_MATOS_REMOTE_SSH") or shutil.which("ssh") or ""
 SCP = os.environ.get("STUDYUI_MATOS_REMOTE_SCP") or shutil.which("scp") or ""
 MATOS_HOST = os.environ.get("STUDYUI_MATOS_REMOTE_HOST", "matos-server").strip()
 MATOS_REMOTE_BIN = os.environ.get("STUDYUI_MATOS_REMOTE_BIN", "/opt/MatOS/bin/matos").strip()
-MATOS_REMOTE_ROOT = os.environ.get(
-    "STUDYUI_MATOS_REMOTE_ROOT", "/root/yield-test/runs/harness-hard"
-).strip()
+MATOS_REMOTE_ROOT = os.environ.get("STUDYUI_MATOS_REMOTE_ROOT", "/root/yield-test/runs/harness-hard").strip()
 MATOS_TOOLCHAIN = (
     "/root/.local/share/matos/toolchain/bun-v1.3.14/bin:"
     "/root/.local/share/matos/toolchain/node-v24.18.0-linux-x64/bin"
 )
 MATOS_ENV_FILE = "/root/.config/matos/matos.env"
-MATOS_REMOTE_MODEL = "deepseek-v4.1-flash"
+MATOS_REMOTE_MODEL = _route_override("STUDYUI_BENCH_MATOS_MODEL", "deepseek-v4.1-flash")
+# Benchmark-only per-run override. MatOS's DSH runtime speaks the Anthropic
+# Messages protocol, so the OpenCode Anthropic-compatible base is required here
+# (not the OpenAI-compatible /zen/go/v1 root). Empty means keep the server route.
+MATOS_REMOTE_BASE_URL = os.environ.get("STUDYUI_BENCH_MATOS_BASE_URL", "").strip()
+# A benchmark route shared with other harness groups can return a burst 429.
+# Retry one rate-limited MatOS run after this backoff, from a clean workspace.
+MATOS_RATE_LIMIT_RETRY_S = float(os.environ.get("STUDYUI_MATOS_RATE_LIMIT_RETRY_S", "90").strip() or "90")
+
+
+def _matos_rate_limited(*texts: str) -> bool:
+    joined = " ".join(text for text in texts if text).lower()
+    return (
+        "rate limit" in joined or "rate_limit" in joined or "too many requests" in joined or "429" in joined
+    )
+
+
+def _matos_retry(label: str, fn, *, attempts: int = 5, delay: float = 8.0):
+    """Retry a remote transfer/command that failed on a transient SSH error.
+
+    Rapid back-to-back scp/ssh calls can be reset by the server's sshd before
+    the benchmark run starts. This is infrastructure flakiness, not a harness
+    result, so it must never be scored as a task failure.
+    """
+    last: object = ""
+    for index in range(1, attempts + 1):
+        try:
+            result = fn()
+        except (OSError, subprocess.SubprocessError) as exc:
+            last = f"{type(exc).__name__}: {exc}"
+        else:
+            if getattr(result, "returncode", 1) == 0:
+                return result
+            last = (
+                tail_text(
+                    getattr(result, "stderr", "") or getattr(result, "stdout", "") or "",
+                    800,
+                )
+                or f"exit code {getattr(result, 'returncode', '?')}"
+            )
+        if index < attempts:
+            time.sleep(delay)
+    raise RuntimeError(f"{label} failed after {attempts} attempts: {last}")
+
 
 HARNESS_ORDER = ["studyui", "native_dsh", "claude_code", "codex", "matos"]
 PRIMARY_HARNESSES = ["studyui", "native_dsh", "claude_code", "codex"]
@@ -113,7 +226,20 @@ SECRET_MARKERS = ("API_KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL")
 
 
 def load_api_key() -> str:
-    """Read the DeepSeek key from the environment or the DSH credential file."""
+    """Resolve the route key: benchmark OpenCode key first, official key second.
+
+    When a benchmark route is configured, the official DeepSeek key is never
+    used as a fallback: a missing benchmark key fails the run instead of
+    silently spending the product key.
+    """
+    bench_key = (
+        os.environ.get("STUDYUI_BENCH_API_KEY", "").strip()
+        or os.environ.get("OPENCODE_GO_API_KEY", "").strip()
+    )
+    if bench_key:
+        return bench_key
+    if BENCH_ROUTE_ACTIVE:
+        return ""
     env_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
     if env_key:
         return env_key
@@ -150,6 +276,14 @@ def redacted_env() -> dict[str, str]:
         "PYTHONIOENCODING",
         "CODEX_HOME",
         "DSH_HOME",
+        "STUDYUI_BENCH_MODEL",
+        "STUDYUI_BENCH_MODEL_LABEL",
+        "STUDYUI_BENCH_BASE_URL",
+        "STUDYUI_BENCH_ANTHROPIC_BASE_URL",
+        "STUDYUI_BENCH_OPENCODE_SESSION",
+        "STUDYUI_BENCH_MATOS_MODEL",
+        "STUDYUI_BENCH_MATOS_BASE_URL",
+        "STUDYUI_BENCH_DSH_PERMISSION_MODE",
     }
     env = {
         key: value
@@ -171,15 +305,24 @@ def deliverable_env(key: str) -> dict[str, str]:
 def probe_model(key: str) -> dict:
     """Verify the pinned model route without ever printing the key."""
     if not key:
-        return {"available": False, "reason": "no DeepSeek API key in env or ~/.dsh/.credentials.yaml"}
+        return {
+            "available": False,
+            "reason": (
+                "no benchmark API key: set STUDYUI_BENCH_API_KEY"
+                if BENCH_ROUTE_ACTIVE
+                else "no DeepSeek API key in env or ~/.dsh/.credentials.yaml"
+            ),
+        }
     result: dict = {"available": False, "endpoint": BASE_URL, "model": MODEL}
     headers = {
         "Authorization": "Bearer " + key,
         "Content-Type": "application/json",
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) StudyUI-harness-bench/1.0",
     }
+    if OPENCODE_SESSION:
+        headers["x-opencode-session"] = OPENCODE_SESSION
     try:
-        request = Request(BASE_URL + "/models", headers=headers)
+        request = Request(BASE_URL.rstrip("/") + "/models", headers=headers)
         with urlopen(request, timeout=30) as response:
             payload = json.loads(response.read().decode("utf-8", "replace"))
         ids = [row.get("id") for row in payload.get("data", []) if isinstance(row, dict)]
@@ -219,8 +362,16 @@ def probe_model(key: str) -> dict:
 
 
 def detect_codex_model() -> dict:
-    path = Path.home() / ".codex" / "config.toml"
-    info: dict = {"config": str(path), "exists": path.is_file()}
+    """Read the Codex route from $CODEX_HOME (a benchmark-isolated home) or ~/.codex."""
+    configured_home = os.environ.get("CODEX_HOME", "").strip()
+    base = Path(configured_home) if configured_home else Path.home() / ".codex"
+    path = base / "config.toml"
+    info: dict = {
+        "config": str(path),
+        "exists": path.is_file(),
+        "codex_home": str(base),
+        "isolated": bool(configured_home),
+    }
     if not path.is_file():
         return info
     text = path.read_text(encoding="utf-8", errors="replace")
@@ -427,6 +578,38 @@ def render_prompt(task: dict, workspace: Path) -> str:
     return re.sub(r"\{file:([^}]+)\}", file_replacement, prompt)
 
 
+SKILL_INJECTION_HEADER = (
+    "\n\n---\n\n"
+    "# 研究 Skill 指令（与 StudyUI 自动加载的内容逐字相同）\n\n"
+    "以下规则由 StudyUI 的确定性 Skill 选择器选出并注入 StudyUI 上下文；这里原样提供，"
+    "用于把「方法规则」与「自带工具」两项因素分开。它们只是文字规则，不提供任何工具、"
+    "数据或执行能力，你仍然只能使用本 harness 自带的工具完成任务。\n\n"
+)
+
+
+def studyui_skill_context(prompt: str, studyui_source: Path, cache_root: Path) -> tuple[str, list[str]]:
+    """Return the same Skill instructions StudyUI would load for this task text."""
+    source = str(Path(studyui_source).resolve())
+    if source not in sys.path:
+        sys.path.insert(0, source)
+    from materials_quality.agent.skill_registry import SkillRegistry
+
+    registry = SkillRegistry(Path(cache_root) / "skill-registry")
+    selection = registry.select_for_task(prompt)
+    chunks: list[str] = []
+    names: list[str] = []
+    for row in selection.get("selected", []):
+        item = registry.get(row["name"])
+        text = str(item.get("instructions") or "")[:12_000]
+        if not text:
+            continue
+        names.append(row["name"])
+        chunks.append(f'<skill name="{row["name"]}">\n{text}\n</skill>')
+    if not chunks:
+        return "", []
+    return SKILL_INJECTION_HEADER + "\n\n".join(chunks), names
+
+
 def prepare_workspace(task: dict, workspace: Path) -> None:
     fixture_root = str(task.get("fixture_root") or "fixtures")
     source = FIXTURES / fixture_root / task["fixture"]
@@ -538,9 +721,7 @@ def run_check(check: dict, answer: dict, artifacts: dict[str, str] | None = None
     artifacts = artifacts or {}
     if kind == "artifact":
         name_pattern = str(check.get("name_pattern") or check.get("name") or "report")
-        matches = [
-            name for name in artifacts if re.search(name_pattern, name, re.IGNORECASE)
-        ]
+        matches = [name for name in artifacts if re.search(name_pattern, name, re.IGNORECASE)]
         label = str(check.get("label") or name_pattern)
         if not matches:
             return False, f"artifact_missing:{label}"
@@ -604,9 +785,7 @@ def score_run(task: dict, result: dict) -> dict:
     if not answer:
         failures.append("no_json")
     tool_errors = sum(
-        1
-        for call in tool_calls
-        if call.get("ok") is False or "执行异常" in str(call.get("summary") or "")
+        1 for call in tool_calls if call.get("ok") is False or "执行异常" in str(call.get("summary") or "")
     )
 
     check_results = []
@@ -626,9 +805,7 @@ def score_run(task: dict, result: dict) -> dict:
     artifact_results = []
     for artifact_check in task.get("artifacts") or []:
         passed, failure = run_check({**artifact_check, "type": "artifact"}, answer, artifacts)
-        artifact_results.append(
-            {"check": artifact_check, "passed": passed, "failure": failure}
-        )
+        artifact_results.append({"check": artifact_check, "passed": passed, "failure": failure})
         if failure:
             failures.append(failure)
 
@@ -641,9 +818,7 @@ def score_run(task: dict, result: dict) -> dict:
         failures.append("tool_evidence")
 
     numeric_checks = [
-        item
-        for item in check_results
-        if item["check"].get("type") in {"number", "integer", "string"}
+        item for item in check_results if item["check"].get("type") in {"number", "integer", "string"}
     ]
     numerical = (
         sum(1 for item in numeric_checks if item["passed"]) / len(numeric_checks) if numeric_checks else 1.0
@@ -660,9 +835,8 @@ def score_run(task: dict, result: dict) -> dict:
     )
     deterministic = [*check_results, *artifact_results]
     deterministic_total = len(deterministic) + len(evidence_results)
-    deterministic_passed = (
-        sum(1 for item in deterministic if item["passed"])
-        + sum(1 for item in evidence_results if item["passed"])
+    deterministic_passed = sum(1 for item in deterministic if item["passed"]) + sum(
+        1 for item in evidence_results if item["passed"]
     )
     partial_score = deterministic_passed / deterministic_total if deterministic_total else 0.0
     all_checks = (
@@ -670,12 +844,7 @@ def score_run(task: dict, result: dict) -> dict:
         and all(item["passed"] for item in evidence_results)
         and all(item["passed"] for item in artifact_results)
     )
-    success = bool(
-        all_checks
-        and result.get("status") == "ok"
-        and final_text.strip()
-        and answer
-    )
+    success = bool(all_checks and result.get("status") == "ok" and final_text.strip() and answer)
     return {
         "task_success": success,
         "task_success_value": 1.0 if success else 0.0,
@@ -718,6 +887,53 @@ def parse_json_lines(text: str):
             continue
 
 
+def run_process(
+    cmd: list[str],
+    *,
+    cwd: str,
+    env: dict[str, str],
+    timeout: float,
+    input_text: str | None = None,
+) -> tuple[str, str, int, bool]:
+    """Run a child with a hard wall-clock bound and kill its whole tree.
+
+    Windows grandchildren inherit the stdout pipe, so killing only the direct
+    child can leave ``communicate()`` waiting for the pipe long past the
+    timeout. ``taskkill /T`` (and a POSIX process group) bound the run at
+    ``timeout`` as the pre-registration requires.
+    """
+    proc = subprocess.Popen(
+        cmd,
+        cwd=cwd,
+        env=env,
+        stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        start_new_session=(os.name != "nt"),
+    )
+    try:
+        out, err = proc.communicate(input_text, timeout=timeout)
+        return out or "", err or "", proc.returncode, False
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                capture_output=True,
+                check=False,
+            )
+        else:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            out, err = proc.communicate(timeout=15)
+            return out or "", err or "", 124, True
+        proc.kill()
+        return "", "", 124, True
+
+
 def run_studyui(request: dict, result_dir: Path, key: str) -> dict:
     source = Path(request.get("studyui_source") or (MQ / "src")).resolve()
     workspace = Path(request["workspace"]).resolve()
@@ -747,9 +963,7 @@ def run_studyui(request: dict, result_dir: Path, key: str) -> dict:
                 "local_directories": [str(workspace)],
             }
         ],
-        "workspaces": [
-            {"id": "bench-workspace", "name": "benchmark", "path": str(workspace)}
-        ],
+        "workspaces": [{"id": "bench-workspace", "name": "benchmark", "path": str(workspace)}],
         "variables": [],
     }
     (runtime / "workspace.json").write_text(json.dumps(catalog), encoding="utf-8")
@@ -762,7 +976,17 @@ def run_studyui(request: dict, result_dir: Path, key: str) -> dict:
         workspace_file=runtime / "workspace.json",
         workflow_root=workflows,
     )
-    model = ChatModel(
+
+    class BenchmarkChatModel(ChatModel):
+        """Add the benchmark-only route header without changing product defaults."""
+
+        def _execute_http(self, payload, headers, *, is_stream, on_chunk=None):
+            if OPENCODE_SESSION and "opencode.ai" in BASE_URL:
+                headers = dict(headers)
+                headers.setdefault("x-opencode-session", OPENCODE_SESSION)
+            return super()._execute_http(payload, headers, is_stream=is_stream, on_chunk=on_chunk)
+
+    model = BenchmarkChatModel(
         base_url=BASE_URL,
         model=MODEL,
         api_key=key,
@@ -820,9 +1044,7 @@ def run_studyui(request: dict, result_dir: Path, key: str) -> dict:
         if not raw_path:
             continue
         try:
-            artifact_texts[name] = Path(str(raw_path)).read_text(
-                encoding="utf-8", errors="replace"
-            )[:24000]
+            artifact_texts[name] = Path(str(raw_path)).read_text(encoding="utf-8", errors="replace")[:24000]
         except OSError:
             continue
     (result_dir / "studyui-result.json").write_text(
@@ -850,6 +1072,53 @@ def run_studyui(request: dict, result_dir: Path, key: str) -> dict:
     }
 
 
+def _dsh_benchmark_patch() -> str:
+    """A DSH profile overlay routing the headless profile through OpenCode Go.
+
+    The overlay is written next to the run output and passed with ``--patch``;
+    it never touches the installed profile or the product defaults.
+    """
+
+    def q(value: str) -> str:
+        return json.dumps(str(value))
+
+    headers = ""
+    if OPENCODE_SESSION:
+        headers = f"\n        headers:\n          x-opencode-session: {q(OPENCODE_SESSION)}"
+    return f"""# Benchmark-only DSH overlay: OpenCode Go provider route.
+- id: llm-pi-ai
+  config:
+    providers:
+      opencode-go:
+        api: openai-completions
+        displayName: OpenCode Go
+        baseURL: {q(BASE_URL)}
+        apiKeyEnv: DEEPSEEK_API_KEY{headers}
+        models:
+        - name: DeepSeek V4.1 Flash
+          input:
+          - text
+          - image
+          maxTokens: 384000
+          compat:
+            supportsStore: false
+            supportsDeveloperRole: false
+            maxTokensField: max_tokens
+            requiresReasoningContentOnAssistantMessages: true
+            thinkingFormat: deepseek
+          contextWindow: 1000000
+          reasoningEfforts:
+            off: null
+            high: high
+            max: max
+          id: {q(MODEL)}
+- id: agent-default-model
+  config:
+    provider: opencode-go
+    model: {q(MODEL)}
+"""
+
+
 def run_native_dsh(request: dict, result_dir: Path, key: str) -> dict:
     workspace = Path(request["workspace"]).resolve()
     dsh_bin = Path(request.get("dsh_bin") or DEFAULT_DSH_BIN)
@@ -862,10 +1131,14 @@ def run_native_dsh(request: dict, result_dir: Path, key: str) -> dict:
     tmp = result_dir / "tmp"
     dsh_home.mkdir(parents=True, exist_ok=True)
     tmp.mkdir(parents=True, exist_ok=True)
+    patch_path = None
+    if BENCH_ROUTE_ACTIVE:
+        patch_path = result_dir / "dsh-bench-patch.yml"
+        patch_path.write_text(_dsh_benchmark_patch(), encoding="utf-8")
     env = deliverable_env(key)
     env.update(
         DSH_HOME=str(dsh_home),
-        DEEPSEEK_BASE_URL=ANTHROPIC_BASE_URL,
+        DEEPSEEK_BASE_URL=BASE_URL if BENCH_ROUTE_ACTIVE else ANTHROPIC_BASE_URL,
         DSH_TELEMETRY_DISABLED="1",
         TEMP=str(tmp),
         TMP=str(tmp),
@@ -875,34 +1148,26 @@ def run_native_dsh(request: dict, result_dir: Path, key: str) -> dict:
         node,
         str(dsh_bin),
         "headless",
-        "--json",
-        "--permission-mode",
-        "workspace-write",
-        "--approval-policy",
-        "never",
-        request["prompt"],
     ]
+    if patch_path is not None:
+        cmd.extend(["--patch", str(patch_path)])
+    cmd.extend(
+        [
+            "--json",
+            "--permission-mode",
+            DSH_PERMISSION_MODE,
+            "--approval-policy",
+            "never",
+            request["prompt"],
+        ]
+    )
     started = time.perf_counter()
-    timed_out = False
-    try:
-        proc = subprocess.run(
-            cmd,
-            cwd=str(workspace),
-            env=env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=float(request.get("timeout_s") or 600),
-            check=False,
-        )
-        stdout, stderr, code = proc.stdout, proc.stderr, proc.returncode
-    except subprocess.TimeoutExpired as exc:
-        timed_out = True
-        stdout = exc.stdout if isinstance(exc.stdout, str) else (exc.stdout or b"").decode("utf-8", "replace")
-        stderr = exc.stderr if isinstance(exc.stderr, str) else (exc.stderr or b"").decode("utf-8", "replace")
-        code = 124
+    stdout, stderr, code, timed_out = run_process(
+        cmd,
+        cwd=str(workspace),
+        env=env,
+        timeout=float(request.get("timeout_s") or 600),
+    )
     latency = round(time.perf_counter() - started, 2)
     (result_dir / "dsh-stdout.jsonl").write_text(stdout or "", encoding="utf-8")
     (result_dir / "dsh-stderr.log").write_text(stderr or "", encoding="utf-8")
@@ -997,10 +1262,11 @@ def run_claude_code(request: dict, result_dir: Path, key: str) -> dict:
         TEMP=str(tmp),
         TMP=str(tmp),
     )
+    if OPENCODE_SESSION and "opencode.ai" in ANTHROPIC_BASE_URL:
+        env["ANTHROPIC_CUSTOM_HEADERS"] = f"x-opencode-session: {OPENCODE_SESSION}"
     cmd = [
         claude,
         "-p",
-        request["prompt"],
         "--bare",
         "--dangerously-skip-permissions",
         "--disable-slash-commands",
@@ -1015,26 +1281,16 @@ def run_claude_code(request: dict, result_dir: Path, key: str) -> dict:
         str(int(request.get("max_turns") or 12)),
     ]
     started = time.perf_counter()
-    timed_out = False
-    try:
-        proc = subprocess.run(
-            cmd,
-            cwd=str(workspace),
-            env=env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=float(request.get("timeout_s") or 600),
-            check=False,
-        )
-        stdout, stderr, code = proc.stdout, proc.stderr, proc.returncode
-    except subprocess.TimeoutExpired as exc:
-        timed_out = True
-        stdout = exc.stdout if isinstance(exc.stdout, str) else (exc.stdout or b"").decode("utf-8", "replace")
-        stderr = exc.stderr if isinstance(exc.stderr, str) else (exc.stderr or b"").decode("utf-8", "replace")
-        code = 124
+    # The prompt goes through stdin: a positional argument is parsed by cmd.exe
+    # for a .CMD shim, and benchmark prompts contain <, >, & and % that would
+    # swallow later flags such as --model.
+    stdout, stderr, code, timed_out = run_process(
+        cmd,
+        cwd=str(workspace),
+        env=env,
+        timeout=float(request.get("timeout_s") or 600),
+        input_text=str(request["prompt"]),
+    )
     latency = round(time.perf_counter() - started, 2)
     (result_dir / "claude-stdout.jsonl").write_text(stdout or "", encoding="utf-8")
     (result_dir / "claude-stderr.log").write_text(stderr or "", encoding="utf-8")
@@ -1087,8 +1343,8 @@ def run_claude_code(request: dict, result_dir: Path, key: str) -> dict:
         }
     tool_text = json.dumps(tool_calls, ensure_ascii=False) + "\n" + final_text
     is_error = bool(result_event.get("is_error")) if isinstance(result_event, dict) else False
-    status = "ok" if (code == 0 and final_text.strip() and not is_error) else (
-        "timeout" if timed_out else "error"
+    status = (
+        "ok" if (code == 0 and final_text.strip() and not is_error) else ("timeout" if timed_out else "error")
     )
     return {
         "harness": "claude_code",
@@ -1129,29 +1385,19 @@ def run_codex(request: dict, result_dir: Path, key: str) -> dict:
         str(workspace),
         "-m",
         model,
-        request["prompt"],
+        "-",
     ]
     started = time.perf_counter()
-    timed_out = False
-    try:
-        proc = subprocess.run(
-            cmd,
-            cwd=str(workspace),
-            env=env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=float(request.get("timeout_s") or 600),
-            check=False,
-        )
-        stdout, stderr, code = proc.stdout, proc.stderr, proc.returncode
-    except subprocess.TimeoutExpired as exc:
-        timed_out = True
-        stdout = exc.stdout if isinstance(exc.stdout, str) else (exc.stdout or b"").decode("utf-8", "replace")
-        stderr = exc.stderr if isinstance(exc.stderr, str) else (exc.stderr or b"").decode("utf-8", "replace")
-        code = 124
+    # `-` makes codex read the prompt from stdin. Passing it as an argv
+    # positional goes through cmd.exe for the .CMD shim, where prompt text
+    # containing <, >, & or % would be mangled.
+    stdout, stderr, code, timed_out = run_process(
+        cmd,
+        cwd=str(workspace),
+        env=env,
+        timeout=float(request.get("timeout_s") or 600),
+        input_text=str(request["prompt"]),
+    )
     latency = round(time.perf_counter() - started, 2)
     (result_dir / "codex-stdout.jsonl").write_text(stdout or "", encoding="utf-8")
     (result_dir / "codex-stderr.log").write_text(stderr or "", encoding="utf-8")
@@ -1228,6 +1474,10 @@ def _matos_remote(
             "BatchMode=yes",
             "-o",
             "ConnectTimeout=15",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "ServerAliveCountMax=3",
             MATOS_HOST,
             remote_command,
         ],
@@ -1311,63 +1561,127 @@ def run_matos(request: dict, result_dir: Path, key: str) -> dict:
     remote_workspace = f"{MATOS_REMOTE_ROOT}/{run_id}/{task_id}/rep-{repeat}"
     timeout_s = int(request.get("timeout_s") or 900)
     started = time.perf_counter()
-    _matos_remote(f"mkdir -p {shlex.quote(remote_workspace)}", timeout=60)
-    upload = subprocess.run(
-        [
-            scp,
-            "-q",
-            "-r",
-            "-o",
-            "BatchMode=yes",
-            "-o",
-            "ConnectTimeout=15",
-            f"{workspace.name}/.",
-            f"{MATOS_HOST}:{remote_workspace}/",
-        ],
-        cwd=str(workspace.parent),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=180,
-        check=False,
-    )
-    if upload.returncode != 0:
-        raise RuntimeError(f"MatOS workspace upload failed: {tail_text(upload.stderr, 800)}")
-    prompt = str(request["prompt"]).replace(str(workspace), remote_workspace)
-    if isinstance(request.get("prompt_template"), str):
-        template = request["prompt_template"].replace("{workspace}", remote_workspace)
-        prompt = re.sub(
-            r"\{file:([^}]+)\}",
-            lambda match: f"{remote_workspace}/{match.group(1)}",
-            template,
+
+    def upload_inputs() -> None:
+        """Reset the remote workspace and upload the pristine task inputs.
+
+        Resetting matters for a rate-limit retry: a partial first attempt can
+        leave generated files behind that would otherwise contaminate the
+        deterministic scoring of the retried run.
+        """
+        _matos_retry(
+            "MatOS workspace reset",
+            lambda: _matos_remote(
+                f"rm -rf {shlex.quote(remote_workspace)} && mkdir -p {shlex.quote(remote_workspace)}",
+                timeout=60,
+            ),
         )
-    prompt = prompt.replace(str(workspace).replace("\\", "/"), remote_workspace)
-    prompt_upload = _matos_remote(
-        f"cat > {shlex.quote(remote_workspace + '/prompt.txt')}", timeout=60, input_text=prompt
-    )
-    if prompt_upload.returncode != 0:
-        raise RuntimeError(f"MatOS prompt upload failed: {tail_text(prompt_upload.stderr, 800)}")
+        _matos_retry(
+            "MatOS workspace upload",
+            lambda: subprocess.run(
+                [
+                    scp,
+                    "-q",
+                    "-r",
+                    "-o",
+                    "BatchMode=yes",
+                    "-o",
+                    "ConnectTimeout=15",
+                    f"{workspace.name}/.",
+                    f"{MATOS_HOST}:{remote_workspace}/",
+                ],
+                cwd=str(workspace.parent),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=180,
+                check=False,
+            ),
+            attempts=8,
+            delay=15.0,
+        )
+        prompt = str(request["prompt"]).replace(str(workspace), remote_workspace)
+        if isinstance(request.get("prompt_template"), str):
+            template = request["prompt_template"].replace("{workspace}", remote_workspace)
+            prompt = re.sub(
+                r"\{file:([^}]+)\}",
+                lambda match: f"{remote_workspace}/{match.group(1)}",
+                template,
+            )
+        prompt = prompt.replace(str(workspace).replace("\\", "/"), remote_workspace)
+        _matos_retry(
+            "MatOS prompt upload",
+            lambda: _matos_remote(
+                f"cat > {shlex.quote(remote_workspace + '/prompt.txt')}",
+                timeout=60,
+                input_text=prompt,
+            ),
+        )
+
+    upload_inputs()
+    # Benchmark-only credential override: write a short-lived 0600 env file in
+    # /tmp (never inside the workspace and never the server config), source it
+    # after matos.env, and delete it when the run ends.
+    remote_env_path = ""
+    env_lines: list[str] = []
+    if key:
+        env_lines.append(f"DEEPSEEK_API_KEY={shlex.quote(key)}")
+    if MATOS_REMOTE_BASE_URL:
+        env_lines.append(f"DEEPSEEK_BASE_URL={shlex.quote(MATOS_REMOTE_BASE_URL)}")
+    if env_lines:
+        safe_id = re.sub(r"[^A-Za-z0-9_.-]+", "-", f"{run_id}-{task_id}-{repeat}")[:80]
+        remote_env_path = f"/tmp/studyui-bench-{safe_id}.env"
+        env_write = _matos_remote(
+            f"umask 077; cat > {shlex.quote(remote_env_path)} && chmod 600 {shlex.quote(remote_env_path)}",
+            timeout=60,
+            input_text="\n".join(env_lines) + "\n",
+        )
+        if env_write.returncode != 0:
+            raise RuntimeError(f"MatOS benchmark env upload failed: {tail_text(env_write.stderr, 800)}")
+    trap_cleanup = f"trap 'rm -f {remote_env_path}' EXIT; " if remote_env_path else ""
+    env_sources = f"set -a; . {shlex.quote(MATOS_ENV_FILE)} 2>/dev/null; "
+    if remote_env_path:
+        env_sources += f". {shlex.quote(remote_env_path)} 2>/dev/null; "
+    env_sources += "set +a; "
     remote_command = (
         f"export PATH={shlex.quote(MATOS_TOOLCHAIN)}:$PATH; "
-        f"set -a; . {shlex.quote(MATOS_ENV_FILE)} 2>/dev/null; set +a; "
+        f"{trap_cleanup}"
+        f"{env_sources}"
         f"export MATOS_DSH_MODEL={shlex.quote(MATOS_REMOTE_MODEL)} MATOS_DSH_EFFORT=high "
         f"MATOS_DSH_PROFILE=matos-yield MATOS_DSH_HOME=/root/yield-test/dsh-home "
         f"MATOS_RUN_STREAM_STDOUT=1 MATOS_RUN_STREAM_TOOL_EVENTS=1; "
         f"cd {shlex.quote(remote_workspace)} && "
         f"timeout {timeout_s + 60} {shlex.quote(MATOS_REMOTE_BIN)} run "
-        f"--role research-scientist --context-profile full --max-turns 30 "
-        f"--model {shlex.quote(MATOS_REMOTE_MODEL)} \"$(cat prompt.txt)\""
+        f"--role research-scientist --context-profile full "
+        f"--max-turns {int(request.get('max_turns') or 32)} "
+        f'--model {shlex.quote(MATOS_REMOTE_MODEL)} "$(cat prompt.txt)"'
     )
     timed_out = False
-    try:
-        proc = _matos_remote(remote_command, timeout=timeout_s + 300)
-        stdout, stderr, code = proc.stdout, proc.stderr, proc.returncode
-    except subprocess.TimeoutExpired as exc:
-        timed_out = True
-        stdout = exc.stdout if isinstance(exc.stdout, str) else (exc.stdout or b"").decode("utf-8", "replace")
-        stderr = exc.stderr if isinstance(exc.stderr, str) else (exc.stderr or b"").decode("utf-8", "replace")
-        code = 124
+    rate_limited = False
+    attempts = 1 + (1 if MATOS_RATE_LIMIT_RETRY_S > 0 else 0)
+    for attempt in range(1, attempts + 1):
+        if attempt > 1:
+            time.sleep(MATOS_RATE_LIMIT_RETRY_S)
+            upload_inputs()
+        try:
+            proc = _matos_remote(remote_command, timeout=timeout_s + 300)
+            stdout, stderr, code = proc.stdout, proc.stderr, proc.returncode
+        except subprocess.TimeoutExpired as exc:
+            timed_out = True
+            stdout = (
+                exc.stdout if isinstance(exc.stdout, str) else (exc.stdout or b"").decode("utf-8", "replace")
+            )
+            stderr = (
+                exc.stderr if isinstance(exc.stderr, str) else (exc.stderr or b"").decode("utf-8", "replace")
+            )
+            code = 124
+        rate_limited = (not timed_out) and code != 0 and _matos_rate_limited(stdout, stderr)
+        if not rate_limited or attempt == attempts:
+            break
+    if remote_env_path:
+        with contextlib.suppress(Exception):
+            _matos_remote(f"rm -f {shlex.quote(remote_env_path)}", timeout=30)
     latency = round(time.perf_counter() - started, 2)
     (result_dir / "matos-stdout.log").write_text(stdout or "", encoding="utf-8")
     (result_dir / "matos-stderr.log").write_text(stderr or "", encoding="utf-8")
@@ -1377,22 +1691,29 @@ def run_matos(request: dict, result_dir: Path, key: str) -> dict:
     local_remote_workspace.mkdir(parents=True, exist_ok=True)
     # Download the run deliverables and scripts, but never the entire .matos
     # evolution/session tree (it can be large and is not needed for scoring).
-    archive = subprocess.run(
-        [
-            SSH,
-            "-o",
-            "BatchMode=yes",
-            "-o",
-            "ConnectTimeout=15",
-            MATOS_HOST,
-            f"cd {shlex.quote(remote_workspace)} && "
-            "tar -czf - --exclude=.matos --exclude=node_modules .",
-        ],
-        capture_output=True,
-        timeout=300,
-        check=False,
-    )
-    download_ok = archive.returncode == 0 and bool(archive.stdout)
+    try:
+        archive = _matos_retry(
+            "MatOS workspace download",
+            lambda: subprocess.run(
+                [
+                    SSH,
+                    "-o",
+                    "BatchMode=yes",
+                    "-o",
+                    "ConnectTimeout=15",
+                    MATOS_HOST,
+                    f"cd {shlex.quote(remote_workspace)} && "
+                    "tar -czf - --exclude=.matos --exclude=node_modules .",
+                ],
+                capture_output=True,
+                timeout=300,
+                check=False,
+            ),
+            delay=5.0,
+        )
+    except RuntimeError:
+        archive = None
+    download_ok = archive is not None and archive.returncode == 0 and bool(archive.stdout)
     if download_ok:
         try:
             with tarfile.open(fileobj=io.BytesIO(archive.stdout), mode="r:gz") as bundle:
@@ -1411,25 +1732,30 @@ def run_matos(request: dict, result_dir: Path, key: str) -> dict:
     # Session event JSONL is small and is the authoritative tool-call source.
     sessions_local = local_remote_workspace / ".matos" / "sessions"
     sessions_local.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        [
-            scp,
-            "-q",
-            "-r",
-            "-o",
-            "BatchMode=yes",
-            "-o",
-            "ConnectTimeout=15",
-            f"{MATOS_HOST}:{remote_workspace}/.matos/sessions/.",
-            str(sessions_local),
-        ],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=120,
-        check=False,
-    )
+    with contextlib.suppress(RuntimeError):
+        _matos_retry(
+            "MatOS session download",
+            lambda: subprocess.run(
+                [
+                    scp,
+                    "-q",
+                    "-r",
+                    "-o",
+                    "BatchMode=yes",
+                    "-o",
+                    "ConnectTimeout=15",
+                    f"{MATOS_HOST}:{remote_workspace}/.matos/sessions/.",
+                    str(sessions_local),
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=120,
+                check=False,
+            ),
+            delay=5.0,
+        )
     tool_calls, turns, tool_errors = _parse_matos_sessions(sessions_local)
     final_text = str(stdout or "")
     answer = extract_answer(final_text)
@@ -1446,9 +1772,7 @@ def run_matos(request: dict, result_dir: Path, key: str) -> dict:
                 if answer:
                     break
     if not answer and (local_remote_workspace / "report.md").is_file():
-        final_text = (local_remote_workspace / "report.md").read_text(
-            encoding="utf-8", errors="replace"
-        )
+        final_text = (local_remote_workspace / "report.md").read_text(encoding="utf-8", errors="replace")
         answer = extract_answer(final_text)
     final_text = tail_text(final_text, 24000)
     tool_text = json.dumps(tool_calls, ensure_ascii=False) + "\n" + final_text
@@ -1473,6 +1797,8 @@ def run_matos(request: dict, result_dir: Path, key: str) -> dict:
         "model": MATOS_REMOTE_MODEL,
         "remote_workspace": remote_workspace,
         "download_ok": download_ok,
+        "attempts": attempt,
+        "rate_limited": rate_limited,
     }
 
 
@@ -1538,9 +1864,7 @@ def aggregate(runs: list[dict]) -> dict:
         for run in group:
             failures.update(run["score"].get("failure_modes") or [])
         latencies = [
-            run["result"].get("latency_s")
-            for run in group
-            if run["result"].get("latency_s") is not None
+            run["result"].get("latency_s") for run in group if run["result"].get("latency_s") is not None
         ]
         turns = [run["result"].get("turns") for run in group if run["result"].get("turns") is not None]
         calls = [len(run["result"].get("tool_calls") or []) for run in group]
@@ -1554,6 +1878,19 @@ def aggregate(runs: list[dict]) -> dict:
             for run in group
             if (run["result"].get("usage") or {}).get("output_tokens") is not None
         ]
+        prompt_tokens = []
+        harness_name = group[0]["harness"]
+        for run in group:
+            usage = run["result"].get("usage") or {}
+            value = usage.get("input_tokens")
+            if value is None:
+                continue
+            value = int(value)
+            # DSH and Claude report cached prompt tokens separately; StudyUI
+            # and Codex include cached tokens in their input count.
+            if harness_name in {"native_dsh", "claude_code"}:
+                value += int(usage.get("cache_read_tokens") or 0)
+            prompt_tokens.append(value)
 
         def mean(values):
             return round(sum(values) / len(values), 2) if values else None
@@ -1561,9 +1898,7 @@ def aggregate(runs: list[dict]) -> dict:
         return {
             "n": count,
             "success_rate": round(sum(run["score"]["task_success_value"] for run in group) / count, 4),
-            "partial_score": round(
-                sum(run["score"].get("partial_score", 0.0) for run in group) / count, 4
-            ),
+            "partial_score": round(sum(run["score"].get("partial_score", 0.0) for run in group) / count, 4),
             "numerical_correctness": round(
                 sum(run["score"]["numerical_correctness"] for run in group) / count, 4
             ),
@@ -1576,14 +1911,11 @@ def aggregate(runs: list[dict]) -> dict:
             "tool_use_rate": round(sum(run["score"]["tool_use_value"] for run in group) / count, 4),
             "mean_turns": mean(turns),
             "mean_tool_calls": mean(calls),
-            "mean_tool_errors": mean(
-                [run["score"].get("tool_error_count", 0) for run in group]
-            ),
-            "tool_error_runs": sum(
-                1 for run in group if run["score"].get("tool_error_count", 0)
-            ),
+            "mean_tool_errors": mean([run["score"].get("tool_error_count", 0) for run in group]),
+            "tool_error_runs": sum(1 for run in group if run["score"].get("tool_error_count", 0)),
             "mean_latency_s": mean(latencies),
             "mean_input_tokens": mean(input_tokens),
+            "mean_prompt_tokens": mean(prompt_tokens),
             "mean_output_tokens": mean(output_tokens),
             "failure_modes": dict(failures.most_common()),
         }
@@ -1595,9 +1927,7 @@ def aggregate(runs: list[dict]) -> dict:
         by_harness[harness] = summarize(group)
         by_harness_task[harness] = {}
         for task_id in sorted({run["task_id"] for run in group}):
-            by_harness_task[harness][task_id] = summarize(
-                [run for run in group if run["task_id"] == task_id]
-            )
+            by_harness_task[harness][task_id] = summarize([run for run in group if run["task_id"] == task_id])
     return {"overall": by_harness, "by_task": by_harness_task}
 
 
@@ -1695,8 +2025,7 @@ def write_outputs(output: Path, runs: list[dict], manifest: dict, harnesses: lis
     lines.append(f"- Timestamp: {manifest.get('timestamp')}")
     git = manifest.get("git", {})
     lines.append(
-        f"- Git: `{str(git.get('commit', ''))[:12]}` on `{git.get('branch')}` "
-        f"(dirty={git.get('dirty')})"
+        f"- Git: `{str(git.get('commit', ''))[:12]}` on `{git.get('branch')}` (dirty={git.get('dirty')})"
     )
     lines.append(f"- Model: **{MODEL_LABEL}** at `{BASE_URL}`")
     model_probe = manifest.get("model_probe") or {}
@@ -1704,9 +2033,7 @@ def write_outputs(output: Path, runs: list[dict], manifest: dict, harnesses: lis
         f"- Model probe: available={model_probe.get('available')} "
         f"model_ids={model_probe.get('model_ids')} chat_latency_s={model_probe.get('chat_latency_s')}"
     )
-    lines.append(
-        f"- Repeats: {manifest.get('repeats')} per task; fresh workspace and harness state per run"
-    )
+    lines.append(f"- Repeats: {manifest.get('repeats')} per task; fresh workspace and harness state per run")
     lines.append(f"- Raw logs: `{output}`")
     lines.append("")
     lines.append("## Harness availability")
@@ -1839,11 +2166,20 @@ def cmd_probe(args: argparse.Namespace) -> int:
         "model": MODEL,
         "model_label": MODEL_LABEL,
         "base_url": BASE_URL,
+        "anthropic_base_url": ANTHROPIC_BASE_URL,
+        "benchmark_route": BENCH_ROUTE_ACTIVE,
+        "opencode_session_header": bool(OPENCODE_SESSION),
         "model_probe": probe,
         "harnesses": [asdict(info) for info in infos],
         "credentials": {
-            "deepseek_key_present": bool(key),
-            "source": "DEEPSEEK_API_KEY or ~/.dsh/.credentials.yaml",
+            "key_present": bool(key),
+            "source": (
+                "STUDYUI_BENCH_API_KEY (benchmark env file)"
+                if os.environ.get("STUDYUI_BENCH_API_KEY", "").strip()
+                else "OPENCODE_GO_API_KEY"
+                if os.environ.get("OPENCODE_GO_API_KEY", "").strip()
+                else "DEEPSEEK_API_KEY or ~/.dsh/.credentials.yaml"
+            ),
         },
     }
     output = Path(args.output).resolve() if args.output else DEFAULT_OUTPUT
@@ -1855,14 +2191,23 @@ def cmd_probe(args: argparse.Namespace) -> int:
 
 def cmd_run(args: argparse.Namespace) -> int:
     key = load_api_key()
-    if not key and any(name in PRIMARY_HARNESSES for name in args.harnesses):
-        raise SystemExit(
-            "No DeepSeek API key found (DEEPSEEK_API_KEY nor ~/.dsh/.credentials.yaml). "
-            "The deterministic scoring/fixtures can still be inspected, but no harness can run."
+    requested_names = [name.strip() for name in args.harnesses.split(",") if name.strip()]
+    if not key and any(name in PRIMARY_HARNESSES for name in requested_names):
+        raise (
+            SystemExit(
+                (
+                    "No benchmark API key found (STUDYUI_BENCH_API_KEY; "
+                    f"expected in {BENCH_ENV_FILE}). The official DeepSeek key is "
+                    "never used when a benchmark route is configured. "
+                )
+                if BENCH_ROUTE_ACTIVE
+                else ("No DeepSeek API key found (DEEPSEEK_API_KEY nor ~/.dsh/.credentials.yaml). ")
+            )
+            + "The deterministic scoring/fixtures can still be inspected, but no harness can run."
         )
     studyui_source = Path(args.studyui_source).resolve()
     infos = {info.name: info for info in detect_harnesses(key, studyui_source)}
-    requested = [name.strip() for name in args.harnesses.split(",") if name.strip()]
+    requested = requested_names
     unknown = [name for name in requested if name not in RUNNERS]
     if unknown:
         raise SystemExit(f"unknown harness(es): {', '.join(unknown)}")
@@ -1893,6 +2238,12 @@ def cmd_run(args: argparse.Namespace) -> int:
         "model": MODEL,
         "model_label": MODEL_LABEL,
         "base_url": BASE_URL,
+        "anthropic_base_url": ANTHROPIC_BASE_URL,
+        "benchmark_route": BENCH_ROUTE_ACTIVE,
+        "opencode_session_header": bool(OPENCODE_SESSION),
+        "codex_home": os.environ.get("CODEX_HOME", ""),
+        "dsh_permission_mode": DSH_PERMISSION_MODE,
+        "matos_remote_base_override": MATOS_REMOTE_BASE_URL or "(server route)",
         "model_probe": model_probe,
         "repeats": args.repeats,
         "tasks_file": str(tasks_file),
@@ -1903,6 +2254,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         "harnesses_skipped": [asdict(info) for info in skipped],
         "studyui_source": str(studyui_source),
         "max_turns": args.max_turns,
+        "skill_injection": "studyui" if args.inject_studyui_skills else "none",
     }
     if not model_probe.get("available"):
         manifest["model_probe_note"] = (
@@ -1927,12 +2279,18 @@ def cmd_run(args: argparse.Namespace) -> int:
                 prepare_workspace(task, workspace)
                 workspace_before = snapshot_workspace(workspace)
                 prompt = render_prompt(task, workspace)
+                injected_skills: list[str] = []
+                if args.inject_studyui_skills and info.name != "studyui":
+                    skill_text, injected_skills = studyui_skill_context(prompt, studyui_source, output)
+                    if skill_text:
+                        prompt = prompt + skill_text
                 request = {
                     "harness": info.name,
                     "task_id": task["id"],
                     "task": task,
                     "prompt": prompt,
                     "prompt_template": task["prompt"],
+                    "injected_skills": injected_skills,
                     "workspace": str(workspace),
                     "run_id": output.name,
                     "repeat": repeat,
@@ -2077,6 +2435,14 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--output", default=None)
     run.add_argument("--studyui-source", default=str(MQ / "src"))
     run.add_argument("--max-turns", type=int, default=12)
+    run.add_argument(
+        "--inject-studyui-skills",
+        action="store_true",
+        help=(
+            "Append the Skill instructions StudyUI would auto-load to every non-StudyUI "
+            "harness prompt, isolating method rules from StudyUI's own tools"
+        ),
+    )
     run.add_argument("--seed", type=int, default=42, help="Recorded only; fixtures are deterministic")
 
     run_one = sub.add_parser("run-one", help=argparse.SUPPRESS)
