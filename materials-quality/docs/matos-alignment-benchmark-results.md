@@ -1,9 +1,10 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：MatTools 已完成 83/84 个 run；ResearchClawBench 仍无有效评分（2026-12-03）。**
+> **状态：MatTools 完成 83/84；ResearchClawBench Chemistry_000 的 Claude 已完成（11.95）（2026-12-04）。**
 > 全量测试已通过；MatTools 的 84 个 result 中有 78 个 valid、6 个 infrastructure。
-> ResearchClawBench 只有 1 个 Claude Code run 完成，但模型路由报
-> `unrecognized_model`，没有报告和有效评分；Claude 探针正在用更高 turn 上限验证。
+> Claude Code 的 120-turn 探针生成了 `report/report.md`，用 OpenCode
+> `gpt-5.6-luna` judge（带 `x-opencode-session`）得到 11.95；这不是 MatOS 官方的
+> GPT-5.1 judge。StudyUI/Codex/Native 的 Chemistry_000 正在跑。
 > 下文明确区分“已完成”“部分完成”“未完成”，不把部分数据当作最终排名。
 
 ## 1. 目的与范围
@@ -30,26 +31,23 @@
 - 基准驱动：MatTools 并行驱动（支持 `--resume`）、ResearchClawBench 并行驱动、
   每 run 独立 Codex home、8 GB free-RAM 下限。
 
-## 3. ResearchClawBench 12 题（无有效评分）
+## 3. ResearchClawBench 12 题（Chemistry_000 部分完成）
 
 - 第一次 `main-12` 运行：Codex 在 `Chemistry_000` 上用 12.2s 失败，原因是多个
   Codex 进程共用 `CODEX_HOME/tmp`，Windows ACL 无法清理 stale arg0 目录。
   已改为每个 run 独立 `codex-home`，只复制静态配置，不复制 `tmp`/`auth`。
-- 第二次 `main-chem2` 运行：
-  - Claude Code 的 `Chemistry_000` 在 1708s 后完成，但 `_agent_result.json` 的
-    `status=error`，错误为
-    `[claude-code:unrecognized_model] {"model":"deepseek-v4.1-flash","query_source":"sdk"}`；
-    没有生成 `report/report.md`，`score=None`。
-  - Native DSH、StudyUI-DSH、Codex 的 `Chemistry_000` 在批次被内存回收器停止时
-    仍是 `running`，没有 `result.json`/报告。
-- 因此本轮 **没有可报告的 ResearchClawBench 分数**；不能与 MatOS 官方的
-  19.20（V4-Flash）/19.46（GPT-5.4）做同题对比。
-- judge 通路已验证：用 `Material_002` 的 dummy 报告调用官方 `score_workspace`
-  得到 3 个 rubric item、`total_score=0.0`、无 API 错误；judge 为
-  `https://api.deepseek.com/v1` + `deepseek-flash`。
-- Claude Code 的 `unrecognized_model` 需要单独处理：可能是 OpenCode Anthropic
-  兼容路由的模型 id/白名单问题，或 Claude Code 缓存了旧的模型列表；下一轮应先用
-  一个短 prompt 探测可接受的模型 id，再跑 12 题。
+- 第二次 `main-chem2` 运行：Claude 在 32 turns 时没有写完报告；Native/StudyUI/Codex
+  被内存回收器停止。
+- Claude 的 120-turn 探针（`claude-probe`）完成：
+  - 用时 9478s（约 2.6h），生成 `report/report.md`。
+  - 用官方 DeepSeek `deepseek-flash` judge 时，3 个 rubric item 中有 2 个
+    “Failed to parse scoring response”，分数无效。
+  - 改用 OpenCode `gpt-5.6-luna` + `x-opencode-session` 后，3/3 item 解析成功：
+    item 分数 14/7/16，加权 `total_score=11.95`。
+  - 这不是 MatOS 官方 GPT-5.1 judge，不能把 11.95 与官方的 19.20/19.46 直接排名；
+    只能说明同题、相近但不同的 judge 下 Claude 的可评分结果。
+- StudyUI-DSH、Codex、Native DSH 的 `Chemistry_000` 正在低并发运行；还没有完成。
+- 因此本轮仍没有完整的 12 题 RCB 分数；当前只有 Chemistry_000/Claude 的 11.95。
 
 ## 4. MatTools 21 题（83/84 个 run 完成）
 
@@ -123,7 +121,8 @@
   （MatTools 4 并行 + RCB 4 并行，共 8 个 agent）仍被停止。这不是代码或评分错误。
 - 12 并行曾触发 `MemoryError`/`DLL load failed`；已降级到 4–8 并行 + 8 GB
   free-RAM 下限，并把评分环境错误标为 infrastructure。
-- 样本小：MatTools 84 个 result（78 valid）、ResearchClawBench 0 个有效 run；CI 很宽。
+- 样本小：MatTools 84 个 result（78 valid）、ResearchClawBench 仅 1 个有效 run
+  （Chemistry_000/Claude，11.95）；CI 很宽。
 - 不同 harness 完成任务集不同；0.500 vs 0.600 不能当作最终排序。
 - LLM judge 有方差；本轮 RCB judge 通路已验证，但没有产出有效报告。
 - skill 文本注入不等于 agent 真正调用 skill；不同 harness 的工具集不同。
@@ -136,7 +135,8 @@
   （84 个 result；`summary.json` 已生成，78 valid / 6 infrastructure）
 - `external-bench/rcb-runs/main-12/`（Codex 共享 CODEX_HOME 失败样本）
 - `external-bench/rcb-runs/main-chem/`（4 个 failed workspace）
-- `external-bench/rcb-runs/main-chem2/`（Claude unrecognized_model；其余 running）
+- `external-bench/rcb-runs/main-chem2/`（Claude 32-turn 未完成；其余 running）
+- `external-bench/rcb-runs/claude-probe/`（Claude 120-turn 完成，11.95，`_score.json`）
 - `materials-quality/src/materials_quality/assets/reference_catalog.json`
 - `materials-quality/docs/asset-catalog.md`
 - `materials-quality/docs/matos-alignment-benchmark-results.md`（本文件）
@@ -147,7 +147,7 @@
   `test_kumagai` 的 Windows 文件占用错误。
 - MatTools 已有 `--resume` 支持：若还要补缺口，只需重跑 6 个 infrastructure
   （含 Claude `test_kumagai`）；其余 78 个 valid run 可直接复用。
-- ResearchClawBench 下一步应先解决 Claude Code 的 `unrecognized_model`：
-  用短 prompt 探测 OpenCode Anthropic 路由接受的模型 id，再跑 Chemistry 4 题；
-  建议单批并发 ≤4。
+- ResearchClawBench 的 judge 已切到 OpenCode `gpt-5.6-luna` + session header；
+  先完成 Chemistry_000 的 StudyUI/Codex/Native，再决定是否扩到其余 11 题。
+  当前单批并发 ≤3，避免内存回收。
 - **不会自动重启被内存回收器停止的任务**；需要用户再次确认后才能继续。

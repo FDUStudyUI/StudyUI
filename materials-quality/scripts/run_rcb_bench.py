@@ -49,7 +49,7 @@ def _wait_for_memory(min_free_gb: float, timeout: float = 900.0) -> None:
 def _judge_key(explicit: str) -> str:
     if explicit.strip():
         return explicit.strip()
-    for name in ("JUDGE_API_KEY", "DEEPSEEK_API_KEY"):
+    for name in ("JUDGE_API_KEY", "STUDYUI_BENCH_API_KEY", "DEEPSEEK_API_KEY"):
         value = os.environ.get(name, "").strip()
         if value:
             return value
@@ -62,6 +62,23 @@ def _judge_key(explicit: str) -> str:
     return ""
 
 
+def _patch_judge_session(score_module) -> None:
+    """Add the OpenCode session header when the judge uses the Go route."""
+    session = os.environ.get("STUDYUI_BENCH_OPENCODE_SESSION", "").strip()
+    base = getattr(score_module, "LLMAgent", None)
+    if not session or base is None:
+        return
+
+    class _SessionAgent(base):
+        def __init__(self, *args, **kwargs):
+            headers = dict(kwargs.get("headers") or {})
+            headers.setdefault("x-opencode-session", session)
+            kwargs["headers"] = headers
+            super().__init__(*args, **kwargs)
+
+    score_module.LLMAgent = _SessionAgent
+
+
 def _load_rcb():
     if str(RCB_ROOT) not in sys.path:
         sys.path.insert(0, str(RCB_ROOT))
@@ -69,6 +86,7 @@ def _load_rcb():
     import evaluation.run_task as run_task
     import evaluation.score as score
 
+    _patch_judge_session(score)
     return config, run_task, score
 
 
