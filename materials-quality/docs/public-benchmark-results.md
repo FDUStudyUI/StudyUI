@@ -8,7 +8,8 @@
 > 子集复跑；因此 **test20 对 StudyUI 已不再是干净留出集**。详见
 > `docs/studyui-mattools-optimization.md`。本文件中的预注册数字不变。
 > 另有一个后验新增的架构对比行 `studyui_dsh`（DSH 原生执行 + StudyUI MCP），
-> 不属于本文件的预注册结果。
+> 不属于本文件的预注册结果；它在 21 道扩展题上 13/20 有效题通过（0.650），
+> 未与其它 harness 做同题对照。
 
 ## 1. 实际运行的基准
 

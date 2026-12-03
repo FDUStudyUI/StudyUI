@@ -107,6 +107,29 @@ StudyUI 在 test20 上 40 次运行通过 10 次（0.250）。30 次失败可归
 `subprocess.run` 改为评测器已有的 `run_process`（超时杀进程树，300 s），避免
 提交死循环时整批判分挂起。该行是后验新增的架构对比，不属于预注册的五 harness 结果。
 
+**21 道扩展题结果（2 次重复，2026-12-03）**：42 次运行，40 次有效；
+`test_kumagai` 两次重试仍 900 s 超时，按基础设施排除。
+
+| 指标 | 结果 |
+|---|---:|
+| 任务通过率（任务等权，20 道有效题） | 13/20 = **0.650** |
+| 运行通过率 | 26/40 = 0.650 |
+| 子任务正确率 | **0.8219** |
+| 函数可运行率 | 39/40 = **0.975** |
+| 平均耗时 | **190.5 s** |
+
+- 13 道题两次都通过：`HarmonicDefect`、`charge_interstitial_generator`、
+  `cluster_nodes`、`competing_phases`、`defect_entry_grouping`、
+  `formation_energy_diagram_numerical`、`generate_all_native_defects`、
+  `get_Rad_coef`、`get_SRH_coef`、`get_localized_states`、`pchip_eval`、
+  `substitution_generators`、`voronoi_interstitial_generator`。
+- 7 道有效题未通过：`antisite_generator`、`chgcar_insertion`、
+  `defect_band_raises`、`defect_finder`、`interstitial`（两次 8/11 子任务）、
+  `substitution`（两次 17/18）、`vacancy`（两次 9/10）。
+- `test_kumagai` 两次重试均 900 s 超时，未产出可评分答案，记为未完成。
+- **该结果来自与 test20 不同的 21 题集合，不能直接与预注册主表比较；**
+  其它 harness 尚未在同一扩展集上运行。
+
 ### 3.5 全量 test20（2 次重复）
 
 两版全量复跑都未完成：第一版 7/40 后因回归中止；混合版未开始全量。
@@ -121,7 +144,7 @@ StudyUI 在 test20 上 40 次运行通过 10 次（0.250）。30 次失败可归
    提示词与输出清理；MatOS 式 `studyui_dsh` 通过 DSH 原生 shell/Python 工具执行代码，
    执行能力与 Native DSH / MatOS 相同，权限与沙箱边界由 DSH 的 `danger-full-access`
    或项目沙箱策略决定。
-3. **干净验证应使用未参与主分析的 21 道扩展题**（`mattools_split.json` 中 `test`
-   减去 `test_subset_20`），或重新做一次新的划分。本轮尚未运行该集合。
+3. **21 道扩展题上的 `studyui_dsh` 结果已记录（3.4）**：13/20 有效题通过，
+   0.650；这是新架构在未参与主分析的题集上的估计，但不是与其它 harness 的同题对照。
 4. **同一模型、同一路由、同一评分器**；子集对比中的差异主要来自提示词/输出契约，
    但仍包含模型采样方差（每格只有 2 次重复）。
