@@ -248,7 +248,7 @@ def test_invalid_input_short_circuits_before_process_execution(fake_cli, monkeyp
 def test_mcp_handlers_expose_catalog_and_safe_unavailable_path(no_cli):
     names = [tool.name for tool in mcp_server.TOOLS]
     assert {"list_matos_tools", "describe_matos_tool", "run_matos_tool"} <= set(names)
-    assert len(names) <= 20
+    assert len(names) <= 24
 
     listed = mcp_server._list_matos_tools({})
     assert listed["count"] == 18
@@ -333,7 +333,7 @@ def test_governance_scope_payload_exposes_matOS_tools_and_markdown_section():
     graph = build_default_asset_graph()
     payload = _governance_scope_payload(SimpleNamespace(asset_graph=graph))
     assert len(payload["matos_tools"]) == 18
-    assert payload["summary"]["by_type"]["T"] == 90
+    assert payload["summary"]["by_type"]["T"] == 105
     mp_query = next(item for item in payload["matos_tools"] if item["id"] == "T:matos.mp-query")
     assert mp_query["source_ref"] == "tool:mp-query"
     assert mp_query["availability"] == "requires_matos_cli"

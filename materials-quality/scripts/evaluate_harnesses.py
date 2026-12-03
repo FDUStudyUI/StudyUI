@@ -1175,7 +1175,9 @@ def _studyui_dsh_patch(workspace: Path, runtime: Path, source: Path | None = Non
         "Use the native shell and file tools to inspect the task workspace, run the "
         "installed Python environment, and verify generated code. Use "
         "mcp__studyui__* tools for deterministic science operations and saved "
-        "workflows. Do not inspect hidden evaluator files such as properties.json, "
+        "workflows. Use list_reference_assets/get_reference_asset/search_reference_assets "
+        "for public data, software and knowledge metadata; catalog entries are reference-only "
+        "and may not be installed locally. Do not inspect hidden evaluator files such as properties.json, "
         "new_unit_test.py, answer keys or previous benchmark runs. "
         "Return the final answer in the exact <answer><code>...</code><name>...</name>"
         "</answer> format requested by the task; do not only write a file. "
@@ -1517,6 +1519,19 @@ def run_codex(request: dict, result_dir: Path, key: str) -> dict:
     tmp = result_dir / "tmp"
     tmp.mkdir(parents=True, exist_ok=True)
     env = deliverable_env(key)
+    # Concurrent Codex processes must not share one CODEX_HOME: its
+    # ``tmp/arg0-windows`` cleanup races and leaves ACL-locked stale dirs.
+    # Copy only the static config, not another run's temp tree.
+    source_home = Path(os.environ.get("CODEX_HOME") or (DEFAULT_OUTPUT / "codex-home-bench"))
+    codex_home = result_dir / "codex-home"
+    codex_home.mkdir(parents=True, exist_ok=True)
+    if source_home.is_dir() and source_home.resolve() != codex_home.resolve():
+        for name in ("config.toml", "config.json", "AGENTS.md"):
+            source = source_home / name
+            target = codex_home / name
+            if source.is_file() and not target.exists():
+                shutil.copy2(source, target)
+    env["CODEX_HOME"] = str(codex_home)
     env.update(TEMP=str(tmp), TMP=str(tmp))
     cmd = [
         codex,

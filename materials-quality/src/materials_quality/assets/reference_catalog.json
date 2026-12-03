@@ -1,0 +1,1818 @@
+{
+  "schema_version": 1,
+  "catalog_version": "2026.12",
+  "source_date": "2026-12-03",
+  "assets": [
+    {
+      "id": "D:data.materials-project",
+      "type": "D",
+      "title": "Materials Project",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "structure",
+      "provider": "Materials Project",
+      "license": "CC BY 4.0 (verify current dataset terms)",
+      "license_url": "https://materialsproject.org/terms",
+      "access_route": "API https://api.materialsproject.org (API key required)",
+      "access_notes": "Reference-only. StudyUI does not bundle or download the database; the user supplies an API key via keyring or environment.",
+      "citation": "https://doi.org/10.1063/1.4812323",
+      "size": "remote",
+      "format": "JSON/API",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "计算材料结构、相图、电子结构、力学与热力学性质。"
+      ],
+      "out_of_scope_cases": [
+        "不包含实验测量数据；不保证覆盖所有材料体系。",
+        "需要 API key，且不同数据版本可能不同。"
+      ],
+      "known_limitations": [
+        "计算结果依赖泛函/参数设置，不能替代实验验证。",
+        "引用与许可需按当前数据集条款复核。"
+      ],
+      "links": [
+        {
+          "target": "T:materials.xrd_cif_screening",
+          "kind": "EVIDENCE",
+          "rationale": "CIF/结构数据可用于理论 XRD 候选筛选。"
+        }
+      ],
+      "metadata": {
+        "access_requires_credentials": true,
+        "reference_kind": "database"
+      }
+    },
+    {
+      "id": "D:data.alexandria",
+      "type": "D",
+      "title": "Alexandria",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "structure",
+      "provider": "Alexandria / ICAMS",
+      "license": "Verify dataset terms (public research dataset)",
+      "license_url": "https://alexandria.icams.rub.de/",
+      "access_route": "Dataset download via project site/Hugging Face mirror",
+      "access_notes": "Reference-only; no redistribution. Confirm the current license and subset (including sAlex) before use.",
+      "citation": "https://alexandria.icams.rub.de/",
+      "size": "remote",
+      "format": "CIF/JSON",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "约五百万个 PBE/PBEsol/SCAN 弛豫无机结构，适合结构筛选与预训练。"
+      ],
+      "out_of_scope_cases": [
+        "不同子集（sAlex、Alexandria 全量）用途与去重规则不同。"
+      ],
+      "known_limitations": [
+        "DFT 计算结果，不是实验结构；泛函/收敛设置影响性质。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.ml-potentials",
+          "kind": "EVIDENCE",
+          "rationale": "大规模结构数据可用于势函数训练/评估。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "dataset"
+      }
+    },
+    {
+      "id": "D:data.mptrj",
+      "type": "D",
+      "title": "MPtrj",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "ml-potentials",
+      "provider": "Materials Project",
+      "license": "CC BY 4.0 (verify)",
+      "license_url": "https://figshare.com/",
+      "access_route": "Figshare dataset download",
+      "access_notes": "Reference-only; large trajectory dataset, not bundled.",
+      "citation": "https://doi.org/10.1038/s41524-023-01091-8",
+      "size": "remote",
+      "format": "trajectory/JSON",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "Materials Project 轨迹数据，用于训练 ML 原子间势。"
+      ],
+      "out_of_scope_cases": [
+        "不包含所有元素/结构类型；训练前需检查覆盖。"
+      ],
+      "known_limitations": [
+        "轨迹由特定 DFT 设置生成，迁移到其他体系需验证。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.ml-potentials",
+          "kind": "EVIDENCE",
+          "rationale": "ML 势训练轨迹来源。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "dataset"
+      }
+    },
+    {
+      "id": "D:data.matpes",
+      "type": "D",
+      "title": "MatPES",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "ml-potentials",
+      "provider": "MatPES",
+      "license": "CC BY 4.0 (verify)",
+      "license_url": "https://figshare.com/",
+      "access_route": "Figshare / project mirror",
+      "access_notes": "Reference-only; no redistribution.",
+      "citation": "https://doi.org/10.1038/s41524-025-01538-0",
+      "size": "remote",
+      "format": "trajectory/JSON",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "PBE/PBE+U 等设置下的材料势能面数据集。"
+      ],
+      "out_of_scope_cases": [
+        "与 MPtrj/OMat24 的元素和构型覆盖不同，不能直接混用而不核对。"
+      ],
+      "known_limitations": [
+        "数据设置与目标应用需匹配；不能保证跨泛函迁移。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.ml-potentials",
+          "kind": "EVIDENCE",
+          "rationale": "势能面数据用于 ML 势训练/评估。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "dataset"
+      }
+    },
+    {
+      "id": "D:data.omat24",
+      "type": "D",
+      "title": "OMat24",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "ml-potentials",
+      "provider": "Meta / FAIR-Chem",
+      "license": "CC BY 4.0 (verify)",
+      "license_url": "https://huggingface.co/datasets/facebook/OMat24",
+      "access_route": "Hugging Face dataset download",
+      "access_notes": "Reference-only; very large, not bundled.",
+      "citation": "https://doi.org/10.48550/arXiv.2410.12771",
+      "size": "remote",
+      "format": "trajectory/JSON",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "大规模开放材料轨迹数据，用于通用 ML 原子间势。"
+      ],
+      "out_of_scope_cases": [
+        "以无机材料为主；有机/分子体系覆盖有限。"
+      ],
+      "known_limitations": [
+        "训练数据规模大，下载与存储成本高；版本需固定。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.ml-potentials",
+          "kind": "EVIDENCE",
+          "rationale": "通用 ML 势训练数据。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "dataset"
+      }
+    },
+    {
+      "id": "D:data.oc20",
+      "type": "D",
+      "title": "Open Catalyst 2020",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "catalysis",
+      "provider": "Open Catalyst Project",
+      "license": "CC BY 4.0 (verify)",
+      "license_url": "https://opencatalystproject.org/",
+      "access_route": "Dataset download via Open Catalyst / FAIR-Chem",
+      "access_notes": "Reference-only; large dataset, not bundled.",
+      "citation": "https://doi.org/10.48550/arXiv.2010.09990",
+      "size": "remote",
+      "format": "trajectory/JSON",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "催化剂表面吸附与弛豫数据，用于催化/表面 ML 势。"
+      ],
+      "out_of_scope_cases": [
+        "主要面向表面催化；不能直接代表体相或缺陷性质。"
+      ],
+      "known_limitations": [
+        "吸附能参考态与计算设置需与目标问题一致。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.catalysis-electrochemistry",
+          "kind": "EVIDENCE",
+          "rationale": "表面催化数据用于催化知识卡。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "dataset"
+      }
+    },
+    {
+      "id": "D:data.oc22",
+      "type": "D",
+      "title": "Open Catalyst 2022",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "catalysis",
+      "provider": "Open Catalyst Project",
+      "license": "CC BY 4.0 (verify)",
+      "license_url": "https://opencatalystproject.org/",
+      "access_route": "Dataset download via Open Catalyst / FAIR-Chem",
+      "access_notes": "Reference-only; large dataset, not bundled.",
+      "citation": "https://doi.org/10.48550/arXiv.2206.08917",
+      "size": "remote",
+      "format": "trajectory/JSON",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "氧化物表面催化数据，补充 OC20 的氧化物覆盖。"
+      ],
+      "out_of_scope_cases": [
+        "氧化物表面为主；金属/其他体系需另行核对。"
+      ],
+      "known_limitations": [
+        "数据设置与 OC20 不完全相同，混合使用需谨慎。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.catalysis-electrochemistry",
+          "kind": "EVIDENCE",
+          "rationale": "氧化物表面催化数据。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "dataset"
+      }
+    },
+    {
+      "id": "D:data.sssp",
+      "type": "D",
+      "title": "SSSP Pseudopotentials",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "electronic-structure",
+      "provider": "SSSP / Materials Cloud",
+      "license": "Open database; verify version terms",
+      "license_url": "https://www.materialscloud.org/discover/sssp",
+      "access_route": "Materials Cloud download",
+      "access_notes": "Reference-only; pseudopotential files not bundled; verify recommended version.",
+      "citation": "https://doi.org/10.1038/s41524-018-0127-2",
+      "size": "remote",
+      "format": "UPF/JSON",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "DFT 计算的标准固体赝势库与验证数据。"
+      ],
+      "out_of_scope_cases": [
+        "只适用于支持的 DFT 代码与泛函组合；版本间不可随意混用。"
+      ],
+      "known_limitations": [
+        "赝势选择影响绝对能量与晶格常数；不能与不匹配的数据库直接比较。"
+      ],
+      "links": [
+        {
+          "target": "T:software.quantum-espresso",
+          "kind": "DEP",
+          "rationale": "SSSP 赝势供 QE 等代码使用。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "dataset"
+      }
+    },
+    {
+      "id": "D:data.gbrv",
+      "type": "D",
+      "title": "GBRV Pseudopotentials",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "electronic-structure",
+      "provider": "GBRV",
+      "license": "Open pseudopotential library; verify terms",
+      "license_url": "https://www.physics.rutgers.edu/gbrv/",
+      "access_route": "Project site download",
+      "access_notes": "Reference-only; not bundled.",
+      "citation": "https://doi.org/10.1016/j.commatsci.2013.08.053",
+      "size": "remote",
+      "format": "UPF",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "GBRV 超软赝势库，适用于多种 DFT 代码。"
+      ],
+      "out_of_scope_cases": [
+        "支持的代码/泛函有限；需要核对版本。"
+      ],
+      "known_limitations": [
+        "赝势精度与目标性质相关，需做收敛测试。"
+      ],
+      "links": [
+        {
+          "target": "T:software.quantum-espresso",
+          "kind": "DEP",
+          "rationale": "GBRV 赝势供 DFT 代码使用。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "dataset"
+      }
+    },
+    {
+      "id": "D:data.nomad",
+      "type": "D",
+      "title": "NOMAD",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "structure",
+      "provider": "NOMAD",
+      "license": "CC BY 4.0 (verify)",
+      "license_url": "https://nomad-lab.eu/",
+      "access_route": "API https://nomad-lab.eu/prod/v1/api",
+      "access_notes": "Reference-only; API terms and rate limits apply.",
+      "citation": "https://doi.org/10.1063/5.0007045",
+      "size": "remote",
+      "format": "JSON/API",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "大规模计算材料数据与元数据仓库。"
+      ],
+      "out_of_scope_cases": [
+        "数据来源与质量不一；需核对上传者、泛函和收敛信息。"
+      ],
+      "known_limitations": [
+        "元数据不等于可复现结果；引用前需检查原始记录。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.fair-provenance",
+          "kind": "EVIDENCE",
+          "rationale": "元数据/来源治理示例。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "database",
+        "access_requires_credentials": false
+      }
+    },
+    {
+      "id": "D:data.aflow",
+      "type": "D",
+      "title": "AFLOW",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "structure",
+      "provider": "AFLOW",
+      "license": "Open; verify terms",
+      "license_url": "http://aflow.org/",
+      "access_route": "API https://aflow.org/API/aflux/",
+      "access_notes": "Reference-only; API terms apply.",
+      "citation": "https://doi.org/10.1016/j.commatsci.2012.02.005",
+      "size": "remote",
+      "format": "JSON/API",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "自动化 DFT 材料性质数据库。"
+      ],
+      "out_of_scope_cases": [
+        "以 AFLOW 计算设置生成；与 MP/OQMD 不完全一致。"
+      ],
+      "known_limitations": [
+        "跨数据库比较需核对泛函、赝势和收敛标准。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.phase-diagrams",
+          "kind": "EVIDENCE",
+          "rationale": "热力学/相图数据来源。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "database"
+      }
+    },
+    {
+      "id": "D:data.oqmd",
+      "type": "D",
+      "title": "OQMD",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "structure",
+      "provider": "OQMD",
+      "license": "Open; verify terms",
+      "license_url": "http://oqmd.org/",
+      "access_route": "API http://oqmd.org/oqmdapi/",
+      "access_notes": "Reference-only; API terms apply.",
+      "citation": "https://doi.org/10.1007/s11837-013-0755-4",
+      "size": "remote",
+      "format": "JSON/API",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "开放量子材料数据库，包含形成能与相图数据。"
+      ],
+      "out_of_scope_cases": [
+        "计算设置与 MP/AFLOW 不同；不能直接混用绝对能量。"
+      ],
+      "known_limitations": [
+        "形成能参考态和校正方案需核对。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.phase-diagrams",
+          "kind": "EVIDENCE",
+          "rationale": "形成能/相图数据来源。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "database"
+      }
+    },
+    {
+      "id": "D:data.jarvis",
+      "type": "D",
+      "title": "JARVIS",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "structure",
+      "provider": "NIST JARVIS",
+      "license": "NIST public data (verify terms)",
+      "license_url": "https://jarvis.nist.gov/",
+      "access_route": "API https://jarvis.nist.gov/jarvisdft/",
+      "access_notes": "Reference-only; NIST terms apply.",
+      "citation": "https://doi.org/10.1038/s41524-020-00440-1",
+      "size": "remote",
+      "format": "JSON/API",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "NIST 材料数据库与工具集，含 DFT 性质与结构。"
+      ],
+      "out_of_scope_cases": [
+        "数据来源和计算设置多样；需逐条核对。"
+      ],
+      "known_limitations": [
+        "不同子库的泛函/收敛设置可能不同。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.fair-provenance",
+          "kind": "EVIDENCE",
+          "rationale": "来源与元数据治理示例。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "database"
+      }
+    },
+    {
+      "id": "D:data.c2db",
+      "type": "D",
+      "title": "C2DB",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "2d-materials",
+      "provider": "C2DB",
+      "license": "CC BY 4.0 (verify)",
+      "license_url": "https://cmr.fysik.dtu.dk/c2db/c2db.html",
+      "access_route": "Project site/API",
+      "access_notes": "Reference-only; no redistribution.",
+      "citation": "https://doi.org/10.1088/2053-1583/ab1e0a",
+      "size": "remote",
+      "format": "JSON/API",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "二维材料结构与性质数据库。"
+      ],
+      "out_of_scope_cases": [
+        "主要覆盖二维材料；不能代表三维体相。"
+      ],
+      "known_limitations": [
+        "计算设置与稳定性筛选标准需核对。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.defects-surfaces",
+          "kind": "EVIDENCE",
+          "rationale": "二维材料结构/表面数据来源。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "database"
+      }
+    },
+    {
+      "id": "D:data.materials-cloud",
+      "type": "D",
+      "title": "Materials Cloud",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "structure",
+      "provider": "Materials Cloud",
+      "license": "Record-specific CC licenses (verify)",
+      "license_url": "https://www.materialscloud.org/",
+      "access_route": "Project site/DOI",
+      "access_notes": "Reference-only; each record has its own license and citation.",
+      "citation": "https://doi.org/10.24435/materialscloud:2022.0001",
+      "size": "remote",
+      "format": "mixed",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "材料计算数据、工作流与赝势的发布平台。"
+      ],
+      "out_of_scope_cases": [
+        "记录级许可不同；不能按平台统一许可处理。"
+      ],
+      "known_limitations": [
+        "需逐条引用 DOI 和许可。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.fair-provenance",
+          "kind": "EVIDENCE",
+          "rationale": "记录级许可/引用示例。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "repository"
+      }
+    },
+    {
+      "id": "D:data.zenodo",
+      "type": "D",
+      "title": "Zenodo",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "repository",
+      "provider": "Zenodo",
+      "license": "Record-specific licenses (verify)",
+      "license_url": "https://zenodo.org/",
+      "access_route": "DOI/API",
+      "access_notes": "Reference-only; record-specific license and citation.",
+      "citation": "https://zenodo.org/",
+      "size": "remote",
+      "format": "mixed",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "通用研究数据仓库，常用于材料论文补充数据。"
+      ],
+      "out_of_scope_cases": [
+        "质量/许可/版本差异大；不能统一视为可信数据。"
+      ],
+      "known_limitations": [
+        "需核对 DOI、版本和许可。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.fair-provenance",
+          "kind": "EVIDENCE",
+          "rationale": "DOI/许可追溯示例。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "repository"
+      }
+    },
+    {
+      "id": "D:data.figshare",
+      "type": "D",
+      "title": "Figshare",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "repository",
+      "provider": "Figshare",
+      "license": "Record-specific licenses (verify)",
+      "license_url": "https://figshare.com/",
+      "access_route": "DOI/API",
+      "access_notes": "Reference-only; record-specific license and citation.",
+      "citation": "https://figshare.com/",
+      "size": "remote",
+      "format": "mixed",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "研究数据与补充材料仓库，常用于材料数据集。"
+      ],
+      "out_of_scope_cases": [
+        "记录级许可/质量差异大。"
+      ],
+      "known_limitations": [
+        "需核对 DOI、版本和许可。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.fair-provenance",
+          "kind": "EVIDENCE",
+          "rationale": "DOI/许可追溯示例。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "repository"
+      }
+    },
+    {
+      "id": "D:data.dryad",
+      "type": "D",
+      "title": "Dryad",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "repository",
+      "provider": "Dryad",
+      "license": "Record-specific licenses (verify)",
+      "license_url": "https://datadryad.org/",
+      "access_route": "DOI/API",
+      "access_notes": "Reference-only; record-specific license and citation.",
+      "citation": "https://datadryad.org/",
+      "size": "remote",
+      "format": "mixed",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "研究数据仓库，常用于生态/材料补充数据。"
+      ],
+      "out_of_scope_cases": [
+        "记录级许可/质量差异大；不是材料专用。"
+      ],
+      "known_limitations": [
+        "需核对 DOI、版本和许可。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.fair-provenance",
+          "kind": "EVIDENCE",
+          "rationale": "DOI/许可追溯示例。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "repository"
+      }
+    },
+    {
+      "id": "T:software.pymatgen",
+      "type": "T",
+      "title": "pymatgen",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "materials-toolkit",
+      "provider": "Materials Project",
+      "license": "MIT",
+      "license_url": "https://github.com/materialsproject/pymatgen/blob/master/LICENSE",
+      "access_route": "PyPI/GitHub; not bundled by this catalog",
+      "access_notes": "Reference-only catalog entry. StudyUI registers pymatgen-backed nodes separately; this entry does not install it.",
+      "citation": "https://doi.org/10.1016/j.commatsci.2024.113125",
+      "size": "remote",
+      "format": "Python",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "材料结构、对称性、电子结构、相图与文件格式处理。"
+      ],
+      "out_of_scope_cases": [
+        "不替代 DFT 代码本身；不执行第一性原理计算。"
+      ],
+      "known_limitations": [
+        "API 版本变化可能影响行为；需固定版本。"
+      ],
+      "links": [
+        {
+          "target": "W:protocol.xrd",
+          "kind": "CALL",
+          "rationale": "pymatgen 支撑 XRD/CIF 结构分析。"
+        },
+        {
+          "target": "K:knowledge.defects-surfaces",
+          "kind": "VERIFY",
+          "rationale": "结构/缺陷对象接口知识。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software",
+        "language": "Python"
+      }
+    },
+    {
+      "id": "T:software.ase",
+      "type": "T",
+      "title": "ASE",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "materials-toolkit",
+      "provider": "ASE",
+      "license": "LGPL-2.1-or-later",
+      "license_url": "https://gitlab.com/ase/ase/-/blob/master/LICENSE",
+      "access_route": "PyPI/GitLab; not bundled",
+      "access_notes": "Reference-only; ASE may be supplied by the user's environment.",
+      "citation": "https://doi.org/10.1088/1361-648X/aa680e",
+      "size": "remote",
+      "format": "Python",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "原子模拟环境：结构、计算器、MD、文件格式。"
+      ],
+      "out_of_scope_cases": [
+        "自身不包含 DFT 求解器；需连接外部计算器。"
+      ],
+      "known_limitations": [
+        "计算器/版本差异会影响结果。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.catalysis-electrochemistry",
+          "kind": "CALL",
+          "rationale": "表面/吸附建模常用 ASE。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software",
+        "language": "Python"
+      }
+    },
+    {
+      "id": "T:software.phonopy",
+      "type": "T",
+      "title": "phonopy",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "phonons",
+      "provider": "phonopy",
+      "license": "BSD-3-Clause",
+      "license_url": "https://github.com/phonopy/phonopy/blob/develop/LICENSE",
+      "access_route": "PyPI/GitHub; not bundled",
+      "access_notes": "Reference-only; finite-displacement phonon calculations require a DFT/force calculator.",
+      "citation": "https://doi.org/10.1016/j.commatsci.2013.08.053",
+      "size": "remote",
+      "format": "Python",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "声子色散、热容、热膨胀与热输运前置计算。"
+      ],
+      "out_of_scope_cases": [
+        "需要外部力常数/DFT 计算结果。"
+      ],
+      "known_limitations": [
+        "有限位移设置与超胞收敛影响声子性质。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.phonons-thermal-transport",
+          "kind": "CALL",
+          "rationale": "声子/热输运工作流核心工具。"
+        },
+        {
+          "target": "W:protocol.thermal",
+          "kind": "VERIFY",
+          "rationale": "热分析协议的结构/热物性知识边界。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software",
+        "language": "Python"
+      }
+    },
+    {
+      "id": "T:software.spglib",
+      "type": "T",
+      "title": "spglib",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "symmetry",
+      "provider": "spglib",
+      "license": "BSD-3-Clause",
+      "license_url": "https://github.com/spglib/spglib/blob/develop/LICENSE",
+      "access_route": "PyPI/GitHub; not bundled",
+      "access_notes": "Reference-only; symmetry detection library.",
+      "citation": "https://doi.org/10.1107/S2052520616003954",
+      "size": "remote",
+      "format": "C/Python",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "晶体对称性、空间群与标准化胞检测。"
+      ],
+      "out_of_scope_cases": [
+        "依赖结构容差设置；不同容差可能得到不同对称性。"
+      ],
+      "known_limitations": [
+        "不能替代实验晶体结构解析。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.defects-surfaces",
+          "kind": "VERIFY",
+          "rationale": "对称性/等价位点判断基础。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software"
+      }
+    },
+    {
+      "id": "T:software.pybamm",
+      "type": "T",
+      "title": "PyBaMM",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "battery",
+      "provider": "PyBaMM",
+      "license": "BSD-3-Clause",
+      "license_url": "https://github.com/pybamm-team/PyBaMM/blob/develop/LICENSE.txt",
+      "access_route": "PyPI/GitHub; not bundled",
+      "access_notes": "Reference-only; optional StudyUI solver may use it if installed.",
+      "citation": "https://doi.org/10.1016/j.jcp.2021.110224",
+      "size": "remote",
+      "format": "Python",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "锂离子电池单电池电化学模型（SPM/SPMe/DFN）。"
+      ],
+      "out_of_scope_cases": [
+        "模型参数和实验条件需用户提供；不是万能预测器。"
+      ],
+      "known_limitations": [
+        "单电池模型不能直接推断循环寿命或模组行为。"
+      ],
+      "links": [
+        {
+          "target": "W:protocol.battery",
+          "kind": "CALL",
+          "rationale": "电池协议可选求解器。"
+        },
+        {
+          "target": "K:knowledge.battery-interfaces",
+          "kind": "VERIFY",
+          "rationale": "电化学模型参数边界。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software",
+        "language": "Python"
+      }
+    },
+    {
+      "id": "T:software.mace",
+      "type": "T",
+      "title": "MACE",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "ml-potentials",
+      "provider": "MACE",
+      "license": "MIT (verify)",
+      "license_url": "https://github.com/ACEsuit/mace",
+      "access_route": "GitHub/PyPI; not bundled",
+      "access_notes": "Reference-only; model weights and license must be verified before use.",
+      "citation": "https://github.com/ACEsuit/mace",
+      "size": "remote",
+      "format": "Python",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "通用等变 ML 原子间势。"
+      ],
+      "out_of_scope_cases": [
+        "模型训练数据/适用元素范围有限；需核对。"
+      ],
+      "known_limitations": [
+        "ML 势的误差依赖训练分布；不能替代 DFT 验证。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.ml-potentials",
+          "kind": "CALL",
+          "rationale": "ML 势/模型候选。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software",
+        "language": "Python"
+      }
+    },
+    {
+      "id": "T:software.chgnet",
+      "type": "T",
+      "title": "CHGNet",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "ml-potentials",
+      "provider": "CHGNet",
+      "license": "MIT (verify)",
+      "license_url": "https://github.com/CederGroupHub/chgnet",
+      "access_route": "GitHub/PyPI; not bundled",
+      "access_notes": "Reference-only; model weights and license must be verified before use.",
+      "citation": "https://github.com/CederGroupHub/chgnet",
+      "size": "remote",
+      "format": "Python",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "基于电荷的通用 ML 原子间势。"
+      ],
+      "out_of_scope_cases": [
+        "模型训练数据/适用元素范围有限；需核对。"
+      ],
+      "known_limitations": [
+        "ML 势的误差依赖训练分布；不能替代 DFT 验证。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.ml-potentials",
+          "kind": "CALL",
+          "rationale": "ML 势/模型候选。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software",
+        "language": "Python"
+      }
+    },
+    {
+      "id": "T:software.mattersim",
+      "type": "T",
+      "title": "MatterSim",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "ml-potentials",
+      "provider": "MatterSim",
+      "license": "MIT (verify)",
+      "license_url": "https://github.com/microsoft/mattersim",
+      "access_route": "GitHub/PyPI; not bundled",
+      "access_notes": "Reference-only; model weights and license must be verified before use.",
+      "citation": "https://github.com/microsoft/mattersim",
+      "size": "remote",
+      "format": "Python",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "跨元素/温度/压力的通用 ML 势。"
+      ],
+      "out_of_scope_cases": [
+        "模型训练数据/适用元素范围有限；需核对。"
+      ],
+      "known_limitations": [
+        "ML 势的误差依赖训练分布；不能替代 DFT 验证。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.ml-potentials",
+          "kind": "CALL",
+          "rationale": "ML 势/模型候选。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software",
+        "language": "Python"
+      }
+    },
+    {
+      "id": "T:software.lammps",
+      "type": "T",
+      "title": "LAMMPS",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "atomistic",
+      "provider": "LAMMPS",
+      "license": "GPL-2.0",
+      "license_url": "https://github.com/lammps/lammps",
+      "access_route": "External install; not bundled",
+      "access_notes": "Reference-only; user must install and license the software.",
+      "citation": "https://github.com/lammps/lammps",
+      "size": "remote",
+      "format": "binary/Python",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "经典分子动力学与势函数引擎。"
+      ],
+      "out_of_scope_cases": [
+        "安装、编译和硬件要求由用户环境决定。"
+      ],
+      "known_limitations": [
+        "版本/编译选项影响结果；需固定。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.ml-potentials",
+          "kind": "DEP",
+          "rationale": "该方法/工作流依赖该软件。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software"
+      }
+    },
+    {
+      "id": "T:software.quantum-espresso",
+      "type": "T",
+      "title": "Quantum ESPRESSO",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "electronic-structure",
+      "provider": "Quantum ESPRESSO",
+      "license": "GPL-2.0",
+      "license_url": "https://www.quantum-espresso.org/",
+      "access_route": "External install; not bundled",
+      "access_notes": "Reference-only; user must install and license the software.",
+      "citation": "https://www.quantum-espresso.org/",
+      "size": "remote",
+      "format": "binary/Python",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "平面波 DFT 代码。"
+      ],
+      "out_of_scope_cases": [
+        "安装、编译和硬件要求由用户环境决定。"
+      ],
+      "known_limitations": [
+        "版本/编译选项影响结果；需固定。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.electronic-transport",
+          "kind": "DEP",
+          "rationale": "该方法/工作流依赖该软件。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software"
+      }
+    },
+    {
+      "id": "T:software.cp2k",
+      "type": "T",
+      "title": "CP2K",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "electronic-structure",
+      "provider": "CP2K",
+      "license": "GPL-2.0",
+      "license_url": "https://www.cp2k.org/",
+      "access_route": "External install; not bundled",
+      "access_notes": "Reference-only; user must install and license the software.",
+      "citation": "https://www.cp2k.org/",
+      "size": "remote",
+      "format": "binary/Python",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "原子模拟与电子结构代码。"
+      ],
+      "out_of_scope_cases": [
+        "安装、编译和硬件要求由用户环境决定。"
+      ],
+      "known_limitations": [
+        "版本/编译选项影响结果；需固定。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.defects-surfaces",
+          "kind": "DEP",
+          "rationale": "该方法/工作流依赖该软件。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software"
+      }
+    },
+    {
+      "id": "T:software.openmm",
+      "type": "T",
+      "title": "OpenMM",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "atomistic",
+      "provider": "OpenMM",
+      "license": "MIT (verify)",
+      "license_url": "https://openmm.org/",
+      "access_route": "External install; not bundled",
+      "access_notes": "Reference-only; user must install and license the software.",
+      "citation": "https://openmm.org/",
+      "size": "remote",
+      "format": "binary/Python",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "GPU 分子动力学引擎。"
+      ],
+      "out_of_scope_cases": [
+        "安装、编译和硬件要求由用户环境决定。"
+      ],
+      "known_limitations": [
+        "版本/编译选项影响结果；需固定。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.catalysis-electrochemistry",
+          "kind": "DEP",
+          "rationale": "该方法/工作流依赖该软件。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software"
+      }
+    },
+    {
+      "id": "T:software.orca",
+      "type": "T",
+      "title": "ORCA",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "quantum-chemistry",
+      "provider": "ORCA",
+      "license": "Proprietary/academic license (verify)",
+      "license_url": "https://www.orcasoftware.de/",
+      "access_route": "External install; license required",
+      "access_notes": "Reference-only; commercial/academic license, not bundled.",
+      "citation": "https://www.orcasoftware.de/",
+      "size": "remote",
+      "format": "binary",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "量子化学与分子性质计算。"
+      ],
+      "out_of_scope_cases": [
+        "非自由许可；用户需自行取得 license。"
+      ],
+      "known_limitations": [
+        "许可限制分发；不能随 StudyUI 打包。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.defects-surfaces",
+          "kind": "DEP",
+          "rationale": "分子/缺陷量子化学计算候选。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software",
+        "commercial": true
+      }
+    },
+    {
+      "id": "T:software.vasp",
+      "type": "T",
+      "title": "VASP",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "electronic-structure",
+      "provider": "VASP",
+      "license": "Commercial license (verify)",
+      "license_url": "https://www.vasp.at/",
+      "access_route": "External install; commercial license required",
+      "access_notes": "Reference-only; commercial license, not bundled.",
+      "citation": "https://www.vasp.at/",
+      "size": "remote",
+      "format": "binary",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "平面波 DFT 与分子动力学。"
+      ],
+      "out_of_scope_cases": [
+        "商业许可；用户需自行取得 license。"
+      ],
+      "known_limitations": [
+        "许可限制分发；不能随 StudyUI 打包。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.electronic-transport",
+          "kind": "DEP",
+          "rationale": "DFT 电子结构计算候选。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software",
+        "commercial": true
+      }
+    },
+    {
+      "id": "T:software.rdkit",
+      "type": "T",
+      "title": "RDKit",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "cheminformatics",
+      "provider": "RDKit",
+      "license": "BSD-3-Clause",
+      "license_url": "https://github.com/rdkit/rdkit/blob/master/license.txt",
+      "access_route": "PyPI/Conda; not bundled",
+      "access_notes": "Reference-only; cheminformatics toolkit.",
+      "citation": "https://doi.org/10.1021/acs.jcim.9b00237",
+      "size": "remote",
+      "format": "Python",
+      "network_required": true,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "分子描述符、指纹、子结构搜索与化学信息学。"
+      ],
+      "out_of_scope_cases": [
+        "分子/化学信息学为主；不处理周期晶体结构。"
+      ],
+      "known_limitations": [
+        "描述符版本/参数差异会影响结果。"
+      ],
+      "links": [
+        {
+          "target": "K:knowledge.catalysis-electrochemistry",
+          "kind": "CALL",
+          "rationale": "分子/配体描述符候选。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "software",
+        "language": "Python"
+      }
+    },
+    {
+      "id": "K:knowledge.defects-surfaces",
+      "type": "K",
+      "title": "缺陷与表面",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "defects",
+      "provider": "StudyUI reference summary",
+      "license": "StudyUI original summary; cite listed sources",
+      "license_url": "",
+      "access_route": "Local knowledge card (reference-only)",
+      "access_notes": "Reference-only summary; does not execute calculations.",
+      "citation": "See linked tool/data assets.",
+      "size": "local",
+      "format": "Markdown",
+      "network_required": false,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "点缺陷、表面与吸附的结构表示、电荷/自旋边界和常见陷阱。"
+      ],
+      "out_of_scope_cases": [
+        "不替代缺陷形成能/吸附能计算。",
+        "不自动判定最稳定缺陷或表面。"
+      ],
+      "known_limitations": [
+        "缺陷命名、化学势和电荷态依赖具体设置；需逐项核实。"
+      ],
+      "links": [
+        {
+          "target": "T:software.pymatgen",
+          "kind": "VERIFY",
+          "rationale": "结构/缺陷对象接口。"
+        },
+        {
+          "target": "D:data.c2db",
+          "kind": "EVIDENCE",
+          "rationale": "二维材料结构数据来源。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "knowledge"
+      }
+    },
+    {
+      "id": "K:knowledge.phonons-thermal-transport",
+      "type": "K",
+      "title": "声子与热输运",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "phonons",
+      "provider": "StudyUI reference summary",
+      "license": "StudyUI original summary; cite listed sources",
+      "license_url": "",
+      "access_route": "Local knowledge card (reference-only)",
+      "access_notes": "Reference-only summary.",
+      "citation": "See phonopy/DFT sources.",
+      "size": "local",
+      "format": "Markdown",
+      "network_required": false,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "声子色散、热容、热膨胀与热导率计算的前提和边界。"
+      ],
+      "out_of_scope_cases": [
+        "不执行有限位移/DFT 计算。",
+        "不自动保证超胞收敛。"
+      ],
+      "known_limitations": [
+        "声子性质依赖超胞、力常数和位移幅度；需收敛测试。"
+      ],
+      "links": [
+        {
+          "target": "T:software.phonopy",
+          "kind": "VERIFY",
+          "rationale": "声子计算工具边界。"
+        },
+        {
+          "target": "W:protocol.thermal",
+          "kind": "PART",
+          "rationale": "热分析协议的知识补充。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "knowledge"
+      }
+    },
+    {
+      "id": "K:knowledge.electronic-transport",
+      "type": "K",
+      "title": "电子输运",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "electronic-transport",
+      "provider": "StudyUI reference summary",
+      "license": "StudyUI original summary; cite listed sources",
+      "license_url": "",
+      "access_route": "Local knowledge card (reference-only)",
+      "access_notes": "Reference-only summary.",
+      "citation": "See DFT/transport sources.",
+      "size": "local",
+      "format": "Markdown",
+      "network_required": false,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "电子结构、载流子输运与热电性质的计算前提和边界。"
+      ],
+      "out_of_scope_cases": [
+        "不执行 DFT/Boltzmann 输运计算。",
+        "不保证带隙/有效质量准确。"
+      ],
+      "known_limitations": [
+        "输运结果依赖泛函、散射模型和掺杂假设。"
+      ],
+      "links": [
+        {
+          "target": "T:software.quantum-espresso",
+          "kind": "DEP",
+          "rationale": "DFT 电子结构候选。"
+        },
+        {
+          "target": "T:software.vasp",
+          "kind": "DEP",
+          "rationale": "DFT 电子结构候选。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "knowledge"
+      }
+    },
+    {
+      "id": "K:knowledge.battery-interfaces",
+      "type": "K",
+      "title": "电池界面与循环",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "battery",
+      "provider": "StudyUI reference summary",
+      "license": "StudyUI original summary; cite listed sources",
+      "license_url": "",
+      "access_route": "Local knowledge card (reference-only)",
+      "access_notes": "Reference-only summary.",
+      "citation": "See PyBaMM/IEC sources.",
+      "size": "local",
+      "format": "Markdown",
+      "network_required": false,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "锂离子电池容量、库仑效率、循环与界面模型的前提和边界。"
+      ],
+      "out_of_scope_cases": [
+        "不执行电化学实验或寿命预测。",
+        "不自动确认电池化学体系。"
+      ],
+      "known_limitations": [
+        "单电池模型/少量循环不能推断模组寿命或容量保持率。"
+      ],
+      "links": [
+        {
+          "target": "T:software.pybamm",
+          "kind": "VERIFY",
+          "rationale": "电化学模型参数边界。"
+        },
+        {
+          "target": "W:protocol.battery",
+          "kind": "PART",
+          "rationale": "电池协议知识补充。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "knowledge"
+      }
+    },
+    {
+      "id": "K:knowledge.catalysis-electrochemistry",
+      "type": "K",
+      "title": "催化与电化学",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "catalysis",
+      "provider": "StudyUI reference summary",
+      "license": "StudyUI original summary; cite listed sources",
+      "license_url": "",
+      "access_route": "Local knowledge card (reference-only)",
+      "access_notes": "Reference-only summary.",
+      "citation": "See OC20/OC22 and ASE sources.",
+      "size": "local",
+      "format": "Markdown",
+      "network_required": false,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "表面吸附、催化活性与电化学界面的建模前提。"
+      ],
+      "out_of_scope_cases": [
+        "不执行催化/电化学计算。",
+        "不自动判定活性位点或机理。"
+      ],
+      "known_limitations": [
+        "吸附能参考态、溶剂化和电位依赖影响结论。"
+      ],
+      "links": [
+        {
+          "target": "D:data.oc20",
+          "kind": "EVIDENCE",
+          "rationale": "表面催化数据来源。"
+        },
+        {
+          "target": "D:data.oc22",
+          "kind": "EVIDENCE",
+          "rationale": "氧化物表面催化数据来源。"
+        },
+        {
+          "target": "T:software.ase",
+          "kind": "VERIFY",
+          "rationale": "表面/吸附建模工具边界。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "knowledge"
+      }
+    },
+    {
+      "id": "K:knowledge.phase-diagrams",
+      "type": "K",
+      "title": "相图与热力学",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "thermodynamics",
+      "provider": "StudyUI reference summary",
+      "license": "StudyUI original summary; cite listed sources",
+      "license_url": "",
+      "access_route": "Local knowledge card (reference-only)",
+      "access_notes": "Reference-only summary.",
+      "citation": "See MP/OQMD/AFLOW sources.",
+      "size": "local",
+      "format": "Markdown",
+      "network_required": false,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "形成能、凸包、相图与化学势窗口的定义和边界。"
+      ],
+      "out_of_scope_cases": [
+        "不执行 DFT 总能量计算。",
+        "不自动保证热力学数据库一致。"
+      ],
+      "known_limitations": [
+        "跨数据库绝对能量不可直接比较；需统一参考态。"
+      ],
+      "links": [
+        {
+          "target": "D:data.materials-project",
+          "kind": "EVIDENCE",
+          "rationale": "相图/热力学数据来源。"
+        },
+        {
+          "target": "D:data.oqmd",
+          "kind": "EVIDENCE",
+          "rationale": "形成能数据来源。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "knowledge"
+      }
+    },
+    {
+      "id": "K:knowledge.ml-potentials",
+      "type": "K",
+      "title": "机器学习原子间势",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "ml-potentials",
+      "provider": "StudyUI reference summary",
+      "license": "StudyUI original summary; cite listed sources",
+      "license_url": "",
+      "access_route": "Local knowledge card (reference-only)",
+      "access_notes": "Reference-only summary.",
+      "citation": "See MPtrj/MatPES/OMat24 and model sources.",
+      "size": "local",
+      "format": "Markdown",
+      "network_required": false,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "ML 势的训练数据、误差、迁移性与验证边界。"
+      ],
+      "out_of_scope_cases": [
+        "不训练或执行 ML 势。",
+        "不保证跨体系/温度迁移。"
+      ],
+      "known_limitations": [
+        "误差依赖训练分布；必须用 DFT/实验验证关键性质。"
+      ],
+      "links": [
+        {
+          "target": "D:data.mptrj",
+          "kind": "EVIDENCE",
+          "rationale": "训练数据来源。"
+        },
+        {
+          "target": "D:data.matpes",
+          "kind": "EVIDENCE",
+          "rationale": "训练数据来源。"
+        },
+        {
+          "target": "T:software.mace",
+          "kind": "VERIFY",
+          "rationale": "模型候选与边界。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "knowledge"
+      }
+    },
+    {
+      "id": "K:knowledge.xrd-phase-analysis",
+      "type": "K",
+      "title": "XRD 与物相分析",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "xrd",
+      "provider": "StudyUI reference summary",
+      "license": "StudyUI original summary; cite listed sources",
+      "license_url": "",
+      "access_route": "Local knowledge card (reference-only)",
+      "access_notes": "Reference-only summary.",
+      "citation": "See pymatgen/MP/SSSP sources.",
+      "size": "local",
+      "format": "Markdown",
+      "network_required": false,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "粉末 XRD 峰提取、d 间距、FWHM 与物相候选匹配的边界。"
+      ],
+      "out_of_scope_cases": [
+        "无参考谱/CIF 时不输出确定性物相鉴定。"
+      ],
+      "known_limitations": [
+        "峰位/峰宽依赖仪器、波长、样品与拟合设置。"
+      ],
+      "links": [
+        {
+          "target": "W:protocol.xrd",
+          "kind": "PART",
+          "rationale": "XRD 协议知识补充。"
+        },
+        {
+          "target": "S:studyui-powder-xrd",
+          "kind": "VERIFY",
+          "rationale": "XRD Skill 规则。"
+        },
+        {
+          "target": "T:materials.xrd",
+          "kind": "VERIFY",
+          "rationale": "XRD 节点能力边界。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "knowledge"
+      }
+    },
+    {
+      "id": "K:knowledge.raman-ftir",
+      "type": "K",
+      "title": "Raman 与 FTIR",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "spectra",
+      "provider": "StudyUI reference summary",
+      "license": "StudyUI original summary; cite listed sources",
+      "license_url": "",
+      "access_route": "Local knowledge card (reference-only)",
+      "access_notes": "Reference-only summary.",
+      "citation": "See spectra protocol sources.",
+      "size": "local",
+      "format": "Markdown",
+      "network_required": false,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "拉曼/红外峰位、基线与峰归属的边界。"
+      ],
+      "out_of_scope_cases": [
+        "不自动把候选峰位解释为已证实的化学键/振动模式。"
+      ],
+      "known_limitations": [
+        "峰位依赖激发波长、基线、样品取向与仪器响应。"
+      ],
+      "links": [
+        {
+          "target": "W:protocol.spectra",
+          "kind": "PART",
+          "rationale": "光谱协议知识补充。"
+        },
+        {
+          "target": "S:studyui-spectrum-analysis",
+          "kind": "VERIFY",
+          "rationale": "光谱 Skill 规则。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "knowledge"
+      }
+    },
+    {
+      "id": "K:knowledge.bet-surface-area",
+      "type": "K",
+      "title": "BET 比表面积",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "surface-area",
+      "provider": "StudyUI reference summary",
+      "license": "StudyUI original summary; cite listed sources",
+      "license_url": "",
+      "access_route": "Local knowledge card (reference-only)",
+      "access_notes": "Reference-only summary.",
+      "citation": "See BET/ISO sources.",
+      "size": "local",
+      "format": "Markdown",
+      "network_required": false,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "BET 比表面积、孔容与吸附等温线分析的前提。"
+      ],
+      "out_of_scope_cases": [
+        "不支持时不可直接套用 BET 模型。",
+        "不自动确认样品脱气/预处理条件。"
+      ],
+      "known_limitations": [
+        "BET 适用区间、分子截面积和预处理影响结果。"
+      ],
+      "links": [],
+      "metadata": {
+        "reference_kind": "knowledge"
+      }
+    },
+    {
+      "id": "K:knowledge.tg-dsc",
+      "type": "K",
+      "title": "TG/DSC 热分析",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "thermal",
+      "provider": "StudyUI reference summary",
+      "license": "StudyUI original summary; cite listed sources",
+      "license_url": "",
+      "access_route": "Local knowledge card (reference-only)",
+      "access_notes": "Reference-only summary.",
+      "citation": "See ASTM E1131/E1356 sources.",
+      "size": "local",
+      "format": "Markdown",
+      "network_required": false,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "TG 失重阶段、DSC 吸放热方向与积分区间的边界。"
+      ],
+      "out_of_scope_cases": [
+        "不自动判定热事件归属或材料分解机理。"
+      ],
+      "known_limitations": [
+        "升温速率、气氛、坩埚和基线影响峰温/焓变。"
+      ],
+      "links": [
+        {
+          "target": "W:protocol.thermal",
+          "kind": "PART",
+          "rationale": "热分析协议知识补充。"
+        },
+        {
+          "target": "S:studyui-thermal-analysis",
+          "kind": "VERIFY",
+          "rationale": "热分析 Skill 规则。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "knowledge"
+      }
+    },
+    {
+      "id": "K:knowledge.fair-provenance",
+      "type": "K",
+      "title": "数据来源与 FAIR 追溯",
+      "version": "2026.12",
+      "scope": "bundled",
+      "domain": "provenance",
+      "provider": "StudyUI reference summary",
+      "license": "StudyUI original summary; cite listed sources",
+      "license_url": "",
+      "access_route": "Local knowledge card (reference-only)",
+      "access_notes": "Reference-only summary.",
+      "citation": "See FAIR principles and repository sources.",
+      "size": "local",
+      "format": "Markdown",
+      "network_required": false,
+      "executable": false,
+      "availability": "reference-only",
+      "applicability_scope": [
+        "数据/模型来源、许可、版本、哈希和引用的记录规范。"
+      ],
+      "out_of_scope_cases": [
+        "不自动验证外部记录的真实性。"
+      ],
+      "known_limitations": [
+        "元数据/许可会变化；引用前需复核。"
+      ],
+      "links": [
+        {
+          "target": "S:studyui-raw-data-integrity",
+          "kind": "VERIFY",
+          "rationale": "原始数据完整性 Skill。"
+        },
+        {
+          "target": "D:data.nomad",
+          "kind": "EVIDENCE",
+          "rationale": "元数据仓库示例。"
+        }
+      ],
+      "metadata": {
+        "reference_kind": "knowledge"
+      }
+    }
+  ]
+}

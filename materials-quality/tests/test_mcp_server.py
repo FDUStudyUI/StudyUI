@@ -13,12 +13,14 @@ from materials_quality.agent import mcp_server
 
 def test_tool_surface_is_compact_and_named():
     names = [tool.name for tool in mcp_server.TOOLS]
-    assert len(names) <= 20
+    assert len(names) <= 24
     assert len(names) == len(set(names))
     assert "run_science_operation" in names
     assert "run_workflow" in names
     assert "workflow_task_status" in names
     assert "inspect_table" in names
+    assert "list_reference_assets" in names
+    assert "get_reference_asset" in names
 
 
 def test_science_catalog_surface():

@@ -19,6 +19,7 @@ from materials_quality.skills.registry import SKILL_CATALOG, load_skill
 
 from .domain_knowledge import extended_task_catalog
 from .graph import AssetGraph
+from .reference_catalog import to_asset_edges, to_asset_nodes
 from .roles import ROLE_SPECS
 from .schema import AssetEdge, AssetNode
 
@@ -595,6 +596,14 @@ def build_default_asset_graph() -> AssetGraph:
                 node.type == "K" and node.domain in role.mounted_domains
             ):
                 graph.add_edge(AssetEdge(source=role.asset_id, target=node.id, kind="MOUNT"))
+
+    # 7. Curated reference catalog (D/T/K metadata only; no downloads or execution).
+    for node in to_asset_nodes():
+        if node.id not in graph:
+            graph.add_asset(node)
+    for edge in to_asset_edges():
+        if edge.source in graph and edge.target in graph:
+            graph.add_edge(edge)
 
     return graph
 

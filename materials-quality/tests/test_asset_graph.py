@@ -22,14 +22,14 @@ def test_default_asset_graph_validates_cleanly():
 
     summary = graph.summary()
     assert summary["by_type"] == {
-        "D": 9,
-        "K": 41,
-        "T": 90,
+        "D": 27,
+        "K": 53,
+        "T": 105,
         "S": 14,
         "R": 4,
         "W": 5,
     }
-    assert summary["total_assets"] == 163
+    assert summary["total_assets"] == 208
     assert summary["total_edges"] > 300
     for wf in graph.by_type("W"):
         assert graph.edges_from(wf.id, kinds=("CALL",)), f"{wf.id} missing CALL edge"

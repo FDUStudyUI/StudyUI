@@ -360,9 +360,11 @@ def _inspect_table(arguments: dict) -> dict:
 
 
 def _studyui_info(_arguments: dict) -> dict:
+    from materials_quality.assets.reference_catalog import summary as reference_summary
     from materials_quality.matos import catalog_summary, runtime_status
     from materials_quality.science import catalog
 
+    reference = reference_summary()
     return {
         "server": SERVER_NAME,
         "runtime_root": str(runtime_root()) if runtime_root() else "",
@@ -372,6 +374,8 @@ def _studyui_info(_arguments: dict) -> dict:
         "workflow_count": len(_workflow_store().list()),
         "matos_tool_count": catalog_summary()["tool_count"],
         "matos_cli_available": runtime_status()["available"],
+        "reference_asset_count": reference["asset_count"],
+        "reference_asset_types": reference["by_type"],
     }
 
 
@@ -413,6 +417,60 @@ def _run_matos_tool(arguments: dict) -> dict:
         return {"ok": False, "status": "not_found", "tool": tool, "error": str(exc)}
     except MatOSInputError as exc:
         return {"ok": False, "status": "invalid_input", "tool": tool, "error": str(exc)}
+
+
+def _reference_limit(arguments: dict) -> int:
+    value = arguments.get("limit", 50)
+    if type(value) is not int or not 1 <= value <= 200:
+        raise StudyUIToolError("limit must be an integer between 1 and 200")
+    return value
+
+
+def _list_reference_assets(arguments: dict) -> dict:
+    from materials_quality.assets.reference_catalog import list_assets, summary
+
+    rows = list_assets(
+        type=str(arguments.get("type") or "").strip() or None,
+        domain=str(arguments.get("domain") or "").strip() or None,
+        provider=str(arguments.get("provider") or "").strip() or None,
+        executable=arguments.get("executable") if isinstance(arguments.get("executable"), bool) else None,
+        query=str(arguments.get("query") or "").strip() or None,
+        limit=_reference_limit(arguments),
+    )
+    return {"count": len(rows), "assets": rows, "summary": summary()}
+
+
+def _get_reference_asset(arguments: dict) -> dict:
+    from materials_quality.assets.reference_catalog import get_asset
+
+    asset_id = str(arguments.get("asset_id") or "").strip()
+    if not asset_id:
+        raise StudyUIToolError("asset_id is required")
+    try:
+        return {"asset": get_asset(asset_id)}
+    except KeyError:
+        raise StudyUIToolError(f"unknown reference asset: {asset_id}") from None
+
+
+def _search_reference_assets(arguments: dict) -> dict:
+    from materials_quality.assets.reference_catalog import list_assets
+
+    query = str(arguments.get("query") or "").strip()
+    if not query:
+        raise StudyUIToolError("query is required")
+    rows = list_assets(
+        type=str(arguments.get("type") or "").strip() or None,
+        domain=str(arguments.get("domain") or "").strip() or None,
+        query=query,
+        limit=_reference_limit(arguments),
+    )
+    return {"count": len(rows), "query": query, "assets": rows}
+
+
+def _reference_asset_summary(_arguments: dict) -> dict:
+    from materials_quality.assets.reference_catalog import summary
+
+    return summary()
 
 
 def _tool(
@@ -483,6 +541,41 @@ TOOLS = [
         },
         ["tool"],
     ),
+    _tool(
+        "list_reference_assets",
+        "列出参考资产目录中的公开数据、软件与知识资产（仅元数据，不下载、不执行）。"
+        "可按 type（D/T/K）、domain、provider、executable、query 过滤。",
+        {
+            "type": {"type": "string", "enum": ["D", "T", "K"]},
+            "domain": _STRING,
+            "provider": _STRING,
+            "executable": _BOOL,
+            "query": _STRING,
+            "limit": {"type": "integer", "minimum": 1, "maximum": 200},
+        },
+    ),
+    _tool(
+        "get_reference_asset",
+        "按 id 返回一个参考资产的完整元数据：provider、license、access_route、citation、"
+        "适用范围、限制与关联资产。",
+        {"asset_id": _STRING},
+        ["asset_id"],
+    ),
+    _tool(
+        "search_reference_assets",
+        "在参考资产目录中按关键词搜索数据、软件与知识资产（仅元数据，不下载、不执行）。",
+        {
+            "query": _STRING,
+            "type": {"type": "string", "enum": ["D", "T", "K"]},
+            "domain": _STRING,
+            "limit": {"type": "integer", "minimum": 1, "maximum": 200},
+        },
+        ["query"],
+    ),
+    _tool(
+        "reference_asset_summary",
+        "返回参考资产目录的统计：类型、领域、可执行/仅参考、商业软件数量。",
+    ),
     _tool("list_workflows", "列出已保存的 StudyUI 画布工作流。"),
     _tool(
         "get_workflow",
@@ -552,6 +645,10 @@ _HANDLERS = {
     "list_matos_tools": _list_matos_tools,
     "describe_matos_tool": _describe_matos_tool,
     "run_matos_tool": _run_matos_tool,
+    "list_reference_assets": _list_reference_assets,
+    "get_reference_asset": _get_reference_asset,
+    "search_reference_assets": _search_reference_assets,
+    "reference_asset_summary": _reference_asset_summary,
     "list_workflows": _list_workflows,
     "get_workflow": _get_workflow,
     "copy_workflow": _copy_workflow,
