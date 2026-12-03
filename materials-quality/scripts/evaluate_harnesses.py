@@ -134,9 +134,7 @@ DSH_PERMISSION_MODE = _route_override("STUDYUI_BENCH_DSH_PERMISSION_MODE", "work
 # StudyUI benchmark posture: match the other harnesses, which run with no
 # approvals and no sandbox (Claude Code --dangerously-skip-permissions, Codex
 # --dangerously-bypass-approvals-and-sandbox, DSH danger-full-access).
-STUDYUI_PERMISSION_PRESET = _route_override(
-    "STUDYUI_BENCH_PERMISSION_PRESET", "full_access"
-).strip()
+STUDYUI_PERMISSION_PRESET = _route_override("STUDYUI_BENCH_PERMISSION_PRESET", "full_access").strip()
 # Benchmark mode must never fall back to the ambient ~/.codex route. If the
 # caller did not set CODEX_HOME, use the isolated OpenCode home prepared under
 # the benchmark artifacts.
@@ -221,7 +219,7 @@ def _matos_retry(label: str, fn, *, attempts: int = 5, delay: float = 8.0):
     raise RuntimeError(f"{label} failed after {attempts} attempts: {last}")
 
 
-HARNESS_ORDER = ["studyui", "native_dsh", "claude_code", "codex", "matos"]
+HARNESS_ORDER = ["studyui", "studyui_dsh", "native_dsh", "claude_code", "codex", "matos"]
 PRIMARY_HARNESSES = ["studyui", "native_dsh", "claude_code", "codex"]
 
 SECRET_MARKERS = ("API_KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL")
@@ -495,6 +493,27 @@ def detect_harnesses(key: str, studyui_source: Path) -> list[HarnessInfo]:
             ),
             command=f"{NODE} {DEFAULT_DSH_BIN} headless",
             extras={"dsh_bin": str(DEFAULT_DSH_BIN), "node": NODE},
+        )
+    )
+    studyui_dsh_ok = bool(source_ok and dsh_ok)
+    infos.append(
+        HarnessInfo(
+            name="studyui_dsh",
+            available=studyui_dsh_ok,
+            detail="StudyUI on DSH headless; StudyUI MCP tools plus DSH native execution",
+            reason=""
+            if studyui_dsh_ok
+            else (
+                "StudyUI source not found"
+                if not source_ok
+                else "DSH CLI bundle not found"
+                if not DEFAULT_DSH_BIN.is_file()
+                else "Node.js not found"
+                if not NODE
+                else "no DeepSeek API key"
+            ),
+            command=f"{NODE} {DEFAULT_DSH_BIN} headless --patch ...",
+            extras={"dsh_bin": str(DEFAULT_DSH_BIN), "node": NODE, "source": str(studyui_source)},
         )
     )
     claude_ok = bool(CLAUDE and key)
@@ -1003,9 +1022,7 @@ def run_studyui(request: dict, result_dir: Path, key: str) -> dict:
     try:
         agent.permissions.set_preset("bench", STUDYUI_PERMISSION_PRESET)
     except ValueError as exc:
-        raise RuntimeError(
-            f"invalid STUDYUI_BENCH_PERMISSION_PRESET={STUDYUI_PERMISSION_PRESET!r}"
-        ) from exc
+        raise RuntimeError(f"invalid STUDYUI_BENCH_PERMISSION_PRESET={STUDYUI_PERMISSION_PRESET!r}") from exc
     session_id = agent.new_session(request["task_id"], project_id="bench")
     events: list[dict] = []
     started = time.perf_counter()
@@ -1089,12 +1106,8 @@ def run_studyui(request: dict, result_dir: Path, key: str) -> dict:
     }
 
 
-def _dsh_benchmark_patch() -> str:
-    """A DSH profile overlay routing the headless profile through OpenCode Go.
-
-    The overlay is written next to the run output and passed with ``--patch``;
-    it never touches the installed profile or the product defaults.
-    """
+def _dsh_route_patch() -> str:
+    """The benchmark-only OpenCode Go provider overlay, or an empty string."""
 
     def q(value: str) -> str:
         return json.dumps(str(value))
@@ -1136,7 +1149,81 @@ def _dsh_benchmark_patch() -> str:
 """
 
 
-def run_native_dsh(request: dict, result_dir: Path, key: str) -> dict:
+def _dsh_benchmark_patch() -> str:
+    """A DSH profile overlay routing the headless profile through OpenCode Go.
+
+    The overlay is written next to the run output and passed with ``--patch``;
+    it never touches the installed profile or the product defaults.
+    """
+    return _dsh_route_patch()
+
+
+def _studyui_dsh_patch(workspace: Path, runtime: Path, source: Path | None = None) -> str:
+    """A MatOS-style StudyUI overlay: DSH shell tools plus the StudyUI MCP server."""
+
+    def q(value) -> str:
+        return json.dumps(str(value))
+
+    python = str(Path(sys.executable).resolve())
+    source_path = Path(source).resolve() if source else (MQ / "src").resolve()
+    source = str(source_path)
+    components = str((MQ / "components").resolve())
+    workflows = str((workspace / "workflows").resolve())
+    runtime_text = str(runtime.resolve())
+    persona = (
+        "You are StudyUI, a materials-science agent running on DeepSeek Harness. "
+        "Use the native shell and file tools to inspect the task workspace, run the "
+        "installed Python environment, and verify generated code. Use "
+        "mcp__studyui__* tools for deterministic science operations and saved "
+        "workflows. Do not inspect hidden evaluator files such as properties.json, "
+        "new_unit_test.py, answer keys or previous benchmark runs. "
+        "Return the final answer in the exact <answer><code>...</code><name>...</name>"
+        "</answer> format requested by the task; do not only write a file. "
+        "The generated function must be self-contained, return a non-empty dict, "
+        "and avoid a top-level __main__ block or module-level print."
+    )
+    return (
+        _dsh_route_patch()
+        + f"""# MatOS-style StudyUI overlay: DSH native execution + StudyUI MCP tools.
+- insert:
+    - id: studyui-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        transport: stdio
+        serverName: studyui
+        command: {q(python)}
+        args:
+        - '-m'
+        - 'materials_quality.agent.mcp_server'
+        env:
+          PYTHONPATH: {q(source)}
+          STUDYUI_RUNTIME_ROOT: {q(runtime_text)}
+          STUDYUI_WORKFLOWS_DIR: {q(workflows)}
+          STUDYUI_COMPONENTS_DIR: {q(components)}
+        cwd: {q(workspace)}
+        toolCallTimeoutMs: 120000
+        closeTimeoutMs: 5000
+        expandTemplates: false
+        failOnStartupError: true
+- id: system-prompt
+  config:
+    includeHarnessIdentity: false
+    personaPrefix: |
+      {persona}
+"""
+    )
+
+
+def _run_dsh_headless(
+    request: dict,
+    result_dir: Path,
+    key: str,
+    *,
+    harness_name: str,
+    patch_text: str | None,
+    output_prefix: str = "dsh",
+    permission_mode: str | None = None,
+) -> dict:
     workspace = Path(request["workspace"]).resolve()
     dsh_bin = Path(request.get("dsh_bin") or DEFAULT_DSH_BIN)
     node = request.get("node") or NODE
@@ -1149,9 +1236,9 @@ def run_native_dsh(request: dict, result_dir: Path, key: str) -> dict:
     dsh_home.mkdir(parents=True, exist_ok=True)
     tmp.mkdir(parents=True, exist_ok=True)
     patch_path = None
-    if BENCH_ROUTE_ACTIVE:
-        patch_path = result_dir / "dsh-bench-patch.yml"
-        patch_path.write_text(_dsh_benchmark_patch(), encoding="utf-8")
+    if patch_text:
+        patch_path = result_dir / f"{output_prefix}-patch.yml"
+        patch_path.write_text(patch_text, encoding="utf-8")
     env = deliverable_env(key)
     env.update(
         DSH_HOME=str(dsh_home),
@@ -1172,7 +1259,7 @@ def run_native_dsh(request: dict, result_dir: Path, key: str) -> dict:
         [
             "--json",
             "--permission-mode",
-            DSH_PERMISSION_MODE,
+            permission_mode or DSH_PERMISSION_MODE,
             "--approval-policy",
             "never",
             request["prompt"],
@@ -1186,8 +1273,8 @@ def run_native_dsh(request: dict, result_dir: Path, key: str) -> dict:
         timeout=float(request.get("timeout_s") or 600),
     )
     latency = round(time.perf_counter() - started, 2)
-    (result_dir / "dsh-stdout.jsonl").write_text(stdout or "", encoding="utf-8")
-    (result_dir / "dsh-stderr.log").write_text(stderr or "", encoding="utf-8")
+    (result_dir / f"{output_prefix}-stdout.jsonl").write_text(stdout or "", encoding="utf-8")
+    (result_dir / f"{output_prefix}-stderr.log").write_text(stderr or "", encoding="utf-8")
     events = list(parse_json_lines(stdout))
     text_parts: list[str] = []
     final_text = ""
@@ -1245,7 +1332,7 @@ def run_native_dsh(request: dict, result_dir: Path, key: str) -> dict:
     if status != "ok":
         error = tail_text(stderr or stdout or f"exit code {code}", 4000)
     return {
-        "harness": "native_dsh",
+        "harness": harness_name,
         "task_id": request["task_id"],
         "status": status,
         "error": error,
@@ -1255,10 +1342,50 @@ def run_native_dsh(request: dict, result_dir: Path, key: str) -> dict:
         "tool_text": tool_text,
         "turns": turns,
         "model_requests": steps,
-        "usage": usage if (usage["input_tokens"] or usage["output_tokens"]) else None,
+        "usage": usage if usage and (usage["input_tokens"] or usage["output_tokens"]) else None,
         "latency_s": latency,
         "model": MODEL,
     }
+
+
+def run_native_dsh(request: dict, result_dir: Path, key: str) -> dict:
+    """Headless DSH with no StudyUI tools or prompts."""
+    return _run_dsh_headless(
+        request,
+        result_dir,
+        key,
+        harness_name="native_dsh",
+        patch_text=_dsh_benchmark_patch() if BENCH_ROUTE_ACTIVE else None,
+    )
+
+
+def run_studyui_dsh(request: dict, result_dir: Path, key: str) -> dict:
+    """MatOS-style StudyUI: DSH loop and native tools plus the StudyUI MCP server."""
+    workspace = Path(request["workspace"]).resolve()
+    runtime = result_dir / "studyui-runtime"
+    runtime.mkdir(parents=True, exist_ok=True)
+    (workspace / "workflows").mkdir(exist_ok=True)
+    (runtime / "studyui-settings.json").write_text(
+        json.dumps(
+            {"version": 1, "default_preset": "full_access", "projects": {}, "models": {}},
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return _run_dsh_headless(
+        request,
+        result_dir,
+        key,
+        harness_name="studyui_dsh",
+        patch_text=_studyui_dsh_patch(
+            workspace,
+            runtime,
+            Path(request["studyui_source"]) if request.get("studyui_source") else None,
+        ),
+        output_prefix="studyui-dsh",
+        permission_mode="danger-full-access",
+    )
 
 
 def run_claude_code(request: dict, result_dir: Path, key: str) -> dict:
@@ -1821,6 +1948,7 @@ def run_matos(request: dict, result_dir: Path, key: str) -> dict:
 
 RUNNERS = {
     "studyui": run_studyui,
+    "studyui_dsh": run_studyui_dsh,
     "native_dsh": run_native_dsh,
     "claude_code": run_claude_code,
     "codex": run_codex,
@@ -2209,7 +2337,9 @@ def cmd_probe(args: argparse.Namespace) -> int:
 def cmd_run(args: argparse.Namespace) -> int:
     key = load_api_key()
     requested_names = [name.strip() for name in args.harnesses.split(",") if name.strip()]
-    if not key and any(name in PRIMARY_HARNESSES for name in requested_names):
+    if not key and any(
+        name in {"studyui", "studyui_dsh", "native_dsh", "claude_code", "codex"} for name in requested_names
+    ):
         raise (
             SystemExit(
                 (

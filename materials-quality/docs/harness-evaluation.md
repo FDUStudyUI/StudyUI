@@ -120,6 +120,7 @@ send both a browser-like user agent and the session header.
 | Harness | What is run | StudyUI tools/prompts? |
 |---|---|---|
 | `studyui` | StudyUI's Python agent harness (`StudyUIAgent`, its registered tools, system prompt and skill preflight) | yes |
+| `studyui_dsh` | StudyUI on the installed DSH headless profile: DSH native shell/file tools plus the StudyUI MCP server (18 tools) and a StudyUI persona; runs with `danger-full-access` | yes (MCP tools + persona) |
 | `native_dsh` | The installed DeepSeek Harness headless profile (`dsh headless`) | no; no StudyUI MCP, prompts or project instructions |
 | `claude_code` | Installed Claude Code CLI with `--bare`, pointed at DeepSeek's Anthropic-compatible route and `deepseek-flash` | no |
 | `codex` | Installed Codex CLI using its existing DeepSeek V4.1 Flash provider configuration | no |
@@ -127,8 +128,10 @@ send both a browser-like user agent and the session header.
 
 The initial 72-run table covers the first four harnesses; the six-task MatOS
 comparison was run separately. The hard-suite run includes all five harnesses
-when the server is reachable. The local evaluator never installs or upgrades
-MatOS and never prints or copies its credentials.
+when the server is reachable. `studyui_dsh` was added after the pre-registered
+round as a MatOS-style architecture probe; it is not part of the original
+five-harness result. The local evaluator never installs or upgrades MatOS and
+never prints or copies its credentials.
 
 Availability is probed each run. A harness that is not detected or cannot reach
 the pinned model is recorded with a reason and skipped.

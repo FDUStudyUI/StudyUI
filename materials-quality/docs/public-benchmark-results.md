@@ -7,6 +7,8 @@
 > **后验优化（2026-12-03）**：在查看本结果后对 StudyUI 的代码回答契约做了修改，并做了后验
 > 子集复跑；因此 **test20 对 StudyUI 已不再是干净留出集**。详见
 > `docs/studyui-mattools-optimization.md`。本文件中的预注册数字不变。
+> 另有一个后验新增的架构对比行 `studyui_dsh`（DSH 原生执行 + StudyUI MCP），
+> 不属于本文件的预注册结果。
 
 ## 1. 实际运行的基准
 

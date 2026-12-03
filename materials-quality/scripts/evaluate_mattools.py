@@ -59,12 +59,17 @@ WORKSPACE_NOTES = """
 """
 
 
+_BENCH_MODULE = None
+
+
 def _load_bench():
+    global _BENCH_MODULE
     spec = importlib.util.spec_from_file_location("evaluate_harnesses", BENCH_SCRIPT)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     sys.modules["evaluate_harnesses"] = module
     spec.loader.exec_module(module)
+    _BENCH_MODULE = module
     return module
 
 
@@ -174,24 +179,26 @@ def score(question_dir: Path, code: str, function_name: str, out_path: Path) -> 
     ]
     if function_name:
         cmd.extend(["--function", function_name])
-    proc = subprocess.run(
+    assert _BENCH_MODULE is not None
+    _stdout, stderr, returncode, timed_out = _BENCH_MODULE.run_process(
         cmd,
         cwd=str(MATTOOLS_SRC),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=300,
-        check=False,
+        env=os.environ.copy(),
+        timeout=300.0,
     )
     if staged.exists():
         payload = staged.read_text(encoding="utf-8")
         out_path.write_text(payload, encoding="utf-8")
         staged.unlink(missing_ok=True)
         return json.loads(payload)
+    error = (
+        "scoring timed out after 300 s"
+        if timed_out
+        else f"scorer failed rc={returncode}: {(stderr or '')[-400:]}"
+    )
     return {
         "function_error": True,
-        "error": f"scorer failed rc={proc.returncode}: {(proc.stderr or '')[-400:]}",
+        "error": error,
         "task_success": False,
         "subtasks_total": 0,
         "subtasks_correct": 0,
@@ -227,6 +234,7 @@ def main() -> int:
     harnesses = [h.strip() for h in args.harnesses.split(",") if h.strip()]
     runners = {
         "studyui": bench.run_studyui,
+        "studyui_dsh": bench.run_studyui_dsh,
         "native_dsh": bench.run_native_dsh,
         "claude_code": bench.run_claude_code,
         "codex": bench.run_codex,

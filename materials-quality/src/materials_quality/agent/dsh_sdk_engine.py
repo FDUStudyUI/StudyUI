@@ -9,6 +9,7 @@ unavailable.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import threading
@@ -119,6 +120,7 @@ def _build_runtime(
     model: str,
     on_permission,
     owner_session_id: str = "",
+    workflow_root: Path | None = None,
 ) -> _Runtime:
     from deepseek_harness import DeepSeekHarness, DeepSeekHarnessConfig
 
@@ -129,12 +131,30 @@ def _build_runtime(
         dsh_home=command.dsh_home,
     )
     dsh_engine.ensure_profile(settings_path, profile=SDK_PROFILE, sdk=True)
+    from .dsh_studyui import studyui_patch
+
+    runtime_root = Path(settings_path).resolve().parent
+    runtime_root.mkdir(parents=True, exist_ok=True)
+    patch_path = runtime_root / (
+        "dsh-studyui-"
+        + hashlib.sha256(str(Path(working_directory).resolve()).encode("utf-8")).hexdigest()[:12]
+        + ".patch.yml"
+    )
+    patch_path.write_text(
+        studyui_patch(
+            workspace=working_directory,
+            runtime_root=runtime_root,
+            workflow_root=workflow_root,
+        ),
+        encoding="utf-8",
+    )
     config = DeepSeekHarnessConfig(
         provider="deepseek-official",
         model=model,
         cwd=str(working_directory),
         dsh_home=str(command.dsh_home),
         env=env,
+        patches=(str(patch_path),),
         approval_requests=True,
         initialize_timeout_seconds=60.0,
         request_timeout_seconds=None,
@@ -343,6 +363,7 @@ def run_turn(
     on_permission=None,
     on_session_id=None,
     timeout_seconds: int | None = None,
+    workflow_root: Path | None = None,
 ) -> dict:
     """Run one StudyUI turn through the DSH SDK engine with a hard deadline."""
     if not sdk_available():
@@ -352,7 +373,10 @@ def run_turn(
         raise dsh_engine.DshUnavailable("DeepSeek Harness is not provisioned")
     timeout = timeout_seconds or int(os.environ.get("STUDYUI_DSH_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS))
     owner = owner_session_id or session_id or ""
-    key = json.dumps([owner, str(working_directory), base_url, model], ensure_ascii=False)
+    key = json.dumps(
+        [owner, str(working_directory), str(workflow_root or ""), base_url, model],
+        ensure_ascii=False,
+    )
     try:
         runtime = POOL.get(key)
         if runtime is None:
@@ -367,6 +391,7 @@ def run_turn(
                     str(params.get("toolName") or ""), str(params.get("reason") or "")
                 ),
                 owner_session_id=owner,
+                workflow_root=workflow_root,
             )
             POOL.put(key, runtime)
     except dsh_engine.DshUnavailable:

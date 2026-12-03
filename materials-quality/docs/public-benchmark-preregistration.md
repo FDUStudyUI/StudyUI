@@ -144,6 +144,7 @@ MatTools real-world tool-usage：
 - 2026-12-03：本轮真盲审（8 题 × 4 harness = 32 样本；评审仅见题面属性与代码）结果：评审间一致 24/32，Cohen's κ = 0.333；与官方判定一致率分别为 15/32、21/32。9 个样本两位评审都判 PASS 而官方判 FAIL，1 个相反。静态代理评审不足以复核执行型官方评分；官方单测仍是唯一评分来源。首轮 κ=0.81 因标签可见而作废。
 - 2026-12-03：最终主结果与逐题/失败分类见 `docs/public-benchmark-results.md`（159/160 有效运行；Native 1 次 900 s 超时按 §6.4 记为未完成）。
 - 2026-12-03（后验）：**StudyUI 权限档位对齐**。此前 StudyUI 基准使用 `project_collaboration`（项目目录边界 + 审批），而 Native DSH / Claude Code / Codex 均以 danger-full-access 或跳过审批运行。为排除权限差异，`run_studyui` 现默认使用新增的 `full_access` 档位（映射 `danger-full-access`，可用 `STUDYUI_BENCH_PERMISSION_PRESET` 覆盖），并在运行期间把工作目录切到任务工作区。该变更发生在 test20 主结果之后，不改变已发布的主结果；后续运行必须记录此设置。
+- 2026-12-03（后验）：**新增 `studyui_dsh` 架构对比行**。该行由 DSH headless 提供 Agent 循环、shell/Python/文件原生工具与 `danger-full-access` 权限，并通过 DSH MCP client 挂载 StudyUI 的 stdio MCP server（18 个工具）。它与 MatOS 的“DSH + 资产/工具”架构一致；单题冒烟 `test_boltzmann` 已通过。该行不属于原预注册五 harness 结果，不能覆盖或替代旧 `studyui` harness 的 0.250。
 
 ## 附录 A：冻结清单
 

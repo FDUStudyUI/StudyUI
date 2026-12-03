@@ -3461,6 +3461,7 @@ class StudyUIAgent:
         profile = self.model_profiles.active()
         preset = self.permissions.get_preset(self._session_project(session_id))
         working_directory = self.working_directory(session_id)
+        flow_root = self.canvas.store.root if isinstance(self.canvas, FileWorkflowClient) else None
         engine_session = self.store.get_engine_session(session_id, "dsh-sdk")
         before_artifacts = {item["id"] for item in self.store.list_artifacts(session_id)}
         if not internal_context:
@@ -3489,6 +3490,7 @@ class StudyUIAgent:
                 on_progress=on_progress,
                 on_permission=lambda tool, reason: self._tool_permission(session_id, tool, reason),
                 on_session_id=lambda sid: self.store.set_engine_session(session_id, "dsh-sdk", sid),
+                workflow_root=Path(flow_root) if flow_root else None,
             )
         finally:
             self._progress_state.value = None

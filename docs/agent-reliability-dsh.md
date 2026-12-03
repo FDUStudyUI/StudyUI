@@ -66,6 +66,12 @@ StudyUI 权限档位映射为 DSH headless 参数：
 
 headless（`dsh`）引擎的映射沿用启动参数；`per_action` 在 headless 下没有审批应答通道，自动改走 legacy。
 
+**StudyUI MCP 组合**：`dsh-sdk` 引擎为每个运行时生成
+`dsh-studyui-<hash>.patch.yml`，通过 `@deepseek-ai/dsh-mcp-client` 挂载 StudyUI 的
+stdio MCP server（科学操作、MatOS 资产、工作流、材料任务等 18 个工具），并追加
+StudyUI persona。DSH 自带的 shell/file 原生工具同时保留；执行与沙箱边界由 DSH
+权限档位决定。基准行 `studyui_dsh` 使用同一组合。
+
 **审批桥接**：SDK 的 `approval/request` 由常驻泵线程处理，`_tool_permission` 根据档位裁决。`per_action` 时先注册等待者、再写入 SQLite `approvals`（action=`dsh.tool`，含工具名与摘要），任务保持运行并阻塞在引擎侧；UI 通过 `approval_pending`/`approval_resolved` 进度事件即时显示审批卡片。`/api/approvals/{id}/approve|reject|cancel` 直接调用 `decide_approval`（绕过 SessionBusy），**三种结果都会唤醒等待者**：批准回复 `allowed-once`，拒绝/取消回复 `rejected`；超时（默认 900 秒，`STUDYUI_DSH_APPROVAL_TIMEOUT`）使审批失效并回复 `rejected`。
 
 **沙箱自动降级**：SDK 会话在 workspace-write 下若宿主无法授予 Windows ACL（`SetNamedSecurityInfoW Win32 5`），引擎检测工具结果中的错误后执行 `/permission danger-full-access` 并重跑一次本轮，结果记录 `permission_fallback`。headless 引擎有等价的进程级降级。

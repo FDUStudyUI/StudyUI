@@ -80,7 +80,7 @@ StudyUI 在 test20 上 40 次运行通过 10 次（0.250）。30 次失败可归
 
 - 混合版本恢复了 `test_closest_sc_mat` 的旧通过路径，并保持 `test_boltzmann` 的修复。
   早期混合版在 `project_collaboration` 下常命中工作区 `tool_source_code` 符号链接的
-  权限错误；改用 `full_access` 后 `list_project_files` 已成功（见 3.4）。
+  权限错误；改用 `full_access` 后 `list_project_files` 已成功（见 3.3）。
 - `test_freysoldt/rep-2` 在模型调用中长时间停滞，复跑被中止；其余任务因此未完成。
   混合版目前只有部分单元格，**不能计算总通过率**。
 
@@ -92,7 +92,22 @@ StudyUI 在 test20 上 40 次运行通过 10 次（0.250）。30 次失败可归
 权限错误；复跑结果为 rep-1 1/2（返回值类型错误）、rep-2 2/2（85.3 s）。
 这说明权限对齐消除了混杂因素，但不会自动修正代码或 API 错误。
 
-### 3.4 全量 test20（2 次重复）
+### 3.4 MatOS 式 StudyUI（`studyui_dsh`）
+
+新增基准行 `studyui_dsh`，架构与 MatOS 一致：
+
+- 由 DSH headless 提供 Agent 循环、shell/Python/文件原生工具和
+  `danger-full-access` 权限；
+- 通过 DSH MCP client 挂载 StudyUI 的 stdio MCP server（18 个工具：科学操作、
+  MatOS 资产、工作流、材料任务、演示数据、表格检查）；
+- StudyUI 只提供工具与提示词，不重写执行器。
+
+已完成单题冒烟：`test_boltzmann` 1/1 **PASS**，耗时 99.0 s，函数可运行。
+`test_closest_sc_mat` 的冒烟在评分阶段长时间不返回，已中止；随后把评分器从
+`subprocess.run` 改为评测器已有的 `run_process`（超时杀进程树，300 s），避免
+提交死循环时整批判分挂起。该行是后验新增的架构对比，不属于预注册的五 harness 结果。
+
+### 3.5 全量 test20（2 次重复）
 
 两版全量复跑都未完成：第一版 7/40 后因回归中止；混合版未开始全量。
 因此本轮**不产生新的 test20 总通过率**。输出目录保留，不作为最终结果。
@@ -102,9 +117,10 @@ StudyUI 在 test20 上 40 次运行通过 10 次（0.250）。30 次失败可归
 
 1. **这不是原基准的替代结果。** 原预注册结果仍是 test20 上的 0.250；本轮修改看过
    失败样本，不能再用 test20 声称“泛化提升”。
-2. **代码回答模式没有执行任意 Python。** 它只改进提示词与输出清理，不运行用户代码；
-   因此无法发现 `group_defects` 这类运行时 API 错误。要缩小剩余差距，需要安全的
-   代码执行/自验证能力（独立低权限沙箱），这属于产品安全决策，未在本轮引入。
+2. **旧 Python harness 不执行任意 Python；`studyui_dsh` 执行。** 代码回答模式只改进
+   提示词与输出清理；MatOS 式 `studyui_dsh` 通过 DSH 原生 shell/Python 工具执行代码，
+   执行能力与 Native DSH / MatOS 相同，权限与沙箱边界由 DSH 的 `danger-full-access`
+   或项目沙箱策略决定。
 3. **干净验证应使用未参与主分析的 21 道扩展题**（`mattools_split.json` 中 `test`
    减去 `test_subset_20`），或重新做一次新的划分。本轮尚未运行该集合。
 4. **同一模型、同一路由、同一评分器**；子集对比中的差异主要来自提示词/输出契约，
