@@ -130,13 +130,13 @@ def test_code_answer_turn_offers_no_tools_and_strips_main(tmp_path):
 
     assert response["verification"]["code_answer_path"] is True
     assert model.requests, "model should have been called"
-    assert model.requests[0]["tools"] == []
+    assert model.requests[0]["tools"], "normal read-only tools remain available"
     system_texts = [
         str(message.get("content"))
         for message in model.requests[0]["messages"]
         if message.get("role") == "system"
     ]
-    assert any(text.startswith("你是 StudyUI 的材料科学 Python 代码助手") for text in system_texts)
+    assert any("【代码回答契约】" in text for text in system_texts)
     assert "if __name__" not in response["message"]
     assert "print(compute_value())" not in response["message"]
     assert "def compute_value():" in response["message"]

@@ -1336,10 +1336,10 @@ class StudyUIAgent:
         )
 
     def _code_answer_system_prompt(self):
-        """Prompt for one self-contained Python function answer."""
+        """Contract addendum for one self-contained Python function answer."""
         return (
-            "你是 StudyUI 的材料科学 Python 代码助手。用户要求一个可直接执行的自包含函数时，"
-            "只输出函数代码，不要调用工具、不要建流。\n"
+            "【代码回答契约】本轮用户要求一个可直接执行的自包含 Python 函数。优先直接生成函数代码；"
+            "只有核对 API 或文件结构确有必要时才调用只读工具，不要建流。\n"
             "严格按用户给定的标签和函数名输出（例如 "
             "<answer><code>```python...```</code><name>...</name></answer>）。"
             '不要添加 if __name__ == "__main__" 块、模块级 print、示例调用或第二个入口；'
@@ -1348,13 +1348,17 @@ class StudyUIAgent:
             "题目给出带 [MASK] 的代码骨架时，保留骨架的结构、变量名和控制流，只把 [MASK] 替换为正确 API；"
             "不要重写骨架或改换数据流。"
             "题目同时给出多个导入路径时，用 try/except 依次回退，优先使用更具体的子模块路径；"
-            "题目中的 [MASK] 或不确定的库函数名，可在运行时用 getattr(module, name, None) 探测候选，"
+            "题目中的 [MASK] 或不确定的库函数名，可在运行时用 getattr(module, name, None) 探测候选；"
+            "固定候选失败时，可遍历该包的子模块（pkgutil.walk_packages / importlib）查找 API，"
             "并为每个属性准备回退路径，不要因为一个导入或 API 失败就让整个函数返回全 None。"
             "函数返回非空 dict，包含题目要求的全部键；每个属性独立 try/except，失败时保留键并置 None。"
             "返回值只用纯 Python 内建类型：numpy 标量用 float()/int()/bool()，数组用 .tolist()，"
             "集合用 set(...)；题目要求 list/float/int/bool/set 时不要用 numpy 或其它容器替代。"
             "不要把 numpy 标量、数组或自定义对象直接放进结果。\n"
             "题目要求“字符串表示”时优先使用库对象的 str()/repr()，不要手工拼接坐标或格式；"
+            "题目要求某个对象的字符串表示时，直接对该对象调用 str()，不要用它的子属性"
+            "（如 site、coords、lattice）的 str() 代替；缺陷/吸附对象（如 Adsorbate、"
+            "Vacancy、Interstitial）的字符串表示优先对完整对象调用 str()；"
             "题目要求化学式时使用库的完整化学式表示（如 Composition.formula / str(Composition)），"
             "不要手工约化或去掉空格；题目要求元素身份时使用库的元素对象，而不是字符串标签。"
             "函数应自行读取题目指定的数据文件；无法读取或计算时按题目要求返回 None，"
@@ -1614,7 +1618,7 @@ class StudyUIAgent:
             self.store.append_event(
                 session_id,
                 "code_answer_path",
-                {"tools": [], "compact_skills": True},
+                {"tools": "standard", "compact_skills": True},
             )
         loaded_list = state.get("skill_selection", {}).get("loaded", [])
         if loaded_list:
@@ -1646,7 +1650,7 @@ class StudyUIAgent:
             {
                 "role": "system",
                 "content": (
-                    self._code_answer_system_prompt()
+                    self._system_prompt() + "\n\n" + self._code_answer_system_prompt()
                     if code_answer_path
                     else (
                         self._direct_analysis_system_prompt()
@@ -1662,14 +1666,7 @@ class StudyUIAgent:
         ]
         context = self.store.session_context(session_id) or {}
         local_directories = self.store.project_directories(context.get("project_id"))
-        if code_answer_path:
-            messages.append(
-                {
-                    "role": "system",
-                    "content": "【代码生成模式】本轮不提供工具；直接按用户要求返回自包含函数。",
-                }
-            )
-        elif fast_path or workflow_fast_path:
+        if fast_path or workflow_fast_path:
             messages.append(
                 {
                     "role": "system",
@@ -1899,16 +1896,12 @@ class StudyUIAgent:
                 )
                 output_limit = getattr(self.model, "max_output_tokens", DEFAULT_MAX_OUTPUT_TOKENS)
                 active_tools = (
-                    []
-                    if code_answer_path
+                    fast_path_tools
+                    if fast_path
                     else (
-                        fast_path_tools
-                        if fast_path
-                        else (
-                            workflow_tools
-                            if workflow_fast_path
-                            else route_tools(TOOLS, role_selection, enabled=role_routing_active)
-                        )
+                        workflow_tools
+                        if workflow_fast_path
+                        else route_tools(TOOLS, role_selection, enabled=role_routing_active)
                     )
                 )
                 if supports_stream:

@@ -24,10 +24,11 @@ StudyUI 在 test20 上 40 次运行通过 10 次（0.250）。30 次失败可归
 
 - **代码回答模式**（`StudyUIAgent`）：
   - 识别 `<answer><code>` 契约和“写一个 Python 函数”类请求；
-  - 使用专用提示词，本轮不提供工具，Skill 预检保持 compact；
+  - 在常规 Harness 系统提示词后追加代码回答契约；保留常规只读工具，Skill 预检保持 compact；
   - 要求单个自包含函数、非空 dict、全部键、逐属性 `try/except`、纯 Python 返回类型、
     库原生 `str()`/`Element`/完整化学式、原样复用导入路径；
-  - 题目带 `[MASK]` 骨架时保留结构，只替换占位符；不确定 API 用 `getattr` 探测并准备回退；
+  - 题目带 `[MASK]` 骨架时保留结构，只替换占位符；不确定 API 用 `getattr` 探测，
+    固定候选失败时遍历包子模块，并准备回退；
   - 禁止 `if __name__ == "__main__"`、模块级 `print` 和示例调用。
 - **输出清理**：`_sanitize_code_answer` 从最终代码块移除顶层 `__main__` 块和 `print`
   调用，即使模型忽略提示词，评测器也只会看到一个 dict。
@@ -38,7 +39,7 @@ StudyUI 在 test20 上 40 次运行通过 10 次（0.250）。30 次失败可归
 同一模型路由、同一评分器、同一 test20 任务；只重跑 StudyUI。原始结果来自
 `artifacts/harness-bench/mattools-test/`，新结果在 `artifacts/harness-bench/mattools-optimized*`。
 
-### 3.1 含 `__main__` 失败的 5 题子集（2 次重复）
+### 3.1 第一版：独立提示词、关闭工具（5 题子集，2 次重复）
 
 | Task | 旧 StudyUI | 新 StudyUI |
 |---|---:|---:|
@@ -53,12 +54,36 @@ StudyUI 在 test20 上 40 次运行通过 10 次（0.250）。30 次失败可归
 - 平均耗时：旧 65.4 s，新 42.2 s。
 - 唯一退步是 `test_group_docs`：旧实现运行时探测 `pymatgen.analysis.defects.utils`
   的多个候选 API，新实现直接导入 `group_defects`，导入失败后三个属性都返回 `None`。
-  本轮已在该子集跑完后补充“保留 `[MASK]` 骨架 / 多导入回退 / `getattr` 探测”规则，
-  需要用后续复跑确认。
+- **口径说明**：上表来自第一版实现——代码回答契约作为独立系统提示词，并且本轮关闭工具。
+  随后在 `test_adsorbate` 上补测仍为 0/2；全量复跑前 7 次还出现
+  `test_closest_sc_mat`（旧 2/2 -> 新 0/2）和 `test_group_docs`（旧 1/2 -> 新 0/2）
+  回归。因此全量复跑中止，代码改为混合版本。
 
-### 3.2 全量 test20（2 次重复）
+### 3.2 第二版：常规提示词 + 只读工具 + 契约（部分验证）
 
-全量后验复跑输出在 `artifacts/harness-bench/mattools-optimized-full/`，结果待补。
+混合版本保留常规 Harness 系统提示词和只读工具，只追加代码回答契约，并保留输出清理。
+已验证的单元格：
+
+| Task | 旧 | 第一版 | 混合版 |
+|---|---:|---:|---:|
+| test_boltzmann | 0/2 | 2/2 | 2/2 |
+| test_freysoldt | 1/2 | 2/2 | 1/2（rep-2 未完成） |
+| test_closest_sc_mat | 2/2 | 0/2 | 1/2（rep-1 通过，rep-2 未完成） |
+| test_adsorbate | 0/2 | 0/2 | 0/2 |
+| test_group_docs | 1/2 | 0/2 | 未完成 |
+| test_supercells | 0/2 | 2/2 | 未完成 |
+| test_wswq_slope | 0/2 | 2/2 | 未完成 |
+
+- 混合版本恢复了 `test_closest_sc_mat` 的旧通过路径，并保持 `test_boltzmann` 的修复；
+  但每次运行常先尝试 `list_project_files` / `read_research_text`，命中工作区
+  `tool_source_code` 符号链接的权限错误，单次耗时可达数分钟。
+- `test_freysoldt/rep-2` 在模型调用中长时间停滞，复跑被中止；其余任务因此未完成。
+  混合版目前只有部分单元格，**不能计算总通过率**。
+
+### 3.3 全量 test20（2 次重复）
+
+两版全量复跑都未完成：第一版 7/40 后因回归中止；混合版未开始全量。
+因此本轮**不产生新的 test20 总通过率**。输出目录保留，不作为最终结果。
 再次强调：这是后验结果，不是预注册的干净留出评估。
 
 ## 4. 解释与限制
