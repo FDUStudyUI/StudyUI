@@ -184,3 +184,49 @@ def test_protocol_executes_connected_graph_and_matches_independent_reference(tmp
         features = results["features"]
         assert any(abs(float(v) - 40) < 0.11 for v in features["peak_position"])
     assert graph.get_vertex("report").results["report"].data["artifacts"]
+
+
+def test_protocol_normalizes_model_unit_and_baseline_aliases(tmp_path):
+    path = tmp_path / "curve_pct.csv"
+    pd.DataFrame(
+        {"strain_pct": [0.05, 0.10, 0.15, 0.20], "stress_MPa": [100.0, 200.0, 300.0, 400.0]}
+    ).to_csv(path, index=False)
+    result = compiler()(
+        {
+            "task": "mechanics",
+            "path": str(path),
+            "x": "strain_pct",
+            "y": "stress_MPa",
+            "x_unit": "strain_pct",
+            "y_unit": "mpa",
+            "fit_range": [0.05, 0.15],
+            "yield_offset": 0.002,
+        }
+    )
+    mechanics_action = next(
+        action for action in result["actions"] if action["component_type"] == "ScienceMaterialsMechanics"
+    )
+    config = mechanics_action["config"]
+    assert config["cfg_strain_unit"] == "%"
+    assert config["cfg_stress_unit"] == "MPa"
+
+    scan = tmp_path / "scan.csv"
+    pd.DataFrame(
+        {
+            "two_theta_deg": [10.0, 20.0, 30.0, 40.0],
+            "intensity": [1.0, 5.0, 2.0, 1.0],
+        }
+    ).to_csv(scan, index=False)
+    xrd = compiler()(
+        {
+            "task": "xrd",
+            "path": str(scan),
+            "x": "two_theta_deg",
+            "y": "intensity",
+            "x_unit": "2theta_deg",
+            "y_unit": "counts",
+            "baseline": True,
+            "prominence": 0.5,
+        }
+    )
+    assert xrd["protocol"]["row_count"] == 4

@@ -103,8 +103,72 @@ def load_protocol_input(spec):
     return result.table, raw, key, config
 
 
+def _normalize_protocol_spec(spec):
+    """Normalize model-provided unit and baseline aliases before schema validation.
+
+    Models frequently pass the column name as the unit (``x_unit='strain_pct'``)
+    or a descriptive baseline (``linear_endpoints``, ``snip``, a boolean).  The
+    deterministic protocol compiler accepts only canonical labels; mapping the
+    aliases here removes a retry without changing the analysis.
+    """
+    normalized = dict(spec)
+    task = normalized.get("task")
+    if task == "mechanics":
+        strain_units = {
+            "fraction": "fraction",
+            "fractional": "fraction",
+            "unitless": "fraction",
+            "dimensionless": "fraction",
+            "strain_fraction": "fraction",
+            "%": "%",
+            "percent": "%",
+            "percentage": "%",
+            "pct": "%",
+            "strain_pct": "%",
+            "strain_percent": "%",
+        }
+        stress_units = {"pa": "Pa", "kpa": "kPa", "mpa": "MPa", "gpa": "GPa"}
+        x_unit = str(normalized.get("x_unit", "")).strip()
+        y_unit = str(normalized.get("y_unit", "")).strip()
+        if x_unit.casefold() in strain_units:
+            normalized["x_unit"] = strain_units[x_unit.casefold()]
+        if y_unit.casefold() in stress_units:
+            normalized["y_unit"] = stress_units[y_unit.casefold()]
+    if task == "xrd":
+        x_unit = str(normalized.get("x_unit", "")).strip().casefold()
+        if x_unit in {"deg", "degree", "degrees", "2theta", "2theta_deg", "two_theta_deg", "2-theta"}:
+            normalized["x_unit"] = "deg"
+    if task in {"spectra", "xrd", "thermal"} and "baseline" in normalized:
+        value = normalized["baseline"]
+        allowed = {"none", "constant", "linear", "anchors", "asls"}
+        aliases = {
+            "linear_endpoints": "linear",
+            "linear_baseline": "linear",
+            "two_point": "linear",
+            "endpoints": "linear",
+            "polynomial": "asls",
+            "poly": "asls",
+            "snip": "asls",
+            "rubberband": "asls",
+            "rolling": "asls",
+            "smooth": "asls",
+            "savgol": "asls",
+        }
+        if isinstance(value, bool):
+            normalized["baseline"] = "linear" if value else "none"
+        elif isinstance(value, dict):
+            method = value.get("method") or value.get("type") or value.get("name")
+            normalized["baseline"] = str(method) if method else "none"
+        elif isinstance(value, str):
+            token = value.strip().casefold().replace(" ", "_")
+            normalized["baseline"] = token if token in allowed else aliases.get(token, "none")
+        else:
+            normalized["baseline"] = "none"
+    return normalized
+
+
 def compile_material_protocol(spec):
-    return _compile_material_protocol(spec, load_protocol_input(spec))
+    return _compile_material_protocol(_normalize_protocol_spec(spec), load_protocol_input(spec))
 
 
 def _compile_material_protocol(spec, input_bundle):

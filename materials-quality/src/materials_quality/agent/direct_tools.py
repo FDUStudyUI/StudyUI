@@ -234,6 +234,52 @@ def _normalize_operation_config(operation: str, config: dict | None) -> tuple[di
     def key(value) -> str:
         return str(value).strip().casefold()
 
+    def normalize_baseline(value):
+        """Map common baseline descriptions to the operation's supported methods."""
+        allowed = {"none", "constant", "linear", "anchors", "asls"}
+        aliases = {
+            "linear_endpoints": "linear",
+            "linear_baseline": "linear",
+            "two_point": "linear",
+            "endpoints": "linear",
+            "polynomial": "asls",
+            "poly": "asls",
+            "snip": "asls",
+            "rubberband": "asls",
+            "rolling": "asls",
+            "smooth": "asls",
+            "savgol": "asls",
+            "default": "none",
+            "off": "none",
+            "false": "none",
+            "true": "linear",
+        }
+        if isinstance(value, bool):
+            return ("linear" if value else "none"), f"baseline boolean {value} mapped"
+        if isinstance(value, str):
+            token = key(value).replace(" ", "_")
+            if token in allowed:
+                return token, ""
+            mapped = aliases.get(token)
+            if mapped:
+                return mapped, f"baseline {value!r} mapped to {mapped}"
+            return "none", f"unsupported baseline {value!r}; using none"
+        if isinstance(value, dict):
+            method = value.get("method") or value.get("type") or value.get("name")
+            if method:
+                return normalize_baseline(method)
+            return "none", "baseline mapping without a method; using none"
+        if isinstance(value, (list, tuple)):
+            return ("linear" if len(value) == 2 else "none"), "baseline list mapped"
+        return None, f"unsupported baseline value {value!r}; ignored"
+
+    if operation in {"materials.xrd", "materials.thermal", "materials.spectra"} and "baseline" in normalized:
+        method, note = normalize_baseline(normalized.get("baseline"))
+        if method:
+            normalized["baseline"] = method
+            if note:
+                notes.append(note)
+
     if operation == "materials.thermal":
         if "kind" in normalized:
             alias = {
@@ -267,19 +313,58 @@ def _normalize_operation_config(operation: str, config: dict | None) -> tuple[di
             normalized["x_unit"] = x_units[key(normalized["x_unit"])]
         if "y_unit" in normalized and key(normalized["y_unit"]) in y_units:
             normalized["y_unit"] = y_units[key(normalized["y_unit"])]
+        if normalized.get("kind") == "dsc":
+            if "endotherm" not in normalized:
+                for alias in ("peak_direction", "direction", "sign", "thermal_sign"):
+                    if alias in normalized:
+                        value = key(normalized[alias])
+                        mapped = {
+                            "endothermic": "negative",
+                            "endotherm": "negative",
+                            "negative": "negative",
+                            "down": "negative",
+                            "exothermic": "positive",
+                            "positive": "positive",
+                            "up": "positive",
+                        }.get(value)
+                        if mapped:
+                            normalized["endotherm"] = mapped
+                            notes.append(f"endotherm taken from {alias}={value}")
+                        break
+            if "area_ranges" not in normalized:
+                for alias in ("integration_range", "peak_range", "x_range", "range"):
+                    value = normalized.get(alias)
+                    if isinstance(value, (list, tuple)) and len(value) == 2:
+                        normalized["area_ranges"] = [list(value)]
+                        notes.append(f"area_ranges taken from {alias}")
+                        break
+            normalized.pop("enthalpy_unit", None)
+            normalized.pop("peak_direction", None)
     elif operation == "materials.mechanics":
         strain_units = {
             "fraction": "fraction",
             "fractional": "fraction",
+            "unitless": "fraction",
+            "dimensionless": "fraction",
+            "strain_fraction": "fraction",
             "%": "%",
             "percent": "%",
             "percentage": "%",
+            "pct": "%",
+            "strain_pct": "%",
+            "strain_percent": "%",
         }
         stress_units = {"pa": "Pa", "kpa": "kPa", "mpa": "MPa", "gpa": "GPa"}
         if "strain_unit" in normalized and key(normalized["strain_unit"]) in strain_units:
+            original = str(normalized["strain_unit"])
             normalized["strain_unit"] = strain_units[key(normalized["strain_unit"])]
+            if normalized["strain_unit"] != original:
+                notes.append(f"strain_unit {original!r} normalized to {normalized['strain_unit']!r}")
         if "stress_unit" in normalized and key(normalized["stress_unit"]) in stress_units:
+            original = str(normalized["stress_unit"])
             normalized["stress_unit"] = stress_units[key(normalized["stress_unit"])]
+            if normalized["stress_unit"] != original:
+                notes.append(f"stress_unit {original!r} normalized to {normalized['stress_unit']!r}")
     elif operation == "materials.xrd":
         x_units = {
             "degree": "2theta_deg",
@@ -290,6 +375,16 @@ def _normalize_operation_config(operation: str, config: dict | None) -> tuple[di
         }
         if "x_unit" in normalized and key(normalized["x_unit"]) in x_units:
             normalized["x_unit"] = x_units[key(normalized["x_unit"])]
+        for alias in ("two_theta_column", "angle_column", "theta_column", "x_column"):
+            if "x" not in normalized and alias in normalized:
+                normalized["x"] = str(normalized[alias])
+                notes.append(f"x taken from {alias}")
+                break
+        for alias in ("intensity_column", "counts_column", "y_column"):
+            if "y" not in normalized and alias in normalized:
+                normalized["y"] = str(normalized[alias])
+                notes.append(f"y taken from {alias}")
+                break
     elif operation == "stats.regression":
         if "features" not in normalized:
             for alias in ("feature", "x", "predictors", "feature_columns"):
@@ -471,7 +566,8 @@ def _apply_requested_preprocessing(
             table = table[mask.fillna(False)].reset_index(drop=True)
         summary["rows_filtered_removed"] = int(before - len(table))
         notes.append(
-            f"removed {summary['rows_filtered_removed']} row(s) with {len(raw_filters)} explicit row_filter(s)"
+            f"removed {summary['rows_filtered_removed']} row(s) with "
+            f"{len(raw_filters)} explicit row_filter(s)"
         )
     summary["output_rows"] = int(len(table))
     return table, notes, summary
@@ -526,6 +622,90 @@ def _regression_outlier_candidates(table: pd.DataFrame | None, config: dict) -> 
     return candidates
 
 
+def _full_regression_payload(
+    table: pd.DataFrame,
+    config: dict,
+    *,
+    normalization_notes: list[str],
+    preprocessing: dict,
+    preprocessing_notes: list[str],
+    compact: bool,
+) -> dict:
+    """Fit an OLS model on every cleaned row (no held-out split).
+
+    The science regression node deliberately defaults to a holdout.  Dialogue
+    tasks often ask for a trend/outlier analysis over all supplied rows, and
+    forcing the model to probe unsupported ``validation_split=none/train``
+    values causes expensive retry loops.  This helper exposes that full-data
+    descriptive fit while still withholding any claim of out-of-sample
+    validation.
+    """
+    features = config.get("features")
+    target = config.get("target")
+    if not isinstance(features, list) or not features or not isinstance(target, str):
+        raise ValueError("stats.regression fit_all requires features:[...] and target:'column'")
+    columns = [str(column) for column in table.columns]
+    missing = [column for column in [*features, target] if column not in table.columns]
+    if missing:
+        raise ValueError(
+            f"stats.regression: columns not found: {missing}; available_columns={columns}"
+        )
+    frame = table[[*features, target]].apply(pd.to_numeric, errors="coerce").dropna()
+    if len(frame) < 3:
+        raise ValueError("stats.regression fit_all requires at least three complete rows")
+    x = frame[features].to_numpy(dtype=float)
+    y = frame[target].to_numpy(dtype=float)
+    design = np.column_stack([np.ones(len(x)), x])
+    beta, *_ = np.linalg.lstsq(design, y, rcond=None)
+    predicted = design @ beta
+    residual = y - predicted
+    total = float(np.sum((y - y.mean()) ** 2))
+    r2 = 1.0 - float(np.sum(residual**2) / total) if total > 0 else None
+    rows = []
+    id_column = config.get("id_column")
+    for index in np.argsort(np.abs(residual))[::-1][:3]:
+        item = {
+            "row_position": int(frame.index[index]),
+            "x": float(x[index, 0]) if x.shape[1] == 1 else x[index].tolist(),
+            "observed": float(y[index]),
+            "fitted": float(predicted[index]),
+            "residual": float(residual[index]),
+        }
+        if isinstance(id_column, str) and id_column in table.columns:
+            item["id"] = _jsonable(table.iloc[int(frame.index[index])][id_column])
+        rows.append(item)
+    payload = {
+        "operation": "stats.regression",
+        "title": "全量线性拟合",
+        "data": {
+            "evaluation": "full",
+            "fit_all": True,
+            "features": features,
+            "target": target,
+            "n": int(len(frame)),
+            "metrics": {
+                "mae": float(np.mean(np.abs(residual))),
+                "rmse": float(np.sqrt(np.mean(residual**2))),
+                "r2": r2,
+                "n": int(len(frame)),
+            },
+            "model_summary": {
+                "terms": ["intercept", *features],
+                "coefficients": beta.tolist(),
+                "intercept": float(beta[0]),
+                "coefficient_scale": "original feature units",
+            },
+            "outlier_candidates": rows,
+            "warning": "In-sample descriptive fit; not a held-out or causal estimate.",
+        },
+        "warnings": ["Full-data fit is descriptive and has no held-out validation."],
+        "config_normalizations": normalization_notes,
+    }
+    if preprocessing_notes:
+        payload["preprocessing"] = {**preprocessing, "notes": preprocessing_notes}
+    return _bounded(payload)
+
+
 def execute_operation(
     operation: str,
     *,
@@ -551,6 +731,20 @@ def execute_operation(
     if isinstance(table, pd.DataFrame):
         table, preprocessing_notes, preprocessing = _apply_requested_preprocessing(table, config)
         columns = [str(column) for column in table.columns]
+    evaluation = str(config.get("evaluation") or "").casefold()
+    if operation == "stats.regression" and (
+        config.pop("fit_all", False) is True or evaluation in {"full", "all", "descriptive"}
+    ):
+        if not isinstance(table, pd.DataFrame):
+            raise ValueError("stats.regression fit_all requires a table")
+        return _full_regression_payload(
+            table,
+            config,
+            normalization_notes=normalization_notes,
+            preprocessing=preprocessing,
+            preprocessing_notes=preprocessing_notes,
+            compact=compact,
+        )
     try:
         result = item["callable"](table, config=config, data=data)
     except TypeError:
@@ -855,6 +1049,25 @@ def audit_table_quality(
             ranges[str(column)] = [low, high]
     else:
         raise ValueError("ranges must map a column to [minimum, maximum]")
+    raw_date_columns = options.get("date_columns") or []
+    if isinstance(raw_date_columns, str):
+        raw_date_columns = [raw_date_columns]
+    invalid_dates = {}
+    for column in [str(item) for item in raw_date_columns]:
+        if column not in frame.columns:
+            raise ValueError(
+                f"date_columns contains unknown column {column!r}; "
+                f"available_columns={[str(item) for item in frame.columns]}"
+            )
+        text = frame[column]
+        numeric_dates = text.map(
+            lambda value: isinstance(value, str) and bool(
+                __import__("re").fullmatch(r"\d{4}-\d{2}-\d{2}", value.strip())
+            )
+        )
+        # Missing values are not invalid dates; they are counted by missing_cells.
+        present = ~text.isna() & (text.astype("string").str.strip() != "")
+        invalid_dates[column] = int(((~numeric_dates) & present).sum())
     out_of_range = {}
     for column, bounds in ranges.items():
         column = str(column)
@@ -873,6 +1086,7 @@ def audit_table_quality(
         "missing_by_column": missing_by_column,
         "duplicate_rows": int(frame.duplicated().sum()),
         "negative_values": negative,
+        "invalid_dates": invalid_dates,
         "out_of_range": out_of_range,
         "assumptions": [
             "Missing means NaN or an explicitly supplied missing token.",

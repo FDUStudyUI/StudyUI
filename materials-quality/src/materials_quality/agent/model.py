@@ -19,7 +19,10 @@ _MAX_RESPONSE_BYTES = 16_000_000
 _MAX_STREAM_LINE = 256_000
 _MAX_STREAM_TOOLS = 128
 _MODEL_REQUEST_ATTEMPTS = 3  # All attempts share one wall-clock budget.
-MODEL_CALL_BUDGET_SECONDS = 90
+# Per-call wall-clock budget. 90 s is the product default; benchmark runs that
+# compare harnesses against task-level timeouts can raise it so a long but
+# valid single call is not cut off differently from other harnesses.
+MODEL_CALL_BUDGET_SECONDS = int(os.environ.get("STUDYUI_MODEL_CALL_BUDGET_SECONDS", "90"))
 _RETRY_BACKOFF_SECONDS = (0.5, 1.0, 2.0, 4.0, 8.0)
 
 # finish_reason values that mean the provider delivered the answer it was asked for.

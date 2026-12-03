@@ -188,7 +188,7 @@ def test_direct_analysis_fast_path_uses_compact_context(tmp_path):
     assert response["verification"]["direct_analysis_fast_path"] is True
     request = model.requests[0]
     names = {tool["function"]["name"] for tool in request["tools"]}
-    assert names == {"run_science_operation", "analyze_battery_cycles", "audit_table_quality"}
+    assert names == {"run_science_operation"}
     system_texts = [
         str(message.get("content"))
         for message in request["messages"]
@@ -456,7 +456,9 @@ def test_literature_fast_path_adds_bounded_text_reader(tmp_path):
     request = model.requests[0]
     names = {tool["function"]["name"] for tool in request["tools"]}
     assert "read_research_text" in names
-    assert {"run_science_operation", "analyze_battery_cycles", "audit_table_quality"} <= names
+    assert "run_science_operation" in names
+    assert "analyze_battery_cycles" not in names
+    assert "audit_table_quality" not in names
     system_texts = [
         str(message.get("content"))
         for message in request["messages"]
@@ -545,3 +547,177 @@ def test_multi_cell_battery_summary_includes_per_cell_rows():
     assert cells["cell-B"]["retention_pct_at_last_cycle"] == pytest.approx(75.0, abs=1e-6)
     assert cells["cell-A"]["mean_coulombic_efficiency_pct_cycles_2_to_last"] == pytest.approx(99.7, abs=1e-3)
     assert cells["cell-B"]["mean_coulombic_efficiency_pct_cycles_2_to_last"] == pytest.approx(99.5, abs=1e-3)
+
+
+def test_full_regression_and_dsc_aliases_avoid_retry_loops():
+    arrhenius = hard_table("arrhenius_outliers/arrhenius.csv")
+    full = direct_tools.execute_operation(
+        "stats.regression",
+        table=arrhenius,
+        config={
+            "features": ["inv_T_K"],
+            "target": "ln_sigma",
+            "fit_all": True,
+            "row_filters": [{"column": "temperature_C", "op": "!=", "value": 450}],
+        },
+        compact=True,
+    )
+    assert full["data"]["evaluation"] == "full"
+    assert full["data"]["metrics"]["n"] == 8
+    assert full["data"]["outlier_candidates"][0]["x"] > 0
+    assert full["data"]["model_summary"]["coefficients"][1] < 0
+
+    dsc = hard_table("dsc_enthalpy/dsc.csv")
+    thermal = direct_tools.execute_operation(
+        "materials.thermal",
+        table=dsc,
+        config={
+            "kind": "dsc",
+            "x": "temperature_C",
+            "y": "heat_flow_mW_mg",
+            "x_unit": "degC",
+            "y_unit": "mW/mg",
+            "peak_direction": "endothermic",
+            "heating_rate": 10,
+            "heating_rate_unit": "K/min",
+            "baseline": "linear",
+            "peak_range": [100, 140],
+        },
+        compact=True,
+    )
+    assert thermal["config_normalizations"]
+    assert thermal["data"]["areas"][0]["endothermic_positive_enthalpy"] == pytest.approx(150.388, rel=1e-4)
+
+
+def test_date_audit_counts_non_iso_values():
+    frame = hard_table("wide_date_audit/wide_dates.csv")
+    result = direct_tools.audit_table_quality(
+        frame,
+        {
+            "negative_columns": ["conductivity_S_cm"],
+            "ranges": {"temperature_C": [None, 2000]},
+            "date_columns": ["sample_date"],
+        },
+        compact=True,
+    )
+    assert result["invalid_dates"]["sample_date"] == 40
+    assert result["missing_cells"] == 16
+    assert result["duplicate_rows"] == 4
+
+
+def test_fast_path_ignores_workflow_in_workspace_path_and_adds_report_tool(tmp_path):
+    from materials_quality.agent.harness import (
+        _direct_analysis_intent,
+        _direct_analysis_tools,
+    )
+
+    prompt = (
+        f"Analyze {tmp_path / 'workflow_two_specimens' / 'a.csv'} and save a Markdown report "
+        "as report.md; end with JSON."
+    )
+    assert _direct_analysis_intent(prompt)
+    names = {tool["function"]["name"] for tool in _direct_analysis_tools(prompt)}
+    assert "write_research_report" in names
+    assert "run_science_operation" in names
+    # Unrelated deterministic tools are pruned from the compact schema.
+    assert "analyze_battery_cycles" not in names
+    assert "audit_table_quality" not in names
+
+
+def test_compact_workflow_path_only_for_single_dataset_report_requests(tmp_path):
+    from materials_quality.agent.harness import (
+        _direct_analysis_intent,
+        _workflow_analysis_intent,
+        _workflow_analysis_tools,
+    )
+
+    data = tmp_path / "workflow_report_delivery" / "workflow_tensile.csv"
+    prompt = (
+        f"Build and run a reusable analysis workflow or an equivalent reproducible script for {data}. "
+        "Fit Young's modulus and save a Markdown report as report.md; end with JSON."
+    )
+    assert not _direct_analysis_intent(prompt)
+    assert _workflow_analysis_intent(prompt)
+    names = {tool["function"]["name"] for tool in _workflow_analysis_tools(prompt)}
+    assert names == {
+        "build_material_workflow",
+        "run_workflow",
+        "write_research_report",
+    }
+    # Custom/multi-branch/canvas requests must keep the full workflow harness.
+    for excluded in (
+        "Build a custom multi-branch workflow for",
+        "Build a canvas workflow for",
+        "Build a batch workflow for",
+    ):
+        assert not _workflow_analysis_intent(f"{excluded} {data} and save a report.")
+
+
+def test_normalizes_common_model_unit_and_baseline_aliases():
+    # Model often passes the column name as the unit.
+    specimen = hard_table("mechanics_mixed/specimen_A.csv")
+    mechanics = direct_tools.execute_operation(
+        "materials.mechanics",
+        table=specimen,
+        config={
+            "x": "strain_pct",
+            "y": "stress_MPa",
+            "strain_unit": "strain_pct",
+            "stress_unit": "MPa",
+            "fit_range": [0.05, 0.15],
+        },
+        compact=True,
+    )
+    assert mechanics["data"]["elastic_modulus_MPa"] == pytest.approx(200002.8758, rel=1e-4)
+    assert any("strain_unit" in note for note in mechanics["config_normalizations"])
+
+    scan = hard_table("xrd_scan_select/scan_B_original.csv")
+    xrd = direct_tools.execute_operation(
+        "materials.xrd",
+        table=scan,
+        config={
+            "two_theta_column": "two_theta_deg",
+            "intensity_column": "intensity",
+            "baseline": True,
+            "prominence": 0.1,
+        },
+        compact=True,
+    )
+    def highest_peak(payload):
+        return max(payload["data"]["peaks"], key=lambda row: row["height"])["position"]
+
+    assert highest_peak(xrd) == pytest.approx(26.6, abs=0.06)
+    assert xrd["config_normalizations"]
+
+    snip = direct_tools.execute_operation(
+        "materials.xrd",
+        table=scan,
+        config={"x": "two_theta_deg", "y": "intensity", "baseline": "snip", "prominence": 0.1},
+        compact=True,
+    )
+    assert highest_peak(snip) == pytest.approx(26.6, abs=0.06)
+
+
+def test_audit_unknown_date_column_lists_available_columns():
+    frame = hard_table("wide_date_audit/wide_dates.csv")
+    with pytest.raises(ValueError) as excinfo:
+        direct_tools.audit_table_quality(
+            frame, {"date_columns": ["date"]}, compact=True
+        )
+    message = str(excinfo.value)
+    assert "available_columns" in message
+    assert "sample_date" in message
+
+
+def test_direct_tool_set_is_intent_specific():
+    from materials_quality.agent.harness import _direct_analysis_tools
+
+    battery = _direct_analysis_tools("Audit the battery cycles in D:/data/cells.csv for retention JSON.")
+    names = {tool["function"]["name"] for tool in battery}
+    assert "analyze_battery_cycles" in names
+    assert "audit_table_quality" in names
+
+    quality = _direct_analysis_tools("Audit D:/data/wide.csv for missing and duplicate rows.")
+    names = {tool["function"]["name"] for tool in quality}
+    assert "audit_table_quality" in names
+    assert "analyze_battery_cycles" not in names
