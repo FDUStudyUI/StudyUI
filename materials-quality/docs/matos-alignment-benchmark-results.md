@@ -1,9 +1,10 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：2026-12-03 运行被宿主内存压力中断。**
-> 全量测试已通过；MatTools 取得了 54/84 个 run 的部分结果；
-> ResearchClawBench 尚无有效评分。下文明确区分“已完成”“部分完成”“未完成”，
-> 不把部分数据当作最终排名。
+> **状态：第二次续跑也被宿主内存回收器停止（2026-12-03）。**
+> 全量测试已通过；MatTools 取得 68/84 个 run 的部分结果；
+> ResearchClawBench 只有 1 个 Claude Code run 完成，但模型路由报
+> `unrecognized_model`，没有报告和有效评分。下文明确区分“已完成”“部分完成”
+> “未完成”，不把部分数据当作最终排名。
 
 ## 1. 目的与范围
 
@@ -16,8 +17,8 @@
 - 同一任务集：
   - ResearchClawBench：Chemistry/Energy/Material 各 4 题，共 12 题（MatOS 官方同题）。
   - MatTools：21 道扩展题（未参与主分析 test20）。
-- 计划每个任务 1 次重复；实际运行受内存限制，MatTools 用 8 并行，
-  ResearchClawBench 用 4 并行，总量控制在 12 个 agent。
+- 计划每个任务 1 次重复；实际运行受内存限制，第一轮 MatTools 8 并行，
+  续跑 4 并行；ResearchClawBench 4 并行。
 
 ## 2. 提升内容
 
@@ -26,64 +27,77 @@
   `search_reference_assets`、`reference_asset_summary`。
 - StudyUI-DSH 继续使用 DSH 原生执行 + StudyUI MCP + StudyUI persona。
 - 统一 skill bundle：同一 task 的四个 harness 使用完全相同的 skill 文本和 SHA-256。
-- 基准驱动：MatTools 并行驱动、ResearchClawBench 并行驱动、每 run 独立 Codex home、
-  内存下限保护。
+- 基准驱动：MatTools 并行驱动（支持 `--resume`）、ResearchClawBench 并行驱动、
+  每 run 独立 Codex home、8 GB free-RAM 下限。
 
-## 3. ResearchClawBench 12 题（未完成，无有效评分）
+## 3. ResearchClawBench 12 题（无有效评分）
 
-- 第一次 `main-12` 运行：Codex 在 `Chemistry_000` 上用 12.2s 失败，原因是多个 Codex
-  进程共用 `CODEX_HOME/tmp`，Windows ACL 无法清理 stale arg0 目录。已改为每个 run
-  独立 `codex-home`，只复制静态配置，不复制 `tmp`/`auth`。
-- 第二次 `main-chem` 运行：4 个 harness 的 `Chemistry_000` agent 在约 1264s 被宿主
-  内存回收器终止，`_meta.json` 标记 `failed`，没有生成 `report/report.md`，
-  没有 `_score.json`。
+- 第一次 `main-12` 运行：Codex 在 `Chemistry_000` 上用 12.2s 失败，原因是多个
+  Codex 进程共用 `CODEX_HOME/tmp`，Windows ACL 无法清理 stale arg0 目录。
+  已改为每个 run 独立 `codex-home`，只复制静态配置，不复制 `tmp`/`auth`。
+- 第二次 `main-chem2` 运行：
+  - Claude Code 的 `Chemistry_000` 在 1708s 后完成，但 `_agent_result.json` 的
+    `status=error`，错误为
+    `[claude-code:unrecognized_model] {"model":"deepseek-v4.1-flash","query_source":"sdk"}`；
+    没有生成 `report/report.md`，`score=None`。
+  - Native DSH、StudyUI-DSH、Codex 的 `Chemistry_000` 在批次被内存回收器停止时
+    仍是 `running`，没有 `result.json`/报告。
 - 因此本轮 **没有可报告的 ResearchClawBench 分数**；不能与 MatOS 官方的
   19.20（V4-Flash）/19.46（GPT-5.4）做同题对比。
-- 已确认 judge 通路可用：用 `Material_002` 的 dummy 报告调用官方 `score_workspace`
+- judge 通路已验证：用 `Material_002` 的 dummy 报告调用官方 `score_workspace`
   得到 3 个 rubric item、`total_score=0.0`、无 API 错误；judge 为
   `https://api.deepseek.com/v1` + `deepseek-flash`。
-- 续跑建议：先单独跑 4 个 Chemistry agent，确认 `report/report.md` 后，再按
-  Energy/Material 分批；总并发不超过 4–8，避免与 MatTools 同时抢内存。
+- Claude Code 的 `unrecognized_model` 需要单独处理：可能是 OpenCode Anthropic
+  兼容路由的模型 id/白名单问题，或 Claude Code 缓存了旧的模型列表；下一轮应先用
+  一个短 prompt 探测可接受的模型 id，再跑 12 题。
 
-## 4. MatTools 21 题（部分完成，54/84 个 run）
+## 4. MatTools 21 题（部分完成，68/84 个 run）
 
-- 运行方式：8 并行、每 harness 最多 2、free RAM < 8 GB 暂停新 run。
-- 被宿主内存回收器终止时，已写出 54 个 `result.json`，但未写出最终 `summary.json`。
-- 每个 harness 完成的任务数不同（见下表），所以任务通过率不是同一任务集上的
-  完全配对比较；只能作方向性参考。
+- 第一轮：8 并行，被内存回收器停止时写出 54 个 `result.json`。
+- 续跑：`--resume --parallel 4`，跳过已有 `status=ok` 的 run，补缺失和
+  infrastructure 失败；补到 68 个 `result.json` 后再次被内存回收器停止。
+- 每个 harness 完成 17 个题（共 17/21 题），但各 harness 的 valid/infrastructure
+  数不同；不是同一任务集上的完全配对比较。
 
-| harness | run 文件 | valid | infrastructure | 通过题数/valid | 子任务正确率 | 函数可运行率 | 平均耗时 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| StudyUI-DSH | 14 | 14 | 0 | 7/14 = 0.500 | 12/20 = 0.600 | 0.786 | 332.8s |
-| Native DSH | 14 | 9 | 5 | 3/9 = 0.333 | 5/17 = 0.294 | 1.000 | 88.0s |
-| Claude Code | 13 | 13 | 0 | 7/13 = 0.538 | 14/23 = 0.609 | 0.846 | 198.4s |
-| Codex | 13 | 13 | 0 | 7/13 = 0.538 | 14/25 = 0.560 | 1.000 | 163.6s |
+| harness | run 文件 | valid | infrastructure | 通过题数/valid | 子任务正确率 | 函数可运行率 |
+|---|---:|---:|---:|---:|---:|---:|
+| StudyUI-DSH | 17 | 16 | 1 | 8/16 = 0.500 | 21/32 = 0.656 | 0.812 |
+| Native DSH | 17 | 15 | 2 | 6/15 = 0.400 | 11/25 = 0.440 | 0.867 |
+| Claude Code | 17 | 15 | 2 | 9/15 = 0.600 | 17/26 = 0.654 | 0.867 |
+| Codex | 17 | 16 | 1 | 9/16 = 0.562 | 17/30 = 0.567 | 1.000 |
 
-逐题结果（`PASS/FAIL` 后的数字为 `子任务正确/总数`；`infra` 表示基础设施失败，
-`-` 表示该 harness 未跑到该题）：
+逐题结果（`PASS/FAIL` 后的数字为 `子任务正确/总数`；`infra` 表示基础设施失败）：
 
 | task | StudyUI-DSH | Native DSH | Claude Code | Codex |
 |---|---|---|---|---|
-| test_HarmonicDefect | FAIL 0/0 | infra | PASS 4/4 | PASS 4/4 |
+| test_HarmonicDefect | FAIL 0/0 | PASS 4/4 | PASS 4/4 | PASS 4/4 |
 | test_antisite_generator | FAIL 0/1 | FAIL 0/1 | FAIL 0/0 | FAIL 0/1 |
 | test_charge_interstitial_generator | PASS 3/3 | FAIL 0/3 | PASS 3/3 | PASS 3/3 |
 | test_chgcar_insertion | FAIL 1/2 | FAIL 1/2 | FAIL 1/2 | FAIL 1/2 |
 | test_cluster_nodes | PASS 1/1 | PASS 1/1 | PASS 1/1 | PASS 1/1 |
+| test_competing_phases | FAIL 0/0 | infra | PASS 1/1 | FAIL 0/1 |
 | test_defect_band_raises | FAIL 0/2 | FAIL 0/2 | FAIL 0/2 | FAIL 0/2 |
 | test_defect_entry_grouping | PASS 1/1 | FAIL 0/1 | PASS 1/1 | PASS 1/1 |
 | test_defect_finder | FAIL 0/4 | FAIL 0/4 | FAIL 0/4 | FAIL 0/4 |
+| test_formation_energy_diagram_numerical | FAIL 0/0 | FAIL 0/0 | FAIL 0/2 | FAIL 0/2 |
 | test_generate_all_native_defects | PASS 2/2 | PASS 2/2 | PASS 2/2 | PASS 2/2 |
 | test_get_Rad_coef | PASS 1/1 | PASS 1/1 | FAIL 0/0 | PASS 1/1 |
-| test_get_SRH_coef | PASS 1/1 | infra | PASS 1/1 | PASS 1/1 |
+| test_get_SRH_coef | PASS 1/1 | PASS 1/1 | PASS 1/1 | PASS 1/1 |
+| test_get_localized_states | PASS 2/2 | infra | PASS 2/2 | PASS 2/2 |
+| test_interstitial | FAIL 8/11 | FAIL 0/0 | infra | infra |
+| test_kumagai | infra | FAIL 0/2 | infra | FAIL 0/2 |
+| test_pchip_eval | PASS 1/1 | PASS 1/1 | PASS 1/1 | PASS 1/1 |
 
-- StudyUI-DSH 在已完成的 14 题上通过 7 题，和 Claude/Codex 的 7/13 接近；
-  子任务正确率 0.600，不低于 Claude 的 0.609。它的主要弱点是部分题的生成函数
-  报错（`ValueError: function output is not a non-empty dict`、`NameError`）和
-  个别题不返回 `<answer>`。
-- Native DSH 的 5 个 infrastructure 主要是 `workspace grant failed`/进程被回收，
-  不是模型能力失败；其余 valid run 的函数都可运行，但子任务正确率最低。
-- 这些数字覆盖的题不同；StudyUI 多了 `test_get_localized_states`（PASS 2/2），
-  Native 多了 `test_interstitial`（infra）；不能直接用 0.500 与 0.538 排名。
+- StudyUI-DSH 在已完成的 16 个 valid run 上通过 8 题，子任务正确率 0.656，
+  与 Claude 的 0.654 基本持平；任务通过率 0.500 低于 Claude 的 0.600，
+  但高于 Native DSH 的 0.400。
+- StudyUI-DSH 的函数可运行率 0.812，低于 Native/Claude/Codex；主要失败是生成函数
+  报错（`ValueError: function output is not a non-empty dict`、`NameError`、
+  缺少 `dscribe`）和个别题不返回 `<answer>`。
+- Native DSH 的 2 个 infrastructure 和 StudyUI 的 1 个、Claude 的 2 个、Codex 的
+  1 个是进程/工作区被内存回收器停止，不是模型能力失败。
+- 这些数字覆盖 17/21 题；`test_substitution`、`test_substitution_generators`、
+  `test_vacancy`、`test_voronoi_interstitial_generator` 尚未运行。
 - 这不是 MatTools 主分析 test20 的结果，不能与之前记录的 test20 0.250 混算。
 
 ## 5. 验证
@@ -98,12 +112,12 @@
 
 ## 6. 限制与中断原因
 
-- **中断原因**：宿主可用内存过低，后台 shell 被系统内存回收器停止；MatTools
-  84-run 批次和 ResearchClawBench Chemistry 批次同时被停止，不是代码或评分错误。
-- 12 并行曾触发 `MemoryError`/`DLL load failed`；已降级到 8 并行 + 8 GB free-RAM
-  下限，并把评分环境错误标为 infrastructure。
-- 样本小：MatTools 54 个 run、ResearchClawBench 0 个有效 run；CI 很宽。
-- 不同 harness 完成任务集不同；MatTools 的 0.500 vs 0.538 不能当作排序。
+- **中断原因**：宿主可用内存过低，系统内存回收器停止了后台 shell；两次续跑
+  （MatTools 4 并行 + RCB 4 并行，共 8 个 agent）仍被停止。这不是代码或评分错误。
+- 12 并行曾触发 `MemoryError`/`DLL load failed`；已降级到 4–8 并行 + 8 GB
+  free-RAM 下限，并把评分环境错误标为 infrastructure。
+- 样本小：MatTools 68 个 run、ResearchClawBench 0 个有效 run；CI 很宽。
+- 不同 harness 完成任务集不同；0.500 vs 0.600 不能当作最终排序。
 - LLM judge 有方差；本轮 RCB judge 通路已验证，但没有产出有效报告。
 - skill 文本注入不等于 agent 真正调用 skill；不同 harness 的工具集不同。
 - MatOS 官方 MatTools 48/49、134/138 和 ResearchClawBench 19.20/19.46 来自不同
@@ -112,18 +126,21 @@
 ## 7. 产物
 
 - `materials-quality/artifacts/harness-bench/mattools-skills-21-8/runs/**/result.json`
-  （54 个部分结果；`summary.json` 未生成）
-- `external-bench/rcb-runs/main-12/`（Codex 失败样本）
-- `external-bench/rcb-runs/main-chem/`（4 个 failed workspace，无有效报告）
+  （68 个部分结果；`summary.json` 未生成）
+- `external-bench/rcb-runs/main-12/`（Codex 共享 CODEX_HOME 失败样本）
+- `external-bench/rcb-runs/main-chem/`（4 个 failed workspace）
+- `external-bench/rcb-runs/main-chem2/`（Claude unrecognized_model；其余 running）
 - `materials-quality/src/materials_quality/assets/reference_catalog.json`
 - `materials-quality/docs/asset-catalog.md`
 - `materials-quality/docs/matos-alignment-benchmark-results.md`（本文件）
 
-## 8. 续跑建议（未自动执行）
+## 8. 续跑状态
 
-- 等用户明确要求后再续跑；不要自动重启被内存回收器停止的任务。
-- MatTools：只补未完成的 30 个 run（7 题 × 4 harness 左右），用 `--parallel 4`
-  和 `--min-free-ram-gb 8`；或对已有 54 个 run 不重跑，补缺题。
-- ResearchClawBench：先单 harness 跑 `Chemistry_000` 验证报告落盘，再按
-  Chemistry/Energy/Material 三批，每批并发 ≤ 4。
-- 若要同时跑两个基准，建议总并发 ≤ 8，并给 MatTools/RCB 各自的输出目录。
+- 已按用户要求续跑两次；两次都被宿主内存回收器停止。
+- MatTools 已有 `--resume` 支持：下一轮可跳过 68 个 `status=ok` 的 run，只补
+  `test_substitution`、`test_substitution_generators`、`test_vacancy`、
+  `test_voronoi_interstitial_generator` 及 infrastructure 失败的 run。
+- ResearchClawBench 下一步应先解决 Claude Code 的 `unrecognized_model`：
+  用短 prompt 探测 OpenCode Anthropic 路由接受的模型 id，再跑 Chemistry 4 题；
+  建议单批并发 ≤4。
+- **不会自动重启被内存回收器停止的任务**；需要用户再次确认后才能继续。

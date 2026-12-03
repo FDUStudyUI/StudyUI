@@ -74,11 +74,21 @@ def _run_one(
     timeout: int,
     semaphores: dict[str, threading.Semaphore],
     min_free_ram_gb: float,
+    resume: bool,
 ) -> dict:
-    _wait_for_memory(min_free_ram_gb)
     question_dir = mattools.QUESTIONS / task_id
     run_dir = output / "runs" / harness / task_id / f"rep-{repeat}"
     run_dir.mkdir(parents=True, exist_ok=True)
+    if resume:
+        existing = run_dir / "result.json"
+        if existing.is_file():
+            try:
+                record = json.loads(existing.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                record = None
+            if record and record.get("status") == "ok":
+                return record
+    _wait_for_memory(min_free_ram_gb)
     workspace = run_dir / "workspace"
     mattools.prepare_workspace(question_dir, workspace)
     prompt = mattools.prompt_for(question_dir)
@@ -231,6 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--parallel", type=int, default=8)
     parser.add_argument("--max-per-harness", type=int, default=2)
     parser.add_argument("--min-free-ram-gb", type=float, default=8.0)
+    parser.add_argument("--resume", action="store_true", help="Skip runs with an existing ok result")
     parser.add_argument("--max-turns", type=int, default=32)
     parser.add_argument("--timeout", type=int, default=900)
     parser.add_argument("--skills", action=argparse.BooleanOptionalAction, default=True)
@@ -278,6 +289,7 @@ def main(argv: list[str] | None = None) -> int:
                 timeout=args.timeout,
                 semaphores=semaphores,
                 min_free_ram_gb=args.min_free_ram_gb,
+                resume=args.resume,
             ): (task_id, repeat, harness)
             for task_id, repeat, harness in jobs
         }

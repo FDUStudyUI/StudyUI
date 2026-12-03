@@ -31,6 +31,21 @@ sys.path.insert(0, str(PRODUCT_SRC))
 from prepare_common_skills import install_bundle  # noqa: E402
 
 
+def _wait_for_memory(min_free_gb: float, timeout: float = 900.0) -> None:
+    """Block a job while the host is below the free-memory floor."""
+    if min_free_gb <= 0:
+        return
+    try:
+        import psutil
+    except Exception:
+        return
+    deadline = time.time() + timeout
+    while psutil.virtual_memory().available / 1e9 < min_free_gb:
+        if time.time() > deadline:
+            raise RuntimeError(f"free memory stayed below {min_free_gb} GB for {timeout:.0f}s")
+        time.sleep(2)
+
+
 def _judge_key(explicit: str) -> str:
     if explicit.strip():
         return explicit.strip()
@@ -76,7 +91,9 @@ def _run_one(
     rcb_run_task,
     rcb_score,
     semaphores: dict[str, threading.Semaphore],
+    min_free_ram_gb: float,
 ) -> dict:
+    _wait_for_memory(min_free_ram_gb)
     wrapper = SCRIPT_DIR / "run_rcb_agent.py"
     python = _agent_python()
     command = (
@@ -176,6 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--harnesses", default=DEFAULT_HARNESSES)
     parser.add_argument("--parallel", type=int, default=12)
     parser.add_argument("--max-per-harness", type=int, default=4)
+    parser.add_argument("--min-free-ram-gb", type=float, default=8.0)
     parser.add_argument("--timeout", type=int, default=21600)
     parser.add_argument("--max-turns", type=int, default=32)
     parser.add_argument("--skills", action=argparse.BooleanOptionalAction, default=True)
@@ -228,6 +246,7 @@ def main(argv: list[str] | None = None) -> int:
                 rcb_run_task=run_task,
                 rcb_score=score,
                 semaphores=semaphores,
+                min_free_ram_gb=args.min_free_ram_gb,
             ): (task, harness)
             for task, harness in jobs
         }
