@@ -3,7 +3,22 @@ import time
 
 import pytest
 
+from materials_quality.agent import tasks
 from materials_quality.agent.tasks import TaskManager, checkpoint
+
+
+def test_turn_budget_can_be_aligned_by_environment(monkeypatch):
+    monkeypatch.delenv("STUDYUI_TURN_BUDGET_SECONDS", raising=False)
+    assert tasks._turn_budget_seconds() == 240
+    monkeypatch.setenv("STUDYUI_TURN_BUDGET_SECONDS", "900")
+    assert tasks._turn_budget_seconds() == 900
+    monkeypatch.setenv("STUDYUI_TURN_BUDGET_SECONDS", "0")
+    assert tasks._turn_budget_seconds() == 240
+    monkeypatch.setenv("STUDYUI_TURN_BUDGET_SECONDS", "not-a-number")
+    assert tasks._turn_budget_seconds() == 240
+    monkeypatch.setattr(tasks, "TURN_BUDGET_SECONDS", 0.5)
+    monkeypatch.delenv("STUDYUI_TURN_BUDGET_SECONDS", raising=False)
+    assert tasks._turn_budget_seconds() == 0.5
 
 
 def wait(manager, task_id):

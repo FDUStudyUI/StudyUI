@@ -23,6 +23,21 @@ TURN_BUDGET_SECONDS = 240
 TERMINAL = {"completed", "cancelled", "failed", "interrupted", "interrupted_resumable", "waiting_approval"}
 
 
+def _turn_budget_seconds() -> float:
+    """Product default turn budget, overridable for measurement alignment.
+
+    Benchmarks that give every harness the same task timeout need the product's
+    internal turn cap to match it; the default stays 240 s for normal use.
+    """
+    raw = os.environ.get("STUDYUI_TURN_BUDGET_SECONDS", "").strip()
+    if raw:
+        with suppress(ValueError):
+            value = float(raw)
+            if value > 0:
+                return value
+    return TURN_BUDGET_SECONDS
+
+
 class SessionBusy(ValueError):
     """Another workflow or turn is already executing in this session."""
 
@@ -37,7 +52,7 @@ class TaskDeadlineExceeded(TimeoutError):
 
 @contextmanager
 def task_budget(seconds=None):
-    proposed = time.monotonic() + (TURN_BUDGET_SECONDS if seconds is None else seconds)
+    proposed = time.monotonic() + (_turn_budget_seconds() if seconds is None else seconds)
     current = _deadline.get()
     token = _deadline.set(min(current, proposed) if current is not None else proposed)
     try:
