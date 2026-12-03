@@ -83,3 +83,7 @@ Thumbs.db
 
 # Local handoff notes (not part of the project)
 /HANDOFF.md
+
+# Local benchmark workspaces (MatTools clone, scoring venv, recon notes)
+/external-bench/
+/.bench-recon/
