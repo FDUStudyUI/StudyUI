@@ -143,6 +143,7 @@ MatTools real-world tool-usage：
 - 2026-12-03：重评分脚本首次运行把相对路径传给以 `MatTools/src` 为工作目录的评分子进程，导致 150 次评分写入失败；模型输出与提取代码完好，修正为绝对路径后全部 160 次重算成功。此过程没有新增模型调用。
 - 2026-12-03：本轮真盲审（8 题 × 4 harness = 32 样本；评审仅见题面属性与代码）结果：评审间一致 24/32，Cohen's κ = 0.333；与官方判定一致率分别为 15/32、21/32。9 个样本两位评审都判 PASS 而官方判 FAIL，1 个相反。静态代理评审不足以复核执行型官方评分；官方单测仍是唯一评分来源。首轮 κ=0.81 因标签可见而作废。
 - 2026-12-03：最终主结果与逐题/失败分类见 `docs/public-benchmark-results.md`（159/160 有效运行；Native 1 次 900 s 超时按 §6.4 记为未完成）。
+- 2026-12-03（后验）：**StudyUI 权限档位对齐**。此前 StudyUI 基准使用 `project_collaboration`（项目目录边界 + 审批），而 Native DSH / Claude Code / Codex 均以 danger-full-access 或跳过审批运行。为排除权限差异，`run_studyui` 现默认使用新增的 `full_access` 档位（映射 `danger-full-access`，可用 `STUDYUI_BENCH_PERMISSION_PRESET` 覆盖），并在运行期间把工作目录切到任务工作区。该变更发生在 test20 主结果之后，不改变已发布的主结果；后续运行必须记录此设置。
 
 ## 附录 A：冻结清单
 

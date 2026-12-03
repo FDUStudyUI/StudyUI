@@ -131,6 +131,12 @@ BENCH_ROUTE_ACTIVE = bool(
 # WRITE_DAC). The benchmark may select a fixed no-sandbox preset; the default
 # stays the product's workspace-write posture for official runs.
 DSH_PERMISSION_MODE = _route_override("STUDYUI_BENCH_DSH_PERMISSION_MODE", "workspace-write")
+# StudyUI benchmark posture: match the other harnesses, which run with no
+# approvals and no sandbox (Claude Code --dangerously-skip-permissions, Codex
+# --dangerously-bypass-approvals-and-sandbox, DSH danger-full-access).
+STUDYUI_PERMISSION_PRESET = _route_override(
+    "STUDYUI_BENCH_PERMISSION_PRESET", "full_access"
+).strip()
 # Benchmark mode must never fall back to the ambient ~/.codex route. If the
 # caller did not set CODEX_HOME, use the isolated OpenCode home prepared under
 # the benchmark artifacts.
@@ -994,11 +1000,20 @@ def run_studyui(request: dict, result_dir: Path, key: str) -> dict:
         max_output_tokens=16384,
     )
     agent = StudyUIAgent(store, canvas=canvas, model=model)
-    agent.permissions.set_preset("bench", "project_collaboration")
+    try:
+        agent.permissions.set_preset("bench", STUDYUI_PERMISSION_PRESET)
+    except ValueError as exc:
+        raise RuntimeError(
+            f"invalid STUDYUI_BENCH_PERMISSION_PRESET={STUDYUI_PERMISSION_PRESET!r}"
+        ) from exc
     session_id = agent.new_session(request["task_id"], project_id="bench")
     events: list[dict] = []
     started = time.perf_counter()
+    previous_cwd = Path.cwd()
     try:
+        # The benchmark prompt says the task workspace is the current working
+        # directory; the product resolves relative paths against Path.cwd().
+        os.chdir(workspace)
         response = agent.run_turn(session_id, request["prompt"], on_progress=events.append)
     except Exception as exc:  # Keep the failure visible instead of faking a result.
         return {
@@ -1016,6 +1031,8 @@ def run_studyui(request: dict, result_dir: Path, key: str) -> dict:
             "latency_s": round(time.perf_counter() - started, 2),
             "model": MODEL,
         }
+    finally:
+        os.chdir(previous_cwd)
     latency = round(time.perf_counter() - started, 2)
     tool_steps = response.get("tool_steps") or []
     tool_calls = [

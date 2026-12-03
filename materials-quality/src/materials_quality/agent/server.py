@@ -702,6 +702,13 @@ def make_handler(harness, canvas_path, task_manager):
                         "per_action": {"read", "ask"},
                         "project_collaboration": {"read", "ask", "project_write"},
                         "skill_sandbox": {"read", "ask", "project_write", "skill_script"},
+                        "full_access": {
+                            "read",
+                            "ask",
+                            "project_write",
+                            "skill_script",
+                            "full_access",
+                        },
                     }
                     session_id = data.get("session_id", "")
                     if not harness.store.has_session(session_id):

@@ -291,6 +291,8 @@ def _summarize_run(result) -> tuple[dict, list[dict]]:
 
 
 def _preset_mode(preset: str) -> str:
+    if preset == "full_access":
+        return "danger-full-access"
     if preset in {"read_only", "per_action"}:
         return "read-only"
     return "workspace-write"

@@ -21,6 +21,13 @@ PRESETS = {
         "label": "审核后沙箱 Skill",
         "description": "项目协作，并允许已审核版本的 Skill 在隔离目录执行。",
     },
+    "full_access": {
+        "label": "完全访问",
+        "description": (
+            "不设项目目录边界、不逐项审批，等价于 danger-full-access；"
+            "仅用于受控基准或用户明确选择，密钥与主机数据暴露风险由用户承担。"
+        ),
+    },
 }
 
 READ_ACTIONS = {
@@ -127,13 +134,24 @@ class PermissionStore:
         if action == "skill.preflight":
             return {"allowed": True, "requires_approval": False, "preset": preset}
         if script_execution:
-            allowed = preset == "skill_sandbox" and trusted_skill and task_authorized and bool(project_id)
+            allowed = (
+                preset in {"skill_sandbox", "full_access"}
+                and trusted_skill
+                and task_authorized
+                and bool(project_id)
+            )
             return {
                 "allowed": allowed,
                 "requires_approval": not allowed,
                 "preset": preset,
                 "reason": None if allowed else "Skill 脚本须按版本审核，并选择沙箱 Skill 档位。",
             }
+        if preset == "full_access":
+            # Matches Codex danger-full-access / Claude Code
+            # --dangerously-skip-permissions: no project-directory boundary and
+            # no per-action approval.  Script execution stays gated above so the
+            # reviewed Docker sandbox is not bypassed.
+            return {"allowed": True, "requires_approval": False, "preset": preset}
         if preset != "per_action" and action in READ_ACTIONS:
             return {"allowed": True, "requires_approval": False, "preset": preset}
         if action in ALWAYS_APPROVE:

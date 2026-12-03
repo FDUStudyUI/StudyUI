@@ -3648,6 +3648,9 @@ class StudyUIAgent:
 
     def _project_local_path_allowed(self, session_id, path):
         context = self.store.session_context(session_id) or {}
+        if self.permissions.get_preset(context.get("project_id")) == "full_access":
+            # Aligned with danger-full-access: no project-directory boundary.
+            return True
         candidate = Path(path).expanduser().resolve(strict=False)
         roots = []
         for raw_root in self.store.project_directories(context.get("project_id")):
@@ -4571,7 +4574,7 @@ class StudyUIAgent:
             and not explicit_proposal
         )
         if (
-            preset in {"project_collaboration", "skill_sandbox"}
+            preset in {"project_collaboration", "skill_sandbox", "full_access"}
             and self._session_task_intent(session_id, user_text, "build")
             and not explicit_proposal
         ) or direct_edit_approved:

@@ -32,7 +32,11 @@ StudyUI 在 test20 上 40 次运行通过 10 次（0.250）。30 次失败可归
   - 禁止 `if __name__ == "__main__"`、模块级 `print` 和示例调用。
 - **输出清理**：`_sanitize_code_answer` 从最终代码块移除顶层 `__main__` 块和 `print`
   调用，即使模型忽略提示词，评测器也只会看到一个 dict。
-- **回归测试**：`tests/test_agent_code_answer.py`（意图识别、清理、无工具、端到端）。
+- **回归测试**：`tests/test_agent_code_answer.py`（意图识别、清理、契约、端到端）。
+- **基准权限对齐**：`run_studyui` 默认改用新增的 `full_access` 档位
+  （映射 `danger-full-access`，可用 `STUDYUI_BENCH_PERMISSION_PRESET` 覆盖），
+  并在运行期间把工作目录切到任务工作区。原 0.250 主结果使用的是
+  `project_collaboration`，与新运行的权限姿态不同，不能直接比较。
 
 ## 3. 后验复跑
 
@@ -74,13 +78,21 @@ StudyUI 在 test20 上 40 次运行通过 10 次（0.250）。30 次失败可归
 | test_supercells | 0/2 | 2/2 | 未完成 |
 | test_wswq_slope | 0/2 | 2/2 | 未完成 |
 
-- 混合版本恢复了 `test_closest_sc_mat` 的旧通过路径，并保持 `test_boltzmann` 的修复；
-  但每次运行常先尝试 `list_project_files` / `read_research_text`，命中工作区
-  `tool_source_code` 符号链接的权限错误，单次耗时可达数分钟。
+- 混合版本恢复了 `test_closest_sc_mat` 的旧通过路径，并保持 `test_boltzmann` 的修复。
+  早期混合版在 `project_collaboration` 下常命中工作区 `tool_source_code` 符号链接的
+  权限错误；改用 `full_access` 后 `list_project_files` 已成功（见 3.4）。
 - `test_freysoldt/rep-2` 在模型调用中长时间停滞，复跑被中止；其余任务因此未完成。
   混合版目前只有部分单元格，**不能计算总通过率**。
 
-### 3.3 全量 test20（2 次重复）
+### 3.3 权限对齐后的验证
+
+`run_studyui` 现默认使用新增的 `full_access` 档位（等价 `danger-full-access`），
+并把工作目录切到任务工作区，与 Claude Code / Codex / Native DSH 的权限姿态一致。
+在 `test_closest_sc_mat` 上，`list_project_files` 等工具调用已成功，不再出现符号链接
+权限错误；复跑结果为 rep-1 1/2（返回值类型错误）、rep-2 2/2（85.3 s）。
+这说明权限对齐消除了混杂因素，但不会自动修正代码或 API 错误。
+
+### 3.4 全量 test20（2 次重复）
 
 两版全量复跑都未完成：第一版 7/40 后因回归中止；混合版未开始全量。
 因此本轮**不产生新的 test20 总通过率**。输出目录保留，不作为最终结果。

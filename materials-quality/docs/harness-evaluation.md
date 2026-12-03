@@ -81,6 +81,10 @@ Harness wiring for the override:
 - **studyui**: OpenAI chat completions against `STUDYUI_BENCH_BASE_URL`. The
   evaluator subclasses `ChatModel` inside the run-only process solely to add
   `x-opencode-session` for `opencode.ai` hosts; product code is untouched.
+  The runner selects `full_access` by default
+  (`STUDYUI_BENCH_PERMISSION_PRESET`), the product's `danger-full-access`
+  equivalent, so the comparison is not confounded by StudyUI's project-directory
+  boundary. The product default remains `project_collaboration`.
 - **native_dsh**: `dsh headless --patch <run>/dsh-bench-patch.yml`. The overlay
   registers an `llm-pi-ai` `opencode-go` route (`api: openai-completions` plus
   the session header) and points `agent-default-model` at it; `DEEPSEEK_BASE_URL`

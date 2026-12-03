@@ -62,6 +62,7 @@ StudyUI 权限档位映射为 DSH headless 参数：
 | `project_collaboration` | `workspace-write`（默认） | 工作区内直接执行；沙箱升级自动放行（记录审计） |
 | `per_action` | `/permission read-only`（沙箱只读 + ask） | 每次写入/命令升级都会生成 StudyUI 一次性审批，批准后 `allowed-once` 执行 |
 | `skill_sandbox` | `workspace-write` | 同 project_collaboration |
+| `full_access` | `danger-full-access` | 不设沙箱、不逐项审批；与其它 harness 的 danger-full-access 对齐，仅用于受控基准或用户明确选择 |
 
 headless（`dsh`）引擎的映射沿用启动参数；`per_action` 在 headless 下没有审批应答通道，自动改走 legacy。
 
