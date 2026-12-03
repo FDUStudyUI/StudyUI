@@ -92,7 +92,19 @@ def _run_one(
     rcb_score,
     semaphores: dict[str, threading.Semaphore],
     min_free_ram_gb: float,
+    resume: bool,
 ) -> dict:
+    if resume:
+        for existing in sorted(output.glob(f"{task_id}_{harness}_*")):
+            result_path = existing / "result.json"
+            if not result_path.is_file():
+                continue
+            try:
+                record = json.loads(result_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if record.get("report_present") and isinstance(record.get("score"), dict):
+                return record
     _wait_for_memory(min_free_ram_gb)
     wrapper = SCRIPT_DIR / "run_rcb_agent.py"
     python = _agent_python()
@@ -194,6 +206,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--parallel", type=int, default=12)
     parser.add_argument("--max-per-harness", type=int, default=4)
     parser.add_argument("--min-free-ram-gb", type=float, default=8.0)
+    parser.add_argument("--resume", action="store_true", help="Skip task/harness pairs with a scored report")
     parser.add_argument("--timeout", type=int, default=21600)
     parser.add_argument("--max-turns", type=int, default=32)
     parser.add_argument("--skills", action=argparse.BooleanOptionalAction, default=True)
@@ -247,6 +260,7 @@ def main(argv: list[str] | None = None) -> int:
                 rcb_score=score,
                 semaphores=semaphores,
                 min_free_ram_gb=args.min_free_ram_gb,
+                resume=args.resume,
             ): (task, harness)
             for task, harness in jobs
         }
