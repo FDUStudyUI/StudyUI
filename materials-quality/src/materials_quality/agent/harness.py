@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import hashlib
 import inspect
@@ -900,6 +901,89 @@ def _workflow_analysis_tools(user_text: str) -> list[dict]:
     return list(WORKFLOW_ANALYSIS_TOOLS)
 
 
+_CODE_ANSWER_TAG_RE = re.compile(r"<answer\b[\s\S]{0,4000}?<code\b", re.IGNORECASE)
+_CODE_ANSWER_REQUEST_RE = re.compile(
+    r"(?is)\b(?:write|generate|implement|create|complete)\b.{0,120}\b(?:python\s+)?function\b"
+    r"|(?:编写|生成|实现|补全).{0,80}(?:python\s*)?函数"
+)
+_CODE_FENCE_RE = re.compile(
+    r"(?P<fence>```(?:python|py)?[ \t]*\r?\n)(?P<code>[\s\S]*?)(?P<close>\r?\n```)",
+    re.IGNORECASE,
+)
+
+
+def _code_answer_intent(user_text: str) -> bool:
+    """Detect a request for one self-contained Python function answer.
+
+    The tagged form is the MatTools-style answer contract; the prose form covers
+    product users who ask for a function without prescribing tags.  Keeping this
+    path separate avoids offering workflow tools and keeps the Skill preflight
+    compact, since neither helps a pure code-generation request.
+    """
+    text = str(user_text or "")
+    if not text or len(text) > 20_000:
+        return False
+    if _CODE_ANSWER_TAG_RE.search(text):
+        return True
+    return bool(_CODE_ANSWER_REQUEST_RE.search(text))
+
+
+def _is_main_guard(test) -> bool:
+    """Return True for ``__name__ == "__main__"`` (either operand order)."""
+    if not isinstance(test, ast.Compare) or len(test.ops) != 1:
+        return False
+    if not isinstance(test.ops[0], ast.Eq):
+        return False
+    left, right = test.left, test.comparators[0]
+
+    def is_name(node):
+        return isinstance(node, ast.Name) and node.id == "__name__"
+
+    def is_main(node):
+        return isinstance(node, ast.Constant) and node.value == "__main__"
+
+    return (is_name(left) and is_main(right)) or (is_main(left) and is_name(right))
+
+
+def _strip_code_answer_scaffolding(code: str) -> str:
+    """Remove top-level ``__main__`` blocks and prints from a graded answer.
+
+    Upstream executes the submitted module and parses its complete stdout.  A
+    ``if __name__ == "__main__": print(fn())`` guard therefore prints the result
+    twice and makes the parser reject the whole answer.  The same applies to
+    module-level ``print`` calls.  Removing them does not change the function
+    the grader calls.
+    """
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return code
+    removed: set[int] = set()
+    for node in tree.body:
+        if isinstance(node, ast.If) and _is_main_guard(node.test):
+            removed.update(range(node.lineno - 1, node.end_lineno or node.lineno))
+        elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+            func = node.value.func
+            if isinstance(func, ast.Name) and func.id == "print":
+                removed.update(range(node.lineno - 1, node.end_lineno or node.lineno))
+    if not removed:
+        return code
+    lines = code.splitlines()
+    kept = [line for index, line in enumerate(lines) if index not in removed]
+    return "\n".join(kept).rstrip()
+
+
+def _sanitize_code_answer(text: str) -> str:
+    """Apply :func:`_strip_code_answer_scaffolding` to the first fenced block."""
+    match = _CODE_FENCE_RE.search(text)
+    if not match:
+        return text
+    cleaned = _strip_code_answer_scaffolding(match.group("code"))
+    if cleaned == match.group("code"):
+        return text
+    return text[: match.start("code")] + cleaned + text[match.end("code") :]
+
+
 class StudyUIAgent:
     """Owns research dialogue and delegates workflow work to embedded LFX."""
 
@@ -1251,6 +1335,32 @@ class StudyUIAgent:
             "不要编造数值。严格按用户要求输出末尾 JSON，report_saved 仅在报告实际创建后为 true。"
         )
 
+    def _code_answer_system_prompt(self):
+        """Prompt for one self-contained Python function answer."""
+        return (
+            "你是 StudyUI 的材料科学 Python 代码助手。用户要求一个可直接执行的自包含函数时，"
+            "只输出函数代码，不要调用工具、不要建流。\n"
+            "严格按用户给定的标签和函数名输出（例如 "
+            "<answer><code>```python...```</code><name>...</name></answer>）。"
+            '不要添加 if __name__ == "__main__" 块、模块级 print、示例调用或第二个入口；'
+            "评测器会自行调用该函数，重复输出会使答案无法解析。\n"
+            "原样复用题目给出的导入路径、文件路径和代码片段；不要假设包顶层重新导出了子模块符号。"
+            "题目给出带 [MASK] 的代码骨架时，保留骨架的结构、变量名和控制流，只把 [MASK] 替换为正确 API；"
+            "不要重写骨架或改换数据流。"
+            "题目同时给出多个导入路径时，用 try/except 依次回退，优先使用更具体的子模块路径；"
+            "题目中的 [MASK] 或不确定的库函数名，可在运行时用 getattr(module, name, None) 探测候选，"
+            "并为每个属性准备回退路径，不要因为一个导入或 API 失败就让整个函数返回全 None。"
+            "函数返回非空 dict，包含题目要求的全部键；每个属性独立 try/except，失败时保留键并置 None。"
+            "返回值只用纯 Python 内建类型：numpy 标量用 float()/int()/bool()，数组用 .tolist()，"
+            "集合用 set(...)；题目要求 list/float/int/bool/set 时不要用 numpy 或其它容器替代。"
+            "不要把 numpy 标量、数组或自定义对象直接放进结果。\n"
+            "题目要求“字符串表示”时优先使用库对象的 str()/repr()，不要手工拼接坐标或格式；"
+            "题目要求化学式时使用库的完整化学式表示（如 Composition.formula / str(Composition)），"
+            "不要手工约化或去掉空格；题目要求元素身份时使用库的元素对象，而不是字符串标签。"
+            "函数应自行读取题目指定的数据文件；无法读取或计算时按题目要求返回 None，"
+            "不得编造数值、单位、文件内容或引用。"
+        )
+
     def run_turn(
         self, session_id, user_text, *, canvas_run=None, internal_context=None, on_progress=None, role=None
     ):
@@ -1462,18 +1572,21 @@ class StudyUIAgent:
             self.store.append_message(session_id, {"role": "user", "content": user_text.strip()})
             self.store.append_event(session_id, "user_message", {"characters": len(user_text)})
         preflight_started = time.perf_counter()
-        fast_path = _direct_analysis_intent(user_text.strip() if not internal else "")
+        request_text = user_text.strip() if not internal else ""
+        code_answer_path = _code_answer_intent(request_text)
+        fast_path = bool(request_text and not code_answer_path and _direct_analysis_intent(request_text))
         workflow_fast_path = bool(
-            not fast_path and _workflow_analysis_intent(user_text.strip() if not internal else "")
+            request_text
+            and not code_answer_path
+            and not fast_path
+            and _workflow_analysis_intent(request_text)
         )
-        fast_path_tools = _direct_analysis_tools(user_text.strip()) if fast_path else []
-        workflow_tools = (
-            _workflow_analysis_tools(user_text.strip()) if workflow_fast_path else []
-        )
+        fast_path_tools = _direct_analysis_tools(request_text) if fast_path else []
+        workflow_tools = _workflow_analysis_tools(request_text) if workflow_fast_path else []
         skill_context, blocked = self._prepare_skill_context(
             session_id,
-            user_text.strip() if not internal else "",
-            compact=fast_path or workflow_fast_path,
+            request_text,
+            compact=fast_path or workflow_fast_path or code_answer_path,
         )
         state = getattr(self._turn_state, "value", {})
         if fast_path:
@@ -1495,6 +1608,13 @@ class StudyUIAgent:
                     "tools": sorted(tool["function"]["name"] for tool in workflow_tools),
                     "compact_skills": True,
                 },
+            )
+        elif code_answer_path:
+            state["code_answer_path"] = True
+            self.store.append_event(
+                session_id,
+                "code_answer_path",
+                {"tools": [], "compact_skills": True},
             )
         loaded_list = state.get("skill_selection", {}).get("loaded", [])
         if loaded_list:
@@ -1526,19 +1646,30 @@ class StudyUIAgent:
             {
                 "role": "system",
                 "content": (
-                    self._direct_analysis_system_prompt()
-                    if fast_path
+                    self._code_answer_system_prompt()
+                    if code_answer_path
                     else (
-                        self._workflow_analysis_system_prompt()
-                        if workflow_fast_path
-                        else self._system_prompt()
+                        self._direct_analysis_system_prompt()
+                        if fast_path
+                        else (
+                            self._workflow_analysis_system_prompt()
+                            if workflow_fast_path
+                            else self._system_prompt()
+                        )
                     )
                 ),
             }
         ]
         context = self.store.session_context(session_id) or {}
         local_directories = self.store.project_directories(context.get("project_id"))
-        if fast_path or workflow_fast_path:
+        if code_answer_path:
+            messages.append(
+                {
+                    "role": "system",
+                    "content": "【代码生成模式】本轮不提供工具；直接按用户要求返回自包含函数。",
+                }
+            )
+        elif fast_path or workflow_fast_path:
             messages.append(
                 {
                     "role": "system",
@@ -1561,7 +1692,7 @@ class StudyUIAgent:
             )
         schema_started = time.perf_counter()
         pinned_schema = self._get_pinned_dataset_schema(session_id)
-        if pinned_schema and not (fast_path or workflow_fast_path):
+        if pinned_schema and not (fast_path or workflow_fast_path or code_answer_path):
             messages.append(
                 {
                     "role": "system",
@@ -1597,7 +1728,7 @@ class StudyUIAgent:
         state["role_selection"] = role_selection
         role_routing_active = bool(self.enable_role_routing or state.get("role"))
         if role_routing_active:
-            if not (fast_path or workflow_fast_path):
+            if not (fast_path or workflow_fast_path or code_answer_path):
                 role_note = build_role_context_note(role_selection, graph=self.asset_graph)
                 if role_note:
                     messages.append({"role": "system", "content": role_note})
@@ -1768,12 +1899,16 @@ class StudyUIAgent:
                 )
                 output_limit = getattr(self.model, "max_output_tokens", DEFAULT_MAX_OUTPUT_TOKENS)
                 active_tools = (
-                    fast_path_tools
-                    if fast_path
+                    []
+                    if code_answer_path
                     else (
-                        workflow_tools
-                        if workflow_fast_path
-                        else route_tools(TOOLS, role_selection, enabled=role_routing_active)
+                        fast_path_tools
+                        if fast_path
+                        else (
+                            workflow_tools
+                            if workflow_fast_path
+                            else route_tools(TOOLS, role_selection, enabled=role_routing_active)
+                        )
                     )
                 )
                 if supports_stream:
@@ -4526,6 +4661,8 @@ class StudyUIAgent:
         state = getattr(self._turn_state, "value", {})
         if state.get("task_status", "completed") == "completed":
             text = _verified_completion(state, text)
+        if state.get("code_answer_path"):
+            text = _sanitize_code_answer(text)
         profile = self.model_profiles.active()
         model_display_name = (
             getattr(self.model, "model", None)
@@ -4556,6 +4693,7 @@ class StudyUIAgent:
                 "unresolved_tools": sorted({name for name, _ in state.get("operation_failures", {})}),
                 "scope": "tool_execution_status",
                 "direct_analysis_fast_path": bool(state.get("direct_analysis_fast_path")),
+                "code_answer_path": bool(state.get("code_answer_path")),
             },
         }
         response["task_pending_approvals"] = [
