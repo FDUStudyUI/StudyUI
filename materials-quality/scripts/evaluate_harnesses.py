@@ -1444,6 +1444,7 @@ def _zcode_run_config(workspace: Path) -> dict:
     python = ROOT / ".demo-venv" / "Scripts" / "python.exe"
     return {
         "features": {"mcp": True, "subagent": False, "memory": False, "skill": True},
+        "plugins": {"enabled": False},
         "mcp": {
             "servers": {
                 "studyui": {
