@@ -1,6 +1,6 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：MatTools 完成；ZCode 切换试点完成 21 题，并完成 RCB Chemistry_000 与 Material_002（2026-12-04）。**
+> **状态：MatTools 完成；ZCode 切换试点完成 21 题，RCB 完成 Chemistry_000 并在跑其余 10 题（2026-12-04）。**
 > 全量测试已通过；MatTools 的 84 个 result 中有 78 个 valid、6 个 infrastructure。
 > RCB 图像 rubric 的 judge 改为 OpenCode `gemini-4-argon` + `x-opencode-session`；
 > 它不是 MatOS 官方的 GPT-5.1 judge，分数只作同题参考，不能直接排名。
@@ -73,7 +73,10 @@
   对比：Claude 18.05（9478s）、Codex 29.85（9119s）、Native 13.40（21600s）。
   ZCode 的分最低，但速度最快且 report_rate=1.0；`_meta` 的 `status=failed` 是
   wrapper 退出码 1，`_agent_result.status=ok`，报告和评分有效。
-- `Material_002`：已启动，输出目录 `external-bench/rcb-runs/zcode-material002/`。
+- `Material_002`：621s，`report_present=false`，`_agent_result` 返回空 `response`，没有
+  可评分报告；这是 ZCode 在该题上的完成度问题。
+- 其余 10 个 RCB 任务（Chemistry_001–003、Energy_000–003、Material_000/001/003）
+  已在 `external-bench/rcb-runs/zcode-rcb-rest/` 以 2 并行运行。
 - ZCode 的 `-p` 会等待后台任务和排队 turn，因此它比 DSH headless one-shot 更适合
   这种长研究任务；仍需我们的 report checkpoint 和外部超时。
 
