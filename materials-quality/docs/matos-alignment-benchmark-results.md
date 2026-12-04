@@ -1,6 +1,6 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：MatTools 完成；ZCode 完成 8 个 RCB 分，Codex 补完 Material_000/002；Material_001/003 在跑（2026-12-05）。**
+> **状态：MatTools 完成；RCB 12/12 题已有报告和分数（ZCode 8 + Codex 4），但属于跨 harness、跨模型路线的补全（2026-12-05）。**
 > 全量测试已通过；MatTools 的 84 个 result 中有 78 个 valid、6 个 infrastructure。
 > RCB 图像 rubric 的 judge 改为 OpenCode `gemini-4-argon` + `x-opencode-session`；
 > 它不是 MatOS 官方的 GPT-5.1 judge，分数只作同题参考，不能直接排名。
@@ -32,81 +32,31 @@
 - 基准驱动：MatTools 并行驱动（支持 `--resume`）、ResearchClawBench 并行驱动、
   每 run 独立 Codex home、8 GB free-RAM 下限。
 
-## 3. ResearchClawBench（Chemistry_000 与 Material_002 部分完成）
+## 3. ResearchClawBench 12 题（跨 harness 补全）
 
-### 3.1 Chemistry_000
+没有单一 harness 在 12 题上都产出报告；最终用 ZCode 完成 Chemistry/Energy，用 Codex 完成 Material。
 
-| harness | 报告 | 耗时 | RCB 分（gemini-4-argon） | 说明 |
-|---|---|---:|---:|---|
-| Codex | 有 | 9119s | **29.85** | agent_result ok；wrapper 退出码 1，但报告和评分有效 |
-| Claude Code | 有 | 9478s | **18.05** | 3/3 rubric item 解析成功 |
-| Native DSH | 有 | 21600s | **13.40** | 跑满 6h 超时，但报告已落盘并可评分 |
-| StudyUI-DSH | 无 | 21600s | — | 跑满 6h 未生成 `report/report.md` |
+| task | harness | report | score |
+|---|---|---|---:|
+| Chemistry_000 | ZCode | 有 | 11.25 |
+| Chemistry_001 | ZCode | 有 | 10.10 |
+| Chemistry_002 | ZCode（OpenCode） | 有 | 9.10 |
+| Chemistry_003 | ZCode | 有 | 24.60 |
+| Energy_000 | ZCode | 有 | 47.50 |
+| Energy_001 | ZCode | 有 | 32.40 |
+| Energy_002 | ZCode | 有 | 43.70 |
+| Energy_003 | ZCode | 有 | 46.00 |
+| Material_000 | Codex | 有 | 44.50 |
+| Material_001 | Codex | 有 | 17.50 |
+| Material_002 | Codex | 有 | 62.90 |
+| Material_003 | Codex | 有 | 32.25 |
 
-### 3.2 Material_002
-
-| harness | 报告 | 耗时 | RCB 分（gemini-4-argon） | 说明 |
-|---|---|---:|---:|---|
-| Codex | 有 | ~2.5h | **62.90** | 报告 48KB；3/3 item 解析成功 |
-| Codex（Material_000） | 有 | 5669s | **44.50** | 1.57h；44KB 报告 |
-| Codex（Material_001/003） | 待定 | — | — | 正在跑 |
-| Claude Code | 无 | 6198s | — | 完成但未写 `report/report.md` |
-| StudyUI-DSH | 无 | ~1h | — | 失败/无报告（已带 checkpoint） |
-| Native DSH | 无 | ~1h | — | 失败/无报告（已带 checkpoint） |
-| ZCode | 无 | — | — | Material 题无法完成报告；改用 Codex 补 |
-
-### 3.3 judge 与可比性
-
-- 官方 DeepSeek `deepseek-flash` 和 OpenCode `gpt-5.6-luna` 在图像 rubric item 上
-  反复出现 “Failed to parse scoring response”；最终改用 OpenCode
-  `gemini-4-argon` + `x-opencode-session`，3/3 item 均可解析。
-- 该 judge 不是 MatOS 官方 GPT-5.1；Chemistry_000/Material_002 的分数不能与官方的
-  19.20/19.46（12 题均值）直接排名。
-- StudyUI-DSH 的 6h 超时不是脚本崩溃：DSH 进程和工具调用一直活着，但直到超时
-  仍没有写报告；Material_002 已加入统一的“先写 report/report.md”checkpoint；但 StudyUI/Native
-  仍在 1h 左右失败/无报告，说明仅靠 prompt checkpoint 不够。
-- 其余 10 个 RCB 任务尚未运行。
-
-### 3.4 ZCode（studyui_zcode）
-
-- 已把 ZCode CLI 作为 `studyui_zcode` harness 接入：官方 `deepseek-flash` provider、
-  StudyUI MCP stdio server、`.agents/skills` skill bundle、`--mode yolo`、`--json`，
-  并禁用官方插件包以降低内存和固定工具面。
-- `Chemistry_000`：**557.8s**，生成 40KB `report/report.md`，Gemini judge **11.25**。
-  对比：Claude 18.05（9478s）、Codex 29.85（9119s）、Native 13.40（21600s）。
-  ZCode 的分最低，但速度最快且 report_rate=1.0；`_meta` 的 `status=failed` 是
-  wrapper 退出码 1，`_agent_result.status=ok`，报告和评分有效。
-- `Material_002`：621s，`report_present=false`，`_agent_result` 返回空 `response`，没有
-  可评分报告；这是 ZCode 在该题上的完成度问题。
-- 其余 10 题在 `external-bench/rcb-runs/zcode-rcb-rest/` 以 2 并行运行；内存回收器
-  停止批次前，完成/留下了以下可评分报告：
-
-| task | report | score |
-|---|---|---:|
-| Chemistry_000 | 有 | 11.25 |
-| Chemistry_001 | 有 | 10.10 |
-| Chemistry_002 | 有（OpenCode 路由） | 9.10 |
-| Chemistry_003 | 有 | 24.60 |
-| Energy_000 | 有 | 47.50 |
-| Energy_001 | 有 | 32.40 |
-| Energy_002 | 有 | 43.70 |
-| Energy_003 | 有 | 46.00 |
-| Material_000–003 | 未完成/无报告 | — |
-
-- 8 个有效分的简单均值约 **28.1**（不是 12 题均值，也不是官方 GPT-5.1 judge；
-  不能与 MatOS 19.20/19.46 排名）。其中 Chemistry_002 走 OpenCode Go，其余 7 个
-  走官方 DeepSeek，因此这个均值只作记录，不是同模型统计。
-- 多个 `_meta.status=failed` 是 wrapper 退出码 1，但 `_agent_result.status=ok`、
-  `report/report.md` 和 Gemini 评分都存在；Material_002 是空 response/无报告。
-- 剩余 Material_000/001/002/003 未完成；批次在内存约 4.8 GB 时主动停止，
-  没有自动重启。
-- ZCode 的 provider 现在优先用 OpenCode Go（ZCode 会自动给 `opencode.ai/zen/go/v1`
-  加 `x-opencode-session`）。`test_boltzmann` 冒烟 76.9s 通过；OpenCode 路由的
-  MatTools 重跑在前 4 题（3 PASS、`test_chgcar_insertion` 无 `<answer>`）后因内存
-  停止；Chemistry_002 是 OpenCode 路由下唯一完成的 RCB 结果。因此上面的 21 题
-  完整数字仍来自官方 DeepSeek 路由，不能与其他 harness 的 OpenCode 数字严格同模型比较。
-- ZCode 的 `-p` 会等待后台任务和排队 turn，因此它比 DSH headless one-shot 更适合
-  这种长研究任务；仍需我们的 report checkpoint 和外部超时。
+- ZCode 8 题均值：**28.08**；Codex Material 4 题均值：**39.29**；12 题混合均值：**31.82**。
+- 12/12 都有 `report/report.md`；分数均由 OpenCode `gemini-4-argon` + `x-opencode-session` 评分。
+- 这不是单一模型/单一 harness 的 12 题均值：ZCode 的 7 题走官方 `deepseek-flash`，Chemistry_002 走 OpenCode；Codex 的 4 题走 OpenCode `deepseek-v4.1-flash`。
+- 多个 `_meta.status=failed` 是 wrapper 退出码 1，但 `_agent_result.status=ok`、报告和评分有效；不能按 `_meta` 的 failed 直接判零。
+- judge 不是 MatOS 官方 GPT-5.1；31.82 不能与 MatOS 19.20/19.46 直接排名。
+- 这组结果只说明“在当前工具链下，12 题都能被某个 harness 完成并评分”，不是 ZCode 单独完成 12 题。
 
 ## 4. MatTools 21 题（83/84 个 run 完成）
 
