@@ -137,6 +137,17 @@ def _run_one(
     runner.output_path = runner.workspace / "_agent_output.jsonl"
     runner.instructions_path = runner.workspace / "INSTRUCTIONS.md"
     runner.setup_workspace()
+    # RCB agents often spend the whole budget on experiments and never write
+    # the deliverable. Make the report an explicit checkpoint rather than a
+    # final afterthought; this text is identical for every harness.
+    checkpoint = (
+        "\n\n## Benchmark reporting checkpoint\n"
+        "Before finishing, ensure `report/report.md` exists. If time is short, write an "
+        "interim report with the results obtained so far, then continue refining it. "
+        "The report is the primary scored artifact.\n"
+    )
+    runner.prompt = runner.prompt + checkpoint
+    runner.instructions_path.write_text(runner.prompt, encoding="utf-8")
     skill_manifest = None
     if skills:
         skill_manifest = install_bundle(

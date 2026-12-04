@@ -1,10 +1,11 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：MatTools 完成 83/84；ResearchClawBench Chemistry_000 有 3/4 个可评分结果（2026-12-04）。**
+> **状态：MatTools 完成 83/84；ResearchClawBench 已有 Chemistry_000 3 个分数和 Material_002 的 Codex 分数（2026-12-04）。**
 > 全量测试已通过；MatTools 的 84 个 result 中有 78 个 valid、6 个 infrastructure。
-> ResearchClawBench 的 Chemistry_000：Codex 21.65、Claude 11.95、Native 8.45；
-> StudyUI-DSH 跑满 6h 未生成 `report/report.md`，没有分数。judge 为 OpenCode
-> `gpt-5.6-luna`（带 `x-opencode-session`），不是 MatOS 官方的 GPT-5.1 judge。
+> RCB 图像 rubric 的 judge 改为 OpenCode `gemini-4-argon` + `x-opencode-session`；
+> 它不是 MatOS 官方的 GPT-5.1 judge，分数只作同题参考，不能直接排名。
+> Chemistry_000：Codex 29.85、Claude 18.05、Native 13.40；StudyUI 无报告。
+> Material_002：Codex 62.90；Claude 无报告；StudyUI/Native 仍在跑。
 > 下文明确区分“已完成”“部分完成”“未完成”，不把部分数据当作最终排名。
 
 ## 1. 目的与范围
@@ -31,30 +32,37 @@
 - 基准驱动：MatTools 并行驱动（支持 `--resume`）、ResearchClawBench 并行驱动、
   每 run 独立 Codex home、8 GB free-RAM 下限。
 
-## 3. ResearchClawBench 12 题（仅 Chemistry_000 部分完成）
+## 3. ResearchClawBench（Chemistry_000 与 Material_002 部分完成）
 
-- 第一次 `main-12` 运行：Codex 在 `Chemistry_000` 上用 12.2s 失败，原因是多个
-  Codex 进程共用 `CODEX_HOME/tmp`，Windows ACL 无法清理 stale arg0 目录。
-  已改为每个 run 独立 `codex-home`，只复制静态配置，不复制 `tmp`/`auth`。
-- 第二次 `main-chem2` 运行：Claude 在 32 turns 时没有写完报告；Native/StudyUI/Codex
-  被内存回收器停止。
-- 最终低并发重跑 `Chemistry_000`（120 turns，单批 2–3 个 agent）：
+### 3.1 Chemistry_000
 
-| harness | 报告 | 耗时 | RCB 总分（gpt-5.6-luna） | 说明 |
+| harness | 报告 | 耗时 | RCB 分（gemini-4-argon） | 说明 |
 |---|---|---:|---:|---|
-| Codex | 有 | 9119s | **21.65** | agent_result ok；wrapper 退出码 1，但报告和评分有效 |
-| Claude Code | 有 | 9478s | **11.95** | 3/3 rubric item 解析成功 |
-| Native DSH | 有 | 21600s | **8.45** | 跑满 6h 超时，但报告已落盘并可评分 |
-| StudyUI-DSH | 无 | 21600s | — | 跑满 6h 未生成 `report/report.md`，无分数 |
+| Codex | 有 | 9119s | **29.85** | agent_result ok；wrapper 退出码 1，但报告和评分有效 |
+| Claude Code | 有 | 9478s | **18.05** | 3/3 rubric item 解析成功 |
+| Native DSH | 有 | 21600s | **13.40** | 跑满 6h 超时，但报告已落盘并可评分 |
+| StudyUI-DSH | 无 | 21600s | — | 跑满 6h 未生成 `report/report.md` |
 
-- judge 说明：官方 DeepSeek `deepseek-flash` 对图片 rubric item 反复返回
-  “Failed to parse scoring response”；改用 OpenCode `gpt-5.6-luna` +
-  `x-opencode-session` 后 3/3 item 都能解析。该 judge 不是 MatOS 官方 GPT-5.1，
-  因此 **11.95/21.65/8.45 不能与 MatOS 官方的 19.20/19.46 直接排名**。
+### 3.2 Material_002
+
+| harness | 报告 | 耗时 | RCB 分（gemini-4-argon） | 说明 |
+|---|---|---:|---:|---|
+| Codex | 有 | ~2.5h | **62.90** | 报告 48KB；3/3 item 解析成功 |
+| Claude Code | 无 | 6198s | — | 完成但未写 `report/report.md` |
+| StudyUI-DSH | 待定 | — | — | 已启动（带报告 checkpoint） |
+| Native DSH | 待定 | — | — | 已启动（带报告 checkpoint） |
+
+### 3.3 judge 与可比性
+
+- 官方 DeepSeek `deepseek-flash` 和 OpenCode `gpt-5.6-luna` 在图像 rubric item 上
+  反复出现 “Failed to parse scoring response”；最终改用 OpenCode
+  `gemini-4-argon` + `x-opencode-session`，3/3 item 均可解析。
+- 该 judge 不是 MatOS 官方 GPT-5.1；Chemistry_000/Material_002 的分数不能与官方的
+  19.20/19.46（12 题均值）直接排名。
 - StudyUI-DSH 的 6h 超时不是脚本崩溃：DSH 进程和工具调用一直活着，但直到超时
-  仍没有写报告；这是 RCB 任务上的完成度问题，也说明 StudyUI-DSH 在长研究任务
-  上需要更强的“先落报告、再迭代”约束。
-- 其余 11 个 RCB 任务尚未运行；当前只有 Chemistry_000 的 3 个有效分数。
+  仍没有写报告；Material_002 已加入统一的“先写 report/report.md”checkpoint，
+  用于后续 StudyUI/Native 运行。
+- 其余 10 个 RCB 任务尚未运行。
 
 ## 4. MatTools 21 题（83/84 个 run 完成）
 
@@ -128,8 +136,8 @@
   （MatTools 4 并行 + RCB 4 并行，共 8 个 agent）仍被停止。这不是代码或评分错误。
 - 12 并行曾触发 `MemoryError`/`DLL load failed`；已降级到 4–8 并行 + 8 GB
   free-RAM 下限，并把评分环境错误标为 infrastructure。
-- 样本小：MatTools 84 个 result（78 valid）、ResearchClawBench 仅 3 个有效 run
-  （Chemistry_000 的 Codex/Claude/Native）；CI 很宽。
+- 样本小：MatTools 84 个 result（78 valid）、ResearchClawBench 仅 4 个有效 run
+  （Chemistry_000 的 Codex/Claude/Native + Material_002/Codex）；CI 很宽。
 - 不同 harness 完成任务集不同；0.500 vs 0.600 不能当作最终排序。
 - LLM judge 有方差；本轮 RCB judge 通路已验证，但没有产出有效报告。
 - skill 文本注入不等于 agent 真正调用 skill；不同 harness 的工具集不同。
@@ -143,9 +151,10 @@
 - `external-bench/rcb-runs/main-12/`（Codex 共享 CODEX_HOME 失败样本）
 - `external-bench/rcb-runs/main-chem/`（4 个 failed workspace）
 - `external-bench/rcb-runs/main-chem2/`（Claude 32-turn 未完成；其余 running）
-- `external-bench/rcb-runs/claude-probe/`（Claude 120-turn 完成，11.95，`_score.json`）
-- `external-bench/rcb-runs/chem000-2b/`（Codex 21.65；StudyUI 超时无报告）
-- `external-bench/rcb-runs/chem000-native2/`（Native 8.45，6h 超时但有报告）
+- `external-bench/rcb-runs/claude-probe/`（Claude Chemistry_000，18.05，Gemini judge）
+- `external-bench/rcb-runs/chem000-2b/`（Codex Chemistry_000 29.85；StudyUI 超时无报告；Codex Material_002 报告 62.90）
+- `external-bench/rcb-runs/chem000-native2/`（Native Chemistry_000 13.40，6h 超时但有报告）
+- `external-bench/rcb-runs/material002-sn/`（StudyUI/Native Material_002，运行中）
 - `materials-quality/src/materials_quality/assets/reference_catalog.json`
 - `materials-quality/docs/asset-catalog.md`
 - `materials-quality/docs/matos-alignment-benchmark-results.md`（本文件）
@@ -156,7 +165,8 @@
   `test_kumagai` 的 Windows 文件占用错误。
 - MatTools 已有 `--resume` 支持：若还要补缺口，只需重跑 6 个 infrastructure
   （含 Claude `test_kumagai`）；其余 78 个 valid run 可直接复用。
-- ResearchClawBench 的 judge 已切到 OpenCode `gpt-5.6-luna` + session header；
-  Chemistry_000 已有 Codex/Claude/Native 分数。StudyUI 需要更长的超时或先写报告的
-  约束后再试；其余 11 题尚未运行。当前单批并发 ≤3，避免内存回收。
+- ResearchClawBench 的 judge 已切到 OpenCode `gemini-4-argon` + session header；
+  Chemistry_000 已有 Codex/Claude/Native 分数，Material_002 有 Codex 分数。
+  StudyUI 需要更长的超时或先写报告的约束后再试；其余 10 题尚未运行。
+  当前单批并发 ≤3，避免内存回收。
 - **不会自动重启被内存回收器停止的任务**；需要用户再次确认后才能继续。
