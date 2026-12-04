@@ -1,6 +1,6 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：MatTools 完成；ZCode 切换试点完成 21 题；ResearchClawBench 的 ZCode Chemistry_000 正在运行（2026-12-04）。**
+> **状态：MatTools 完成；ZCode 切换试点完成 21 题，并完成 RCB Chemistry_000 与 Material_002（2026-12-04）。**
 > 全量测试已通过；MatTools 的 84 个 result 中有 78 个 valid、6 个 infrastructure。
 > RCB 图像 rubric 的 judge 改为 OpenCode `gemini-4-argon` + `x-opencode-session`；
 > 它不是 MatOS 官方的 GPT-5.1 judge，分数只作同题参考，不能直接排名。
@@ -67,8 +67,13 @@
 ### 3.4 ZCode（studyui_zcode）
 
 - 已把 ZCode CLI 作为 `studyui_zcode` harness 接入：官方 `deepseek-flash` provider、
-  StudyUI MCP stdio server、`.agents/skills` skill bundle、`--mode yolo`、`--json`。
-- `Chemistry_000` 正在运行；输出目录 `external-bench/rcb-runs/zcode-chem000/`。
+  StudyUI MCP stdio server、`.agents/skills` skill bundle、`--mode yolo`、`--json`，
+  并禁用官方插件包以降低内存和固定工具面。
+- `Chemistry_000`：**557.8s**，生成 40KB `report/report.md`，Gemini judge **11.25**。
+  对比：Claude 18.05（9478s）、Codex 29.85（9119s）、Native 13.40（21600s）。
+  ZCode 的分最低，但速度最快且 report_rate=1.0；`_meta` 的 `status=failed` 是
+  wrapper 退出码 1，`_agent_result.status=ok`，报告和评分有效。
+- `Material_002`：已启动，输出目录 `external-bench/rcb-runs/zcode-material002/`。
 - ZCode 的 `-p` 会等待后台任务和排队 turn，因此它比 DSH headless one-shot 更适合
   这种长研究任务；仍需我们的 report checkpoint 和外部超时。
 
