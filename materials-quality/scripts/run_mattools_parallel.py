@@ -48,6 +48,7 @@ from prepare_common_skills import install_bundle  # noqa: E402
 HARNESS_RUNNERS = {
     "studyui": bench.run_studyui,
     "studyui_dsh": bench.run_studyui_dsh,
+    "studyui_zcode": bench.run_studyui_zcode,
     "native_dsh": bench.run_native_dsh,
     "claude_code": bench.run_claude_code,
     "codex": bench.run_codex,

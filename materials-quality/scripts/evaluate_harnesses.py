@@ -162,6 +162,21 @@ DEFAULT_DSH_BIN = (
     )
 )
 NODE = os.environ.get("NODE_BIN") or shutil.which("node") or ""
+ZCODE_ROOT = ROOT / "external-bench" / "zcode" / "extracted"
+ZCODE_CLI = Path(
+    os.environ.get("ZCODE_CLI")
+    or (ZCODE_ROOT / "resources" / "glm" / "zcode.cjs")
+)
+ZCODE_BUILTIN = (
+    ROOT
+    / "external-bench"
+    / "zcode"
+    / "extracted"
+    / "resources"
+    / "config"
+    / "provider"
+    / "zcode-builtin.json"
+)
 CLAUDE = os.environ.get("CLAUDE_BIN") or shutil.which("claude") or ""
 CODEX = os.environ.get("CODEX_BIN") or shutil.which("codex") or ""
 SSH = os.environ.get("STUDYUI_MATOS_REMOTE_SSH") or shutil.which("ssh") or ""
@@ -219,7 +234,7 @@ def _matos_retry(label: str, fn, *, attempts: int = 5, delay: float = 8.0):
     raise RuntimeError(f"{label} failed after {attempts} attempts: {last}")
 
 
-HARNESS_ORDER = ["studyui", "studyui_dsh", "native_dsh", "claude_code", "codex", "matos"]
+HARNESS_ORDER = ["studyui", "studyui_dsh", "studyui_zcode", "native_dsh", "claude_code", "codex", "matos"]
 PRIMARY_HARNESSES = ["studyui", "native_dsh", "claude_code", "codex"]
 
 SECRET_MARKERS = ("API_KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL")
@@ -244,6 +259,11 @@ def load_api_key() -> str:
         return bench_key
     if BENCH_ROUTE_ACTIVE:
         return ""
+    return _official_deepseek_key()
+
+
+def _official_deepseek_key() -> str:
+    """Read the official DeepSeek key without using the OpenCode route key."""
     env_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
     if env_key:
         return env_key
@@ -1388,6 +1408,184 @@ def run_studyui_dsh(request: dict, result_dir: Path, key: str) -> dict:
         output_prefix="studyui-dsh",
         permission_mode="danger-full-access",
     )
+
+
+def _zcode_provider_config(key: str) -> dict:
+    return {
+        "schemaVersion": 1,
+        "config": {
+            "providerConfigRules": {
+                "providerRules": [
+                    {
+                        "providerId": "deepseek-official",
+                        "providerName": "DeepSeek Official",
+                        "config": {
+                            "group": "standard-personal",
+                            "access": {"type": "api-key", "apiKey": key},
+                            "api": {
+                                "type": "openai-chat-completions",
+                                "baseUrl": "https://api.deepseek.com/v1",
+                            },
+                            "personalModelIds": ["deepseek-flash"],
+                        },
+                    }
+                ]
+            },
+            "modelConfigRules": {"providerModelRules": [], "manualProviderModelRules": []},
+            "defaultModelSelection": {
+                "providerId": "deepseek-official",
+                "modelId": "deepseek-flash",
+            },
+        },
+    }
+
+
+def _zcode_run_config(workspace: Path) -> dict:
+    python = ROOT / ".demo-venv" / "Scripts" / "python.exe"
+    return {
+        "features": {"mcp": True, "subagent": False, "memory": False, "skill": True},
+        "mcp": {
+            "servers": {
+                "studyui": {
+                    "type": "stdio",
+                    "command": str(python),
+                    "args": ["-m", "materials_quality.agent.mcp_server"],
+                    "enabled": True,
+                    "timeoutMs": 30000,
+                }
+            }
+        },
+    }
+
+
+def _write_zcode_config(workspace: Path, home: Path, data_dir: Path, key: str) -> Path:
+    provider = data_dir / "provider.json"
+    provider.parent.mkdir(parents=True, exist_ok=True)
+    provider.write_text(json.dumps(_zcode_provider_config(key), ensure_ascii=False, indent=2), "utf-8")
+    run_config = json.dumps(_zcode_run_config(workspace), ensure_ascii=False, indent=2)
+    for path in (workspace / ".zcode" / "config.json", home / ".zcode" / "cli" / "config.json"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(run_config, encoding="utf-8")
+    return provider
+
+
+def _parse_zcode_payload(stdout: str) -> dict:
+    text = (stdout or "").strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
+    start = text.find("{")
+    end = text.rfind("}")
+    if start >= 0 and end > start:
+        with contextlib.suppress(json.JSONDecodeError):
+            return json.loads(text[start : end + 1])
+    return {}
+
+
+def run_studyui_zcode(request: dict, result_dir: Path, key: str) -> dict:
+    """StudyUI MCP + shared skills on the ZCode CLI harness.
+
+    ZCode is driven headlessly with the official DeepSeek route because its
+    provider file is plain OpenAI-compatible JSON.  The output is normalised
+    to the same runner contract as the other harnesses.
+    """
+    workspace = Path(request["workspace"]).resolve()
+    if not ZCODE_CLI.is_file():
+        raise RuntimeError(f"ZCode CLI not found: {ZCODE_CLI}")
+    if not ZCODE_BUILTIN.is_file():
+        raise RuntimeError(f"ZCode builtin provider config not found: {ZCODE_BUILTIN}")
+    official_key = _official_deepseek_key()
+    if not official_key:
+        raise RuntimeError("no official DeepSeek key for ZCode")
+    home = result_dir / "zcode-home"
+    data_dir = result_dir / "zcode-data"
+    runtime = result_dir / "studyui-runtime"
+    home.mkdir(parents=True, exist_ok=True)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    runtime.mkdir(parents=True, exist_ok=True)
+    (workspace / "workflows").mkdir(exist_ok=True)
+    provider = _write_zcode_config(workspace, home, data_dir, official_key)
+    prompt = str(request["prompt"])
+    command_prompt = prompt
+    if len(prompt) > 30000:
+        (workspace / "TASK_PROMPT.md").write_text(prompt, encoding="utf-8")
+        command_prompt = (
+            "Read and follow TASK_PROMPT.md in the workspace. Complete the task and write the "
+            "requested artifacts. You are in unattended benchmark mode; do not ask the user."
+        )
+    env = deliverable_env(official_key)
+    env.update(
+        HOME=str(home),
+        USERPROFILE=str(home),
+        ZCODE_DATA_BASE_DIR=str(data_dir),
+        ZCODE_PERSONAL_PROVIDER_CONFIG_FILE=str(provider),
+        ZCODE_BUILTIN_PROVIDER_CONFIG_FILE=str(ZCODE_BUILTIN),
+        PYTHONPATH=str(MQ / "src"),
+        STUDYUI_RUNTIME_ROOT=str(runtime),
+        STUDYUI_WORKFLOWS_DIR=str(workspace / "workflows"),
+        PYTHONUTF8="1",
+        PYTHONIOENCODING="utf-8",
+    )
+    cmd = [
+        NODE,
+        str(ZCODE_CLI),
+        "--prompt",
+        command_prompt,
+        "--cwd",
+        str(workspace),
+        "--mode",
+        "yolo",
+        "--disallowed-tools",
+        "AskUserQuestion EnterPlanMode ExitPlanMode",
+        "--json",
+        "--no-color",
+        "--total-tokens-reminder",
+        "off",
+    ]
+    started = time.perf_counter()
+    stdout, stderr, code, timed_out = run_process(
+        cmd,
+        cwd=str(workspace),
+        env=env,
+        timeout=float(request.get("timeout_s") or 600),
+    )
+    latency = round(time.perf_counter() - started, 2)
+    (result_dir / "zcode-stdout.json").write_text(stdout or "", encoding="utf-8")
+    (result_dir / "zcode-stderr.log").write_text(stderr or "", encoding="utf-8")
+    payload = _parse_zcode_payload(stdout)
+    final_text = str(payload.get("response") or "")
+    status = "ok" if (code == 0 and final_text.strip() and not timed_out) else (
+        "timeout" if timed_out else "error"
+    )
+    usage = payload.get("usage") or {}
+    return {
+        "harness": "studyui_zcode",
+        "task_id": request["task_id"],
+        "status": status,
+        "error": "" if status == "ok" else tail_text(stderr or stdout or f"exit code {code}", 4000),
+        "exit_code": code,
+        "final_text": final_text,
+        "tool_calls": [],
+        "tool_text": final_text,
+        "turns": (payload.get("projection") or {}).get("turnCount"),
+        "model_requests": usage.get("modelRequestCount"),
+        "usage": {
+            "input_tokens": usage.get("inputTokens"),
+            "output_tokens": usage.get("outputTokens"),
+            "cache_read_tokens": usage.get("cacheReadTokens"),
+            "reasoning_tokens": usage.get("reasoningTokens"),
+        }
+        if usage
+        else None,
+        "latency_s": latency,
+        "model": "deepseek-flash",
+        "zcode": {
+            "session_id": payload.get("sessionId"),
+            "trace_id": payload.get("traceId"),
+            "turn_id": payload.get("turnId"),
+        },
+    }
 
 
 def run_claude_code(request: dict, result_dir: Path, key: str) -> dict:

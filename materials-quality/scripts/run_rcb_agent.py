@@ -24,7 +24,7 @@ def _load_bench():
     return module
 
 
-RUNNERS = ("studyui_dsh", "native_dsh", "claude_code", "codex")
+RUNNERS = ("studyui_dsh", "studyui_zcode", "native_dsh", "claude_code", "codex")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -67,6 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     result_dir.mkdir(parents=True, exist_ok=True)
     runner = {
         "studyui_dsh": bench.run_studyui_dsh,
+        "studyui_zcode": bench.run_studyui_zcode,
         "native_dsh": bench.run_native_dsh,
         "claude_code": bench.run_claude_code,
         "codex": bench.run_codex,

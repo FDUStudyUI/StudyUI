@@ -1,6 +1,6 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：MatTools 完成 83/84；ResearchClawBench 已有 Chemistry_000 3 个分数和 Material_002 的 Codex 分数（2026-12-04）。**
+> **状态：MatTools 完成；ZCode 切换试点完成 21 题；ResearchClawBench 的 ZCode Chemistry_000 正在运行（2026-12-04）。**
 > 全量测试已通过；MatTools 的 84 个 result 中有 78 个 valid、6 个 infrastructure。
 > RCB 图像 rubric 的 judge 改为 OpenCode `gemini-4-argon` + `x-opencode-session`；
 > 它不是 MatOS 官方的 GPT-5.1 judge，分数只作同题参考，不能直接排名。
@@ -64,6 +64,14 @@
   仍在 1h 左右失败/无报告，说明仅靠 prompt checkpoint 不够。
 - 其余 10 个 RCB 任务尚未运行。
 
+### 3.4 ZCode（studyui_zcode）
+
+- 已把 ZCode CLI 作为 `studyui_zcode` harness 接入：官方 `deepseek-flash` provider、
+  StudyUI MCP stdio server、`.agents/skills` skill bundle、`--mode yolo`、`--json`。
+- `Chemistry_000` 正在运行；输出目录 `external-bench/rcb-runs/zcode-chem000/`。
+- ZCode 的 `-p` 会等待后台任务和排队 turn，因此它比 DSH headless one-shot 更适合
+  这种长研究任务；仍需我们的 report checkpoint 和外部超时。
+
 ## 4. MatTools 21 题（83/84 个 run 完成）
 
 - 运行：第一轮 8 并行 + 续跑 2 并行；续跑使用 `--resume` 跳过已有
@@ -81,6 +89,7 @@
 | Native DSH | 19 | 2 | 0.368 | 0.2679 | 0.842 | 204.7s |
 | Claude Code | 19 | 2 | 0.632 | 0.7636 | 0.895 | 184.7s |
 | Codex | 20 | 1 | 0.650 | 0.7969 | 1.000 | 193.4s |
+| **ZCode（StudyUI MCP + skills）** | 19 | 2 | **0.632** | **0.7581** | **1.000** | **121.4s** |
 
 逐题结果（`PASS/FAIL` 后的数字为 `子任务正确/总数`；`infra` 表示基础设施失败）：
 
@@ -118,6 +127,11 @@
   （13/18、9/10），但未达到整题成功；这两题的完整代码能力仍是弱项。
 - infrastructure 包括 `test_kumagai`、`test_substitution` 等被超时/内存/文件占用
   终止的 run，不计入任务成功率。
+- ZCode 行的模型是官方 `deepseek-flash`（不是其他行的 OpenCode `deepseek-v4.1-flash`），
+  所以不能把 0.632 与 Claude 0.632/Codex 0.650 当作严格同模型排名；它说明
+  “StudyUI MCP + skills + ZCode harness” 在当前工具链上可以跑通并达到接近 Claude 的水平。
+- ZCode 的 2 个 infrastructure 是 `test_interstitial` 和 `test_kumagai`：两者都在 900s
+  内没有返回 `<answer>`；其余 19 个 valid run 的函数都可运行。
 - 这不是 MatTools 主分析 test20 的结果，不能与之前记录的 test20 0.250 混算。
 
 ## 5. 验证

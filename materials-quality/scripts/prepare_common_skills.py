@@ -87,7 +87,7 @@ def install_bundle(
     workspace: Path,
     studyui_source: Path,
     cache_root: Path,
-    agents: tuple[str, ...] = ("claude", "codex", "studyui"),
+    agents: tuple[str, ...] = ("claude", "codex", "studyui", "zcode"),
 ) -> dict:
     workspace = Path(workspace).resolve()
     workspace.mkdir(parents=True, exist_ok=True)
@@ -103,6 +103,8 @@ def install_bundle(
             _write_skill(workspace / ".claude" / "skills" / name, instructions)
         if "codex" in agents:
             _write_skill(workspace / ".codex" / "skills" / name, instructions)
+        if "zcode" in agents:
+            _write_skill(workspace / ".agents" / "skills" / name, instructions)
         installed.append(name)
         chunks.append(f'<skill name="{name}">\n{instructions}\n</skill>')
     context = SKILL_INJECTION_HEADER + "\n\n".join(chunks) if chunks else ""
@@ -139,6 +141,7 @@ def install_bundle(
         "native_install": {
             "claude": str(workspace / ".claude" / "skills") if "claude" in agents else "",
             "codex": str(workspace / ".codex" / "skills") if "codex" in agents else "",
+            "zcode": str(workspace / ".agents" / "skills") if "zcode" in agents else "",
             "studyui": str(bundle_root),
         },
     }
