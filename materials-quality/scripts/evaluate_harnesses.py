@@ -1410,31 +1410,32 @@ def run_studyui_dsh(request: dict, result_dir: Path, key: str) -> dict:
     )
 
 
-def _zcode_provider_config(key: str) -> dict:
+def _zcode_provider_config(key: str, base_url: str, model: str, provider_id: str) -> dict:
+    provider_name = "OpenCode Go" if provider_id == "opencode-go" else "DeepSeek Official"
     return {
         "schemaVersion": 1,
         "config": {
             "providerConfigRules": {
                 "providerRules": [
                     {
-                        "providerId": "deepseek-official",
-                        "providerName": "DeepSeek Official",
+                        "providerId": provider_id,
+                        "providerName": provider_name,
                         "config": {
                             "group": "standard-personal",
                             "access": {"type": "api-key", "apiKey": key},
                             "api": {
                                 "type": "openai-chat-completions",
-                                "baseUrl": "https://api.deepseek.com/v1",
+                                "baseUrl": base_url,
                             },
-                            "personalModelIds": ["deepseek-flash"],
+                            "personalModelIds": [model],
                         },
                     }
                 ]
             },
             "modelConfigRules": {"providerModelRules": [], "manualProviderModelRules": []},
             "defaultModelSelection": {
-                "providerId": "deepseek-official",
-                "modelId": "deepseek-flash",
+                "providerId": provider_id,
+                "modelId": model,
             },
         },
     }
@@ -1459,10 +1460,21 @@ def _zcode_run_config(workspace: Path) -> dict:
     }
 
 
-def _write_zcode_config(workspace: Path, home: Path, data_dir: Path, key: str) -> Path:
+def _write_zcode_config(
+    workspace: Path,
+    home: Path,
+    data_dir: Path,
+    key: str,
+    base_url: str,
+    model: str,
+    provider_id: str,
+) -> Path:
     provider = data_dir / "provider.json"
     provider.parent.mkdir(parents=True, exist_ok=True)
-    provider.write_text(json.dumps(_zcode_provider_config(key), ensure_ascii=False, indent=2), "utf-8")
+    provider.write_text(
+        json.dumps(_zcode_provider_config(key, base_url, model, provider_id), ensure_ascii=False, indent=2),
+        "utf-8",
+    )
     run_config = json.dumps(_zcode_run_config(workspace), ensure_ascii=False, indent=2)
     for path in (workspace / ".zcode" / "config.json", home / ".zcode" / "cli" / "config.json"):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -1496,9 +1508,18 @@ def run_studyui_zcode(request: dict, result_dir: Path, key: str) -> dict:
         raise RuntimeError(f"ZCode CLI not found: {ZCODE_CLI}")
     if not ZCODE_BUILTIN.is_file():
         raise RuntimeError(f"ZCode builtin provider config not found: {ZCODE_BUILTIN}")
-    official_key = _official_deepseek_key()
-    if not official_key:
-        raise RuntimeError("no official DeepSeek key for ZCode")
+    use_opencode = bool(key and "opencode.ai" in BASE_URL)
+    if use_opencode:
+        provider_key, provider_base, provider_model, provider_id = key, BASE_URL, MODEL, "opencode-go"
+    else:
+        provider_key = _official_deepseek_key()
+        provider_base, provider_model, provider_id = (
+            "https://api.deepseek.com/v1",
+            "deepseek-flash",
+            "deepseek-official",
+        )
+    if not provider_key:
+        raise RuntimeError("no provider key for ZCode")
     home = result_dir / "zcode-home"
     data_dir = result_dir / "zcode-data"
     runtime = result_dir / "studyui-runtime"
@@ -1506,7 +1527,9 @@ def run_studyui_zcode(request: dict, result_dir: Path, key: str) -> dict:
     data_dir.mkdir(parents=True, exist_ok=True)
     runtime.mkdir(parents=True, exist_ok=True)
     (workspace / "workflows").mkdir(exist_ok=True)
-    provider = _write_zcode_config(workspace, home, data_dir, official_key)
+    provider = _write_zcode_config(
+        workspace, home, data_dir, provider_key, provider_base, provider_model, provider_id
+    )
     prompt = str(request["prompt"])
     command_prompt = prompt
     if len(prompt) > 30000:
@@ -1515,7 +1538,7 @@ def run_studyui_zcode(request: dict, result_dir: Path, key: str) -> dict:
             "Read and follow TASK_PROMPT.md in the workspace. Complete the task and write the "
             "requested artifacts. You are in unattended benchmark mode; do not ask the user."
         )
-    env = deliverable_env(official_key)
+    env = deliverable_env(provider_key)
     env.update(
         HOME=str(home),
         USERPROFILE=str(home),
@@ -1580,7 +1603,7 @@ def run_studyui_zcode(request: dict, result_dir: Path, key: str) -> dict:
         if usage
         else None,
         "latency_s": latency,
-        "model": "deepseek-flash",
+        "model": provider_model,
         "zcode": {
             "session_id": payload.get("sessionId"),
             "trace_id": payload.get("traceId"),
