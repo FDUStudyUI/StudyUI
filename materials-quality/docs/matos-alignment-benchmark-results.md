@@ -1,6 +1,6 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：MatTools 完成；ZCode 切换试点完成 21 题，RCB 已有 8/12 个可评分结果；Material 四题因内存限制未完成（2026-12-04）。**
+> **状态：MatTools 完成；ZCode 完成 8 个 RCB 分，Codex 补完 Material_000/002；Material_001/003 在跑（2026-12-05）。**
 > 全量测试已通过；MatTools 的 84 个 result 中有 78 个 valid、6 个 infrastructure。
 > RCB 图像 rubric 的 judge 改为 OpenCode `gemini-4-argon` + `x-opencode-session`；
 > 它不是 MatOS 官方的 GPT-5.1 judge，分数只作同题参考，不能直接排名。
@@ -48,9 +48,12 @@
 | harness | 报告 | 耗时 | RCB 分（gemini-4-argon） | 说明 |
 |---|---|---:|---:|---|
 | Codex | 有 | ~2.5h | **62.90** | 报告 48KB；3/3 item 解析成功 |
+| Codex（Material_000） | 有 | 5669s | **44.50** | 1.57h；44KB 报告 |
+| Codex（Material_001/003） | 待定 | — | — | 正在跑 |
 | Claude Code | 无 | 6198s | — | 完成但未写 `report/report.md` |
 | StudyUI-DSH | 无 | ~1h | — | 失败/无报告（已带 checkpoint） |
 | Native DSH | 无 | ~1h | — | 失败/无报告（已带 checkpoint） |
+| ZCode | 无 | — | — | Material 题无法完成报告；改用 Codex 补 |
 
 ### 3.3 judge 与可比性
 
