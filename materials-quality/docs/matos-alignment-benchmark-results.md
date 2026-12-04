@@ -5,7 +5,7 @@
 > RCB 图像 rubric 的 judge 改为 OpenCode `gemini-4-argon` + `x-opencode-session`；
 > 它不是 MatOS 官方的 GPT-5.1 judge，分数只作同题参考，不能直接排名。
 > Chemistry_000：Codex 29.85、Claude 18.05、Native 13.40；StudyUI 无报告。
-> Material_002：Codex 62.90；Claude 无报告；StudyUI/Native 仍在跑。
+> Material_002：Codex 62.90；Claude/StudyUI/Native 均无报告。
 > 下文明确区分“已完成”“部分完成”“未完成”，不把部分数据当作最终排名。
 
 ## 1. 目的与范围
@@ -49,8 +49,8 @@
 |---|---|---:|---:|---|
 | Codex | 有 | ~2.5h | **62.90** | 报告 48KB；3/3 item 解析成功 |
 | Claude Code | 无 | 6198s | — | 完成但未写 `report/report.md` |
-| StudyUI-DSH | 待定 | — | — | 已启动（带报告 checkpoint） |
-| Native DSH | 待定 | — | — | 已启动（带报告 checkpoint） |
+| StudyUI-DSH | 无 | ~1h | — | 失败/无报告（已带 checkpoint） |
+| Native DSH | 无 | ~1h | — | 失败/无报告（已带 checkpoint） |
 
 ### 3.3 judge 与可比性
 
@@ -60,8 +60,8 @@
 - 该 judge 不是 MatOS 官方 GPT-5.1；Chemistry_000/Material_002 的分数不能与官方的
   19.20/19.46（12 题均值）直接排名。
 - StudyUI-DSH 的 6h 超时不是脚本崩溃：DSH 进程和工具调用一直活着，但直到超时
-  仍没有写报告；Material_002 已加入统一的“先写 report/report.md”checkpoint，
-  用于后续 StudyUI/Native 运行。
+  仍没有写报告；Material_002 已加入统一的“先写 report/report.md”checkpoint；但 StudyUI/Native
+  仍在 1h 左右失败/无报告，说明仅靠 prompt checkpoint 不够。
 - 其余 10 个 RCB 任务尚未运行。
 
 ## 4. MatTools 21 题（83/84 个 run 完成）
@@ -166,7 +166,7 @@
 - MatTools 已有 `--resume` 支持：若还要补缺口，只需重跑 6 个 infrastructure
   （含 Claude `test_kumagai`）；其余 78 个 valid run 可直接复用。
 - ResearchClawBench 的 judge 已切到 OpenCode `gemini-4-argon` + session header；
-  Chemistry_000 已有 Codex/Claude/Native 分数，Material_002 有 Codex 分数。
-  StudyUI 需要更长的超时或先写报告的约束后再试；其余 10 题尚未运行。
-  当前单批并发 ≤3，避免内存回收。
+  Chemistry_000 已有 Codex/Claude/Native 分数，Material_002 只有 Codex 分数。
+  StudyUI/Native/Claude 的 Material_002 都没有报告；StudyUI 在 RCB 上仍无有效分。
+  其余 10 题尚未运行。当前单批并发 ≤3，避免内存回收。
 - **不会自动重启被内存回收器停止的任务**；需要用户再次确认后才能继续。
