@@ -1,6 +1,6 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：MatTools 完成；ZCode 切换试点完成 21 题，RCB 完成 Chemistry_000 并在跑其余 10 题（2026-12-04）。**
+> **状态：MatTools 完成；ZCode 切换试点完成 21 题，RCB 已有 7/12 个可评分结果（2026-12-04）。**
 > 全量测试已通过；MatTools 的 84 个 result 中有 78 个 valid、6 个 infrastructure。
 > RCB 图像 rubric 的 judge 改为 OpenCode `gemini-4-argon` + `x-opencode-session`；
 > 它不是 MatOS 官方的 GPT-5.1 judge，分数只作同题参考，不能直接排名。
@@ -75,8 +75,27 @@
   wrapper 退出码 1，`_agent_result.status=ok`，报告和评分有效。
 - `Material_002`：621s，`report_present=false`，`_agent_result` 返回空 `response`，没有
   可评分报告；这是 ZCode 在该题上的完成度问题。
-- 其余 10 个 RCB 任务（Chemistry_001–003、Energy_000–003、Material_000/001/003）
-  已在 `external-bench/rcb-runs/zcode-rcb-rest/` 以 2 并行运行。
+- 其余 10 题在 `external-bench/rcb-runs/zcode-rcb-rest/` 以 2 并行运行；内存回收器
+  停止批次前，完成/留下了以下可评分报告：
+
+| task | report | score |
+|---|---|---:|
+| Chemistry_000 | 有 | 11.25 |
+| Chemistry_001 | 有 | 10.10 |
+| Chemistry_002 | 无 | — |
+| Chemistry_003 | 有 | 24.60 |
+| Energy_000 | 有 | 47.50 |
+| Energy_001 | 有 | 32.40 |
+| Energy_002 | 有 | 43.70 |
+| Energy_003 | 有 | 46.00 |
+| Material_000–003 | 未完成/无报告 | — |
+
+- 7 个有效分的均值约 **30.8**（不是 12 题均值，也不是官方 GPT-5.1 judge；
+  不能与 MatOS 19.20/19.46 排名）。
+- 多个 `_meta.status=failed` 是 wrapper 退出码 1，但 `_agent_result.status=ok`、
+  `report/report.md` 和 Gemini 评分都存在；Material_002 是空 response/无报告。
+- 剩余 Chemistry_002、Material_000/001/003 未完成；批次被宿主内存回收器停止，
+  没有自动重启。
 - ZCode 的 `-p` 会等待后台任务和排队 turn，因此它比 DSH headless one-shot 更适合
   这种长研究任务；仍需我们的 report checkpoint 和外部超时。
 
