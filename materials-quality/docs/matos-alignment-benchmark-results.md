@@ -1,6 +1,6 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：MatTools 完成；ZCode 切换试点完成 21 题，RCB 已有 7/12 个可评分结果（2026-12-04）。**
+> **状态：MatTools 完成；ZCode 切换试点完成 21 题，RCB 已有 7/12 个可评分结果；OpenCode 路由已验证但补跑受内存限制（2026-12-04）。**
 > 全量测试已通过；MatTools 的 84 个 result 中有 78 个 valid、6 个 infrastructure。
 > RCB 图像 rubric 的 judge 改为 OpenCode `gemini-4-argon` + `x-opencode-session`；
 > 它不是 MatOS 官方的 GPT-5.1 judge，分数只作同题参考，不能直接排名。
@@ -96,6 +96,11 @@
   `report/report.md` 和 Gemini 评分都存在；Material_002 是空 response/无报告。
 - 剩余 Chemistry_002、Material_000/001/003 未完成；批次被宿主内存回收器停止，
   没有自动重启。
+- ZCode 的 provider 现在优先用 OpenCode Go（ZCode 会自动给 `opencode.ai/zen/go/v1`
+  加 `x-opencode-session`）。`test_boltzmann` 冒烟 76.9s 通过；OpenCode 路由的
+  MatTools 重跑在前 4 题（3 PASS、`test_chgcar_insertion` 无 `<answer>`）后因内存
+  停止，因此上面的 21 题完整数字仍来自官方 DeepSeek 路由，不能与其他 harness 的
+  OpenCode 数字严格同模型比较。
 - ZCode 的 `-p` 会等待后台任务和排队 turn，因此它比 DSH headless one-shot 更适合
   这种长研究任务；仍需我们的 report checkpoint 和外部超时。
 
