@@ -1,6 +1,6 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：MatTools 完成；RCB 12/12 题已有报告和分数（ZCode 8 + Codex 4），但属于跨 harness、跨模型路线的补全（2026-12-05）。**
+> **状态：ZCode 用 OpenCode 重跑 MatTools 21 题完成（18 valid，0.722/0.879/0.889）；RCB 12 题正在同路由重跑（2026-12-05）。**
 > 全量测试已通过；MatTools 的 84 个 result 中有 78 个 valid、6 个 infrastructure。
 > RCB 图像 rubric 的 judge 改为 OpenCode `gemini-4-argon` + `x-opencode-session`；
 > 它不是 MatOS 官方的 GPT-5.1 judge，分数只作同题参考，不能直接排名。
@@ -75,7 +75,8 @@
 | Native DSH | 19 | 2 | 0.368 | 0.2679 | 0.842 | 204.7s |
 | Claude Code | 19 | 2 | 0.632 | 0.7636 | 0.895 | 184.7s |
 | Codex | 20 | 1 | 0.650 | 0.7969 | 1.000 | 193.4s |
-| **ZCode（StudyUI MCP + skills）** | 19 | 2 | **0.632** | **0.7581** | **1.000** | **121.4s** |
+| ZCode（官方 DeepSeek） | 19 | 2 | 0.632 | 0.7581 | 1.000 | 121.4s |
+| **ZCode（OpenCode，同模型重跑）** | 18 | 3 | **0.722** | **0.8793** | **0.889** | **202.2s** |
 
 逐题结果（`PASS/FAIL` 后的数字为 `子任务正确/总数`；`infra` 表示基础设施失败）：
 
@@ -113,9 +114,10 @@
   （13/18、9/10），但未达到整题成功；这两题的完整代码能力仍是弱项。
 - infrastructure 包括 `test_kumagai`、`test_substitution` 等被超时/内存/文件占用
   终止的 run，不计入任务成功率。
-- ZCode 行的模型是官方 `deepseek-flash`（不是其他行的 OpenCode `deepseek-v4.1-flash`），
-  所以不能把 0.632 与 Claude 0.632/Codex 0.650 当作严格同模型排名；它说明
-  “StudyUI MCP + skills + ZCode harness” 在当前工具链上可以跑通并达到接近 Claude 的水平。
+- ZCode 有两行：官方 DeepSeek 和 OpenCode 同模型重跑。OpenCode 行与 Claude/Codex
+  使用同一 `deepseek-v4.1-flash` 路由，任务成功率 **0.722**、子任务 **0.879**，高于
+  Claude/Codex 的任务通过率；但 3 个 infrastructure（defect_entry、formation、kumagai）
+  不计入 valid，所以不能直接和官方 DeepSeek 行的 19 valid 比较。
 - ZCode 的 2 个 infrastructure 是 `test_interstitial` 和 `test_kumagai`：两者都在 900s
   内没有返回 `<answer>`；其余 19 个 valid run 的函数都可运行。
 - 这不是 MatTools 主分析 test20 的结果，不能与之前记录的 test20 0.250 混算。
