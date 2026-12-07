@@ -4961,304 +4961,6 @@
     ],
     "edges": [
       {
-        "source": "SciencePreprocessNormalize-scale",
-        "target": "ScienceExportTable-csvout",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessNormalize",
-            "id": "SciencePreprocessNormalize-scale",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceExportTable-csvout",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceIoDatabaseImport-sql",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceIoDatabaseImport",
-            "id": "ScienceIoDatabaseImport-sql",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessUnits-units",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessUnits",
-            "id": "SciencePreprocessUnits-units",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessMerge-join",
-        "target": "SciencePreprocessNormalize-scale",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessMerge",
-            "id": "SciencePreprocessMerge-join",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "SciencePreprocessNormalize-scale",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessFilter-select",
-        "target": "SciencePreprocessMerge-join",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessFilter",
-            "id": "SciencePreprocessFilter-select",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_tables",
-            "id": "SciencePreprocessMerge-join",
-            "inputTypes": [
-              "DataFrame"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-01-tables",
-        "target": "SciencePreprocessMerge-join",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-01-tables",
-            "name": "data",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "SciencePreprocessMerge-join",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessMissing-fill",
-        "target": "SciencePreprocessUnits-units",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessMissing",
-            "id": "SciencePreprocessMissing-fill",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "SciencePreprocessUnits-units",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessReshape-types",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessReshape",
-            "id": "SciencePreprocessReshape-types",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceIoTableImport-csv",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceIoTableImport",
-            "id": "ScienceIoTableImport-csv",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessMissing-fill",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessMissing",
-            "id": "SciencePreprocessMissing-fill",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessMerge-join",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessMerge",
-            "id": "SciencePreprocessMerge-join",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceIoTableImport-csv",
-        "target": "SciencePreprocessReshape-types",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceIoTableImport",
-            "id": "ScienceIoTableImport-csv",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "SciencePreprocessReshape-types",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessUnits-units",
-        "target": "SciencePreprocessFilter-select",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessUnits",
-            "id": "SciencePreprocessUnits-units",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "SciencePreprocessFilter-select",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
         "source": "ScienceExportTable-csvout",
         "target": "ScienceExportReport-report",
         "data": {
@@ -5282,121 +4984,6 @@
         }
       },
       {
-        "source": "SciencePreprocessNormalize-scale",
-        "target": "ScienceExportTable-csvout",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessNormalize",
-            "id": "SciencePreprocessNormalize-scale",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceExportTable-csvout",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessNormalize-scale",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessNormalize",
-            "id": "SciencePreprocessNormalize-scale",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceIoTableImport-csv",
-        "target": "SciencePreprocessReshape-types",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceIoTableImport",
-            "id": "ScienceIoTableImport-csv",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "SciencePreprocessReshape-types",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessUnits-units",
-        "target": "SciencePreprocessFilter-select",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessUnits",
-            "id": "SciencePreprocessUnits-units",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "SciencePreprocessFilter-select",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessReshape-types",
-        "target": "SciencePreprocessMissing-fill",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessReshape",
-            "id": "SciencePreprocessReshape-types",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "SciencePreprocessMissing-fill",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
         "source": "ScienceFixtureBundle-01-tables",
         "target": "ScienceExportReport-report",
         "data": {
@@ -5414,75 +5001,6 @@
             "inputTypes": [
               "Data",
               "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessMerge-join",
-        "target": "SciencePreprocessNormalize-scale",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessMerge",
-            "id": "SciencePreprocessMerge-join",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "SciencePreprocessNormalize-scale",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessReshape-types",
-        "target": "SciencePreprocessMissing-fill",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessReshape",
-            "id": "SciencePreprocessReshape-types",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "SciencePreprocessMissing-fill",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessMissing-fill",
-        "target": "SciencePreprocessUnits-units",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessMissing",
-            "id": "SciencePreprocessMissing-fill",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "SciencePreprocessUnits-units",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
             ],
             "type": "other"
           }
@@ -5512,19 +5030,42 @@
         }
       },
       {
-        "source": "SciencePreprocessFilter-select",
-        "target": "SciencePreprocessMerge-join",
+        "source": "ScienceFixtureBundle-01-tables",
+        "target": "ScienceIoTableImport-csv",
         "data": {
           "sourceHandle": {
-            "dataType": "SciencePreprocessFilter",
-            "id": "SciencePreprocessFilter-select",
-            "name": "report",
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-01-tables",
+            "name": "data",
             "output_types": [
               "JSON"
             ]
           },
           "targetHandle": {
-            "fieldName": "reports",
+            "fieldName": "input_data",
+            "id": "ScienceIoTableImport-csv",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-01-tables",
+        "target": "SciencePreprocessMerge-join",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-01-tables",
+            "name": "data",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
             "id": "SciencePreprocessMerge-join",
             "inputTypes": [
               "Data",
@@ -5535,12 +5076,12 @@
         }
       },
       {
-        "source": "SciencePreprocessFilter-select",
+        "source": "ScienceIoDatabaseImport-sql",
         "target": "ScienceExportReport-report",
         "data": {
           "sourceHandle": {
-            "dataType": "SciencePreprocessFilter",
-            "id": "SciencePreprocessFilter-select",
+            "dataType": "ScienceIoDatabaseImport",
+            "id": "ScienceIoDatabaseImport-sql",
             "name": "report",
             "output_types": [
               "JSON"
@@ -5549,6 +5090,29 @@
           "targetHandle": {
             "fieldName": "reports",
             "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceIoDatabaseImport-sql",
+        "target": "SciencePreprocessMerge-join",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceIoDatabaseImport",
+            "id": "ScienceIoDatabaseImport-sql",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "SciencePreprocessMerge-join",
             "inputTypes": [
               "Data",
               "JSON"
@@ -5580,20 +5144,20 @@
         }
       },
       {
-        "source": "ScienceFixtureBundle-01-tables",
-        "target": "ScienceIoTableImport-csv",
+        "source": "ScienceIoTableImport-csv",
+        "target": "SciencePreprocessReshape-types",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-01-tables",
-            "name": "data",
+            "dataType": "ScienceIoTableImport",
+            "id": "ScienceIoTableImport-csv",
+            "name": "report",
             "output_types": [
               "JSON"
             ]
           },
           "targetHandle": {
             "fieldName": "input_data",
-            "id": "ScienceIoTableImport-csv",
+            "id": "SciencePreprocessReshape-types",
             "inputTypes": [
               "Data",
               "JSON"
@@ -5603,12 +5167,81 @@
         }
       },
       {
-        "source": "ScienceIoDatabaseImport-sql",
+        "source": "ScienceIoTableImport-csv",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceIoTableImport",
+            "id": "ScienceIoTableImport-csv",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceIoTableImport-csv",
+        "target": "SciencePreprocessReshape-types",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceIoTableImport",
+            "id": "ScienceIoTableImport-csv",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "SciencePreprocessReshape-types",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessFilter-select",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessFilter",
+            "id": "SciencePreprocessFilter-select",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessFilter-select",
         "target": "SciencePreprocessMerge-join",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceIoDatabaseImport",
-            "id": "ScienceIoDatabaseImport-sql",
+            "dataType": "SciencePreprocessFilter",
+            "id": "SciencePreprocessFilter-select",
             "name": "report",
             "output_types": [
               "JSON"
@@ -5620,6 +5253,373 @@
             "inputTypes": [
               "Data",
               "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessFilter-select",
+        "target": "SciencePreprocessMerge-join",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessFilter",
+            "id": "SciencePreprocessFilter-select",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_tables",
+            "id": "SciencePreprocessMerge-join",
+            "inputTypes": [
+              "DataFrame"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessMerge-join",
+        "target": "SciencePreprocessNormalize-scale",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessMerge",
+            "id": "SciencePreprocessMerge-join",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "SciencePreprocessNormalize-scale",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessMerge-join",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessMerge",
+            "id": "SciencePreprocessMerge-join",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessMerge-join",
+        "target": "SciencePreprocessNormalize-scale",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessMerge",
+            "id": "SciencePreprocessMerge-join",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "SciencePreprocessNormalize-scale",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessMissing-fill",
+        "target": "SciencePreprocessUnits-units",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessMissing",
+            "id": "SciencePreprocessMissing-fill",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "SciencePreprocessUnits-units",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessMissing-fill",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessMissing",
+            "id": "SciencePreprocessMissing-fill",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessMissing-fill",
+        "target": "SciencePreprocessUnits-units",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessMissing",
+            "id": "SciencePreprocessMissing-fill",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "SciencePreprocessUnits-units",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessNormalize-scale",
+        "target": "ScienceExportTable-csvout",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessNormalize",
+            "id": "SciencePreprocessNormalize-scale",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceExportTable-csvout",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessNormalize-scale",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessNormalize",
+            "id": "SciencePreprocessNormalize-scale",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessNormalize-scale",
+        "target": "ScienceExportTable-csvout",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessNormalize",
+            "id": "SciencePreprocessNormalize-scale",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceExportTable-csvout",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessReshape-types",
+        "target": "SciencePreprocessMissing-fill",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessReshape",
+            "id": "SciencePreprocessReshape-types",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "SciencePreprocessMissing-fill",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessReshape-types",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessReshape",
+            "id": "SciencePreprocessReshape-types",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessReshape-types",
+        "target": "SciencePreprocessMissing-fill",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessReshape",
+            "id": "SciencePreprocessReshape-types",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "SciencePreprocessMissing-fill",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessUnits-units",
+        "target": "SciencePreprocessFilter-select",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessUnits",
+            "id": "SciencePreprocessUnits-units",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "SciencePreprocessFilter-select",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessUnits-units",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessUnits",
+            "id": "SciencePreprocessUnits-units",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessUnits-units",
+        "target": "SciencePreprocessFilter-select",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessUnits",
+            "id": "SciencePreprocessUnits-units",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "SciencePreprocessFilter-select",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
             ],
             "type": "other"
           }

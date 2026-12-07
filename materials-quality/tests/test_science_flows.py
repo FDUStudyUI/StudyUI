@@ -30,3 +30,32 @@ def test_gallery_covers_every_new_node():
             classes[n["data"]["type"]] for n in data["data"]["nodes"] if n["data"]["type"] in classes
         )
     assert found == {e["key"] for e in entries()}
+
+
+def test_flow_serialization_is_byte_stable_across_hash_seeds():
+    # lfx traverses the graph in an order that depends on the process string
+    # hash, so an in-process double build cannot catch a missing canonical
+    # sort; rebuild in a subprocess with a different PYTHONHASHSEED instead.
+    import os
+    import subprocess
+    import sys
+
+    snippet = (
+        "import json, sys\n"
+        f"sys.path.insert(0, r'{ROOT}')\n"
+        "from scripts.build_science_examples import table_flow\n"
+        "print(json.dumps(table_flow().dump(), sort_keys=True))\n"
+    )
+    outputs = []
+    for seed in ("0", "1"):
+        env = {**os.environ, "PYTHONHASHSEED": seed}
+        proc = subprocess.run(
+            [sys.executable, "-c", snippet],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        outputs.append(proc.stdout)
+    assert outputs[0] == outputs[1]

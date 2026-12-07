@@ -103,6 +103,14 @@ class Flow:
             name=self.title,
             description="内嵌合成输入。运行后检查每个节点的结果与追溯，并打开最终 HTML 报告。",
         )
+        # lfx traverses the graph in an order that varies with the process
+        # string hash, so the edge array order differs between rebuilds. One
+        # (source, target) pair can carry several edges with different handles,
+        # so endpoints plus handle ids are not a total order; sort by the
+        # canonical JSON of each edge to keep rebuilds byte-identical.
+        payload["data"]["edges"] = sorted(
+            payload["data"]["edges"], key=lambda e: json.dumps(e, sort_keys=True)
+        )
         count = Counter()
         for vertex in payload["data"]["nodes"]:
             depth = self.depth[vertex["id"]]

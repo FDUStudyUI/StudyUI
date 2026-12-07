@@ -2569,12 +2569,12 @@
     ],
     "edges": [
       {
-        "source": "ScienceMaterialsMicrostructure-pores",
+        "source": "ScienceExportTable-areas",
         "target": "ScienceExportReport-report",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceMaterialsMicrostructure",
-            "id": "ScienceMaterialsMicrostructure-pores",
+            "dataType": "ScienceExportTable",
+            "id": "ScienceExportTable-areas",
             "name": "report",
             "output_types": [
               "JSON"
@@ -2583,6 +2583,52 @@
           "targetHandle": {
             "fieldName": "reports",
             "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-06-morphology",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-06-morphology",
+            "name": "data",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-06-morphology",
+        "target": "ScienceIoImageImport-image",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-06-morphology",
+            "name": "data",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceIoImageImport-image",
             "inputTypes": [
               "Data",
               "JSON"
@@ -2616,52 +2662,6 @@
       },
       {
         "source": "ScienceIoImageImport-image",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceIoImageImport",
-            "id": "ScienceIoImageImport-image",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceExportTable-areas",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceExportTable",
-            "id": "ScienceExportTable-areas",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceIoImageImport-image",
         "target": "ScienceMaterialsMicrostructure-pores",
         "data": {
           "sourceHandle": {
@@ -2684,12 +2684,58 @@
         }
       },
       {
-        "source": "ScienceMaterialsSemEds-eds",
+        "source": "ScienceIoImageImport-image",
         "target": "ScienceExportReport-report",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceMaterialsSemEds",
-            "id": "ScienceMaterialsSemEds-eds",
+            "dataType": "ScienceIoImageImport",
+            "id": "ScienceIoImageImport-image",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceMaterialsMicrostructure-pores",
+        "target": "ScienceExportTable-areas",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceMaterialsMicrostructure",
+            "id": "ScienceMaterialsMicrostructure-pores",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceExportTable-areas",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceMaterialsMicrostructure-pores",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceMaterialsMicrostructure",
+            "id": "ScienceMaterialsMicrostructure-pores",
             "name": "report",
             "output_types": [
               "JSON"
@@ -2730,66 +2776,20 @@
         }
       },
       {
-        "source": "ScienceFixtureBundle-06-morphology",
+        "source": "ScienceMaterialsSemEds-eds",
         "target": "ScienceExportReport-report",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-06-morphology",
-            "name": "data",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceMaterialsMicrostructure-pores",
-        "target": "ScienceExportTable-areas",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceMaterialsMicrostructure",
-            "id": "ScienceMaterialsMicrostructure-pores",
+            "dataType": "ScienceMaterialsSemEds",
+            "id": "ScienceMaterialsSemEds-eds",
             "name": "report",
             "output_types": [
               "JSON"
             ]
           },
           "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceExportTable-areas",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-06-morphology",
-        "target": "ScienceIoImageImport-image",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-06-morphology",
-            "name": "data",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceIoImageImport-image",
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
             "inputTypes": [
               "Data",
               "JSON"

@@ -19,7 +19,7 @@
       "artifacts_read_back": [
         {
           "name": "analysis-report.html",
-          "bytes": 68671,
+          "bytes": 72561,
           "format": ".html"
         },
         {
@@ -55,7 +55,7 @@
       "artifacts_read_back": [
         {
           "name": "analysis-report.html",
-          "bytes": 33442,
+          "bytes": 35428,
           "format": ".html"
         },
         {
@@ -82,7 +82,7 @@
       "artifacts_read_back": [
         {
           "name": "analysis-report.html",
-          "bytes": 122866,
+          "bytes": 124940,
           "format": ".html"
         },
         {
@@ -115,32 +115,32 @@
       "artifacts_read_back": [
         {
           "name": "analysis-report.html",
-          "bytes": 316752,
+          "bytes": 348636,
           "format": ".html"
         },
         {
           "name": "spectra-overlay.png",
-          "bytes": 103216,
+          "bytes": 106318,
           "format": ".png"
         },
         {
           "name": "spectra-overlay.svg",
-          "bytes": 24242,
+          "bytes": 24250,
           "format": ".svg"
         },
         {
           "name": "spectra-overlay.pdf",
-          "bytes": 22466,
+          "bytes": 23277,
           "format": ".pdf"
         },
         {
           "name": "spectra-overlay.tiff",
-          "bytes": 482890,
+          "bytes": 489274,
           "format": ".tiff"
         },
         {
           "name": "spectra-overlay.json",
-          "bytes": 45400,
+          "bytes": 45714,
           "format": ".json"
         },
         {
@@ -170,7 +170,7 @@
       "artifacts_read_back": [
         {
           "name": "analysis-report.html",
-          "bytes": 217127,
+          "bytes": 227139,
           "format": ".html"
         },
         {
@@ -195,7 +195,7 @@
         },
         {
           "name": "mechanics-overlay.json",
-          "bytes": 17100,
+          "bytes": 17105,
           "format": ".json"
         },
         {
@@ -222,7 +222,7 @@
       "artifacts_read_back": [
         {
           "name": "analysis-report.html",
-          "bytes": 22478,
+          "bytes": 24356,
           "format": ".html"
         },
         {
@@ -237,12 +237,12 @@
         },
         {
           "name": "results.xlsx",
-          "bytes": 5815,
+          "bytes": 5816,
           "format": ".xlsx"
         },
         {
           "name": "results.metadata.json",
-          "bytes": 757,
+          "bytes": 794,
           "format": ".json"
         }
       ],
@@ -266,7 +266,7 @@
       "artifacts_read_back": [
         {
           "name": "analysis-report.html",
-          "bytes": 332063,
+          "bytes": 333747,
           "format": ".html"
         },
         {
@@ -291,7 +291,7 @@
         },
         {
           "name": "distribution-histogram.json",
-          "bytes": 2716,
+          "bytes": 2721,
           "format": ".json"
         },
         {
@@ -321,7 +321,7 @@
         },
         {
           "name": "distribution-qq.json",
-          "bytes": 2939,
+          "bytes": 2944,
           "format": ".json"
         },
         {
@@ -351,7 +351,7 @@
         },
         {
           "name": "performance-box.json",
-          "bytes": 3313,
+          "bytes": 3318,
           "format": ".json"
         },
         {
@@ -380,7 +380,7 @@
       "artifacts_read_back": [
         {
           "name": "analysis-report.html",
-          "bytes": 144411,
+          "bytes": 146682,
           "format": ".html"
         },
         {
@@ -390,7 +390,7 @@
         },
         {
           "name": "model-manifest.json",
-          "bytes": 4579,
+          "bytes": 4580,
           "format": ".json"
         },
         {
@@ -415,7 +415,7 @@
         },
         {
           "name": "statistics-prediction.json",
-          "bytes": 2623,
+          "bytes": 2628,
           "format": ".json"
         },
         {
@@ -445,7 +445,7 @@
       "artifacts_read_back": [
         {
           "name": "analysis-report.html",
-          "bytes": 32779,
+          "bytes": 33819,
           "format": ".html"
         },
         {

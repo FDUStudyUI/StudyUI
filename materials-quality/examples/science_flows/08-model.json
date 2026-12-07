@@ -5150,12 +5150,104 @@
     ],
     "edges": [
       {
-        "source": "ScienceStatsPredict-predict",
+        "source": "ScienceFixtureBundle-08-model",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-08-model",
+            "name": "data",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-08-model",
+        "target": "SciencePreprocessFilter-development",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-08-model",
+            "name": "data",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "SciencePreprocessFilter-development",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-08-model",
+        "target": "SciencePreprocessFilter-external",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-08-model",
+            "name": "data",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "SciencePreprocessFilter-external",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-08-model",
         "target": "ScienceVizStatistics-plot",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceStatsPredict",
-            "id": "ScienceStatsPredict-predict",
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-08-model",
+            "name": "data",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceVizStatistics-plot",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-08-model",
+        "target": "SciencePreprocessFilter-development",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-08-model",
             "name": "table",
             "output_types": [
               "Table"
@@ -5163,7 +5255,7 @@
           },
           "targetHandle": {
             "fieldName": "input_table",
-            "id": "ScienceVizStatistics-plot",
+            "id": "SciencePreprocessFilter-development",
             "inputTypes": [
               "DataFrame",
               "Table"
@@ -5173,12 +5265,58 @@
         }
       },
       {
-        "source": "SciencePreprocessFilter-external",
+        "source": "ScienceFixtureBundle-08-model",
+        "target": "SciencePreprocessFilter-external",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-08-model",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "SciencePreprocessFilter-external",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessFilter-development",
+        "target": "ScienceStatsRegression-train",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessFilter",
+            "id": "SciencePreprocessFilter-development",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceStatsRegression-train",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessFilter-development",
         "target": "ScienceExportReport-report",
         "data": {
           "sourceHandle": {
             "dataType": "SciencePreprocessFilter",
-            "id": "SciencePreprocessFilter-external",
+            "id": "SciencePreprocessFilter-development",
             "name": "report",
             "output_types": [
               "JSON"
@@ -5219,23 +5357,46 @@
         }
       },
       {
-        "source": "ScienceStatsPredict-predict",
-        "target": "ScienceStatsEvaluate-evaluate",
+        "source": "SciencePreprocessFilter-external",
+        "target": "ScienceExportReport-report",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceStatsPredict",
-            "id": "ScienceStatsPredict-predict",
-            "name": "table",
+            "dataType": "SciencePreprocessFilter",
+            "id": "SciencePreprocessFilter-external",
+            "name": "report",
             "output_types": [
-              "Table"
+              "JSON"
             ]
           },
           "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceStatsEvaluate-evaluate",
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
             "inputTypes": [
-              "DataFrame",
-              "Table"
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "SciencePreprocessFilter-external",
+        "target": "ScienceStatsPredict-predict",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SciencePreprocessFilter",
+            "id": "SciencePreprocessFilter-external",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceStatsPredict-predict",
+            "inputTypes": [
+              "Data",
+              "JSON"
             ],
             "type": "other"
           }
@@ -5265,6 +5426,52 @@
         }
       },
       {
+        "source": "ScienceStatsEvaluate-evaluate",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceStatsEvaluate",
+            "id": "ScienceStatsEvaluate-evaluate",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceStatsEvaluate-evaluate",
+        "target": "ScienceVizStatistics-plot",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceStatsEvaluate",
+            "id": "ScienceStatsEvaluate-evaluate",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceVizStatistics-plot",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
         "source": "ScienceStatsPredict-predict",
         "target": "ScienceStatsEvaluate-evaluate",
         "data": {
@@ -5279,29 +5486,6 @@
           "targetHandle": {
             "fieldName": "input_data",
             "id": "ScienceStatsEvaluate-evaluate",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-08-model",
-        "target": "ScienceVizStatistics-plot",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-08-model",
-            "name": "data",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceVizStatistics-plot",
             "inputTypes": [
               "Data",
               "JSON"
@@ -5334,20 +5518,89 @@
         }
       },
       {
-        "source": "ScienceFixtureBundle-08-model",
-        "target": "SciencePreprocessFilter-development",
+        "source": "ScienceStatsPredict-predict",
+        "target": "ScienceStatsEvaluate-evaluate",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-08-model",
-            "name": "data",
+            "dataType": "ScienceStatsPredict",
+            "id": "ScienceStatsPredict-predict",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceStatsEvaluate-evaluate",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceStatsPredict-predict",
+        "target": "ScienceVizStatistics-plot",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceStatsPredict",
+            "id": "ScienceStatsPredict-predict",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceVizStatistics-plot",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceStatsRegression-train",
+        "target": "ScienceStatsPredict-predict",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceStatsRegression",
+            "id": "ScienceStatsRegression-train",
+            "name": "report",
             "output_types": [
               "JSON"
             ]
           },
           "targetHandle": {
             "fieldName": "input_data",
-            "id": "SciencePreprocessFilter-development",
+            "id": "ScienceStatsPredict-predict",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceStatsRegression-train",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceStatsRegression",
+            "id": "ScienceStatsRegression-train",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
             "inputTypes": [
               "Data",
               "JSON"
@@ -5374,259 +5627,6 @@
             "inputTypes": [
               "Data",
               "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessFilter-external",
-        "target": "ScienceStatsPredict-predict",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessFilter",
-            "id": "SciencePreprocessFilter-external",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceStatsPredict-predict",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceStatsEvaluate-evaluate",
-        "target": "ScienceVizStatistics-plot",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceStatsEvaluate",
-            "id": "ScienceStatsEvaluate-evaluate",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceVizStatistics-plot",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessFilter-development",
-        "target": "ScienceStatsRegression-train",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessFilter",
-            "id": "SciencePreprocessFilter-development",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceStatsRegression-train",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceStatsRegression-train",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceStatsRegression",
-            "id": "ScienceStatsRegression-train",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "SciencePreprocessFilter-development",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "SciencePreprocessFilter",
-            "id": "SciencePreprocessFilter-development",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceStatsRegression-train",
-        "target": "ScienceStatsPredict-predict",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceStatsRegression",
-            "id": "ScienceStatsRegression-train",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceStatsPredict-predict",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-08-model",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-08-model",
-            "name": "data",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-08-model",
-        "target": "SciencePreprocessFilter-external",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-08-model",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "SciencePreprocessFilter-external",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-08-model",
-        "target": "SciencePreprocessFilter-external",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-08-model",
-            "name": "data",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "SciencePreprocessFilter-external",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceStatsEvaluate-evaluate",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceStatsEvaluate",
-            "id": "ScienceStatsEvaluate-evaluate",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-08-model",
-        "target": "SciencePreprocessFilter-development",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-08-model",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "SciencePreprocessFilter-development",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
             ],
             "type": "other"
           }

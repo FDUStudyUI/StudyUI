@@ -3511,75 +3511,6 @@
     "edges": [
       {
         "source": "ScienceFixtureBundle-07-statistics",
-        "target": "ScienceStatsGrouped-grouped",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-07-statistics",
-            "name": "data",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceStatsGrouped-grouped",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-07-statistics",
-        "target": "ScienceStatsMultiple-tukey",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-07-statistics",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceStatsMultiple-tukey",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceVizPerformance-box",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceVizPerformance",
-            "id": "ScienceVizPerformance-box",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-07-statistics",
         "target": "ScienceExportReport-report",
         "data": {
           "sourceHandle": {
@@ -3602,54 +3533,8 @@
         }
       },
       {
-        "source": "ScienceStatsGrouped-grouped",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceStatsGrouped",
-            "id": "ScienceStatsGrouped-grouped",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
         "source": "ScienceFixtureBundle-07-statistics",
-        "target": "ScienceStatsGrouped-grouped",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-07-statistics",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceStatsGrouped-grouped",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-07-statistics",
-        "target": "ScienceVizPerformance-box",
+        "target": "ScienceStatsCorrelation-correlation",
         "data": {
           "sourceHandle": {
             "dataType": "ScienceFixtureBundle",
@@ -3661,99 +3546,7 @@
           },
           "targetHandle": {
             "fieldName": "input_data",
-            "id": "ScienceVizPerformance-box",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceStatsMultiple-tukey",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceStatsMultiple",
-            "id": "ScienceStatsMultiple-tukey",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceStatsMultiple-tukey",
-        "target": "ScienceVizPerformance-box",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceStatsMultiple",
-            "id": "ScienceStatsMultiple-tukey",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceVizPerformance-box",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceStatsSignificance-anova",
-        "target": "ScienceStatsMultiple-tukey",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceStatsSignificance",
-            "id": "ScienceStatsSignificance-anova",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceStatsMultiple-tukey",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceStatsCorrelation-correlation",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceStatsCorrelation",
             "id": "ScienceStatsCorrelation-correlation",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
             "inputTypes": [
               "Data",
               "JSON"
@@ -3763,20 +3556,43 @@
         }
       },
       {
-        "source": "ScienceStatsSignificance-anova",
-        "target": "ScienceExportReport-report",
+        "source": "ScienceFixtureBundle-07-statistics",
+        "target": "ScienceStatsDistribution-distribution",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceStatsSignificance",
-            "id": "ScienceStatsSignificance-anova",
-            "name": "report",
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-07-statistics",
+            "name": "data",
             "output_types": [
               "JSON"
             ]
           },
           "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
+            "fieldName": "input_data",
+            "id": "ScienceStatsDistribution-distribution",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-07-statistics",
+        "target": "ScienceStatsGrouped-grouped",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-07-statistics",
+            "name": "data",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceStatsGrouped-grouped",
             "inputTypes": [
               "Data",
               "JSON"
@@ -3810,6 +3626,52 @@
       },
       {
         "source": "ScienceFixtureBundle-07-statistics",
+        "target": "ScienceVizPerformance-box",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-07-statistics",
+            "name": "data",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceVizPerformance-box",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-07-statistics",
+        "target": "ScienceStatsCorrelation-correlation",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-07-statistics",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceStatsCorrelation-correlation",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-07-statistics",
         "target": "ScienceStatsDistribution-distribution",
         "data": {
           "sourceHandle": {
@@ -3833,19 +3695,111 @@
       },
       {
         "source": "ScienceFixtureBundle-07-statistics",
-        "target": "ScienceStatsCorrelation-correlation",
+        "target": "ScienceStatsGrouped-grouped",
         "data": {
           "sourceHandle": {
             "dataType": "ScienceFixtureBundle",
             "id": "ScienceFixtureBundle-07-statistics",
-            "name": "data",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceStatsGrouped-grouped",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-07-statistics",
+        "target": "ScienceStatsMultiple-tukey",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-07-statistics",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceStatsMultiple-tukey",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-07-statistics",
+        "target": "ScienceStatsSignificance-anova",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-07-statistics",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceStatsSignificance-anova",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-07-statistics",
+        "target": "ScienceVizPerformance-box",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-07-statistics",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceVizPerformance-box",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceStatsCorrelation-correlation",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceStatsCorrelation",
+            "id": "ScienceStatsCorrelation-correlation",
+            "name": "report",
             "output_types": [
               "JSON"
             ]
           },
           "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceStatsCorrelation-correlation",
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
             "inputTypes": [
               "Data",
               "JSON"
@@ -3878,66 +3832,20 @@
         }
       },
       {
-        "source": "ScienceFixtureBundle-07-statistics",
-        "target": "ScienceVizPerformance-box",
+        "source": "ScienceStatsGrouped-grouped",
+        "target": "ScienceExportReport-report",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-07-statistics",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceVizPerformance-box",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-07-statistics",
-        "target": "ScienceStatsSignificance-anova",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-07-statistics",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceStatsSignificance-anova",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-07-statistics",
-        "target": "ScienceStatsDistribution-distribution",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-07-statistics",
-            "name": "data",
+            "dataType": "ScienceStatsGrouped",
+            "id": "ScienceStatsGrouped-grouped",
+            "name": "report",
             "output_types": [
               "JSON"
             ]
           },
           "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceStatsDistribution-distribution",
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
             "inputTypes": [
               "Data",
               "JSON"
@@ -3970,23 +3878,115 @@
         }
       },
       {
-        "source": "ScienceFixtureBundle-07-statistics",
-        "target": "ScienceStatsCorrelation-correlation",
+        "source": "ScienceStatsMultiple-tukey",
+        "target": "ScienceExportReport-report",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-07-statistics",
-            "name": "table",
+            "dataType": "ScienceStatsMultiple",
+            "id": "ScienceStatsMultiple-tukey",
+            "name": "report",
             "output_types": [
-              "Table"
+              "JSON"
             ]
           },
           "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceStatsCorrelation-correlation",
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
             "inputTypes": [
-              "DataFrame",
-              "Table"
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceStatsMultiple-tukey",
+        "target": "ScienceVizPerformance-box",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceStatsMultiple",
+            "id": "ScienceStatsMultiple-tukey",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceVizPerformance-box",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceStatsSignificance-anova",
+        "target": "ScienceStatsMultiple-tukey",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceStatsSignificance",
+            "id": "ScienceStatsSignificance-anova",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceStatsMultiple-tukey",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceStatsSignificance-anova",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceStatsSignificance",
+            "id": "ScienceStatsSignificance-anova",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceVizPerformance-box",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceVizPerformance",
+            "id": "ScienceVizPerformance-box",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
             ],
             "type": "other"
           }

@@ -5103,7 +5103,7 @@
     "edges": [
       {
         "source": "ScienceFixtureBundle-04-spectra",
-        "target": "ScienceMaterialsXrd-xrd",
+        "target": "ScienceExportReport-report",
         "data": {
           "sourceHandle": {
             "dataType": "ScienceFixtureBundle",
@@ -5115,236 +5115,6 @@
           },
           "targetHandle": {
             "fieldName": "input_data",
-            "id": "ScienceMaterialsXrd-xrd",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceMaterialsXrd-xrd",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceMaterialsXrd",
-            "id": "ScienceMaterialsXrd-xrd",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceMaterialsSpectra-raman",
-        "target": "ScienceVizSpectra-overlay",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceMaterialsSpectra",
-            "id": "ScienceMaterialsSpectra-raman",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceVizSpectra-overlay",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceIoInstrumentImport-instrument",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceIoInstrumentImport",
-            "id": "ScienceIoInstrumentImport-instrument",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceIoTableImport-spectrum",
-        "target": "ScienceMaterialsSpectra-raman",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceIoTableImport",
-            "id": "ScienceIoTableImport-spectrum",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceMaterialsSpectra-raman",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-04-spectra",
-        "target": "ScienceIoTableImport-spectrum",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-04-spectra",
-            "name": "data",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceIoTableImport-spectrum",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceIoInstrumentImport-instrument",
-        "target": "ScienceMaterialsXrd-xrd",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceIoInstrumentImport",
-            "id": "ScienceIoInstrumentImport-instrument",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceMaterialsXrd-xrd",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceIoInstrumentImport-instrument",
-        "target": "ScienceMaterialsXrd-xrd",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceIoInstrumentImport",
-            "id": "ScienceIoInstrumentImport-instrument",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceMaterialsXrd-xrd",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceIoTableImport-spectrum",
-        "target": "ScienceMaterialsSpectra-raman",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceIoTableImport",
-            "id": "ScienceIoTableImport-spectrum",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceMaterialsSpectra-raman",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceMaterialsSpectra-raman",
-        "target": "ScienceVizSpectra-overlay",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceMaterialsSpectra",
-            "id": "ScienceMaterialsSpectra-raman",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceVizSpectra-overlay",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceMaterialsSpectra-raman",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceMaterialsSpectra",
-            "id": "ScienceMaterialsSpectra-raman",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
             "id": "ScienceExportReport-report",
             "inputTypes": [
               "Data",
@@ -5379,7 +5149,7 @@
       },
       {
         "source": "ScienceFixtureBundle-04-spectra",
-        "target": "ScienceExportReport-report",
+        "target": "ScienceIoTableImport-spectrum",
         "data": {
           "sourceHandle": {
             "dataType": "ScienceFixtureBundle",
@@ -5391,6 +5161,52 @@
           },
           "targetHandle": {
             "fieldName": "input_data",
+            "id": "ScienceIoTableImport-spectrum",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-04-spectra",
+        "target": "ScienceMaterialsXrd-xrd",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-04-spectra",
+            "name": "data",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceMaterialsXrd-xrd",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceIoInstrumentImport-instrument",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceIoInstrumentImport",
+            "id": "ScienceIoInstrumentImport-instrument",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
             "id": "ScienceExportReport-report",
             "inputTypes": [
               "Data",
@@ -5401,12 +5217,81 @@
         }
       },
       {
-        "source": "ScienceVizSpectra-overlay",
+        "source": "ScienceIoInstrumentImport-instrument",
+        "target": "ScienceMaterialsXrd-xrd",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceIoInstrumentImport",
+            "id": "ScienceIoInstrumentImport-instrument",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceMaterialsXrd-xrd",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceIoInstrumentImport-instrument",
+        "target": "ScienceMaterialsXrd-xrd",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceIoInstrumentImport",
+            "id": "ScienceIoInstrumentImport-instrument",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceMaterialsXrd-xrd",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceIoTableImport-spectrum",
+        "target": "ScienceMaterialsSpectra-raman",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceIoTableImport",
+            "id": "ScienceIoTableImport-spectrum",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceMaterialsSpectra-raman",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceIoTableImport-spectrum",
         "target": "ScienceExportReport-report",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceVizSpectra",
-            "id": "ScienceVizSpectra-overlay",
+            "dataType": "ScienceIoTableImport",
+            "id": "ScienceIoTableImport-spectrum",
             "name": "report",
             "output_types": [
               "JSON"
@@ -5425,11 +5310,126 @@
       },
       {
         "source": "ScienceIoTableImport-spectrum",
-        "target": "ScienceExportReport-report",
+        "target": "ScienceMaterialsSpectra-raman",
         "data": {
           "sourceHandle": {
             "dataType": "ScienceIoTableImport",
             "id": "ScienceIoTableImport-spectrum",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceMaterialsSpectra-raman",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceMaterialsSpectra-raman",
+        "target": "ScienceVizSpectra-overlay",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceMaterialsSpectra",
+            "id": "ScienceMaterialsSpectra-raman",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceVizSpectra-overlay",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceMaterialsSpectra-raman",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceMaterialsSpectra",
+            "id": "ScienceMaterialsSpectra-raman",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceMaterialsSpectra-raman",
+        "target": "ScienceVizSpectra-overlay",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceMaterialsSpectra",
+            "id": "ScienceMaterialsSpectra-raman",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceVizSpectra-overlay",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceMaterialsXrd-xrd",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceMaterialsXrd",
+            "id": "ScienceMaterialsXrd-xrd",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceVizSpectra-overlay",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceVizSpectra",
+            "id": "ScienceVizSpectra-overlay",
             "name": "report",
             "output_types": [
               "JSON"

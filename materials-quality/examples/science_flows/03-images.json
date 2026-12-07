@@ -2485,6 +2485,98 @@
     ],
     "edges": [
       {
+        "source": "ScienceExportTable-digitized-csv",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceExportTable",
+            "id": "ScienceExportTable-digitized-csv",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceExtractChartDigitize-digitize",
+        "target": "ScienceExportTable-digitized-csv",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceExtractChartDigitize",
+            "id": "ScienceExtractChartDigitize-digitize",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceExportTable-digitized-csv",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceExtractChartDigitize-digitize",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceExtractChartDigitize",
+            "id": "ScienceExtractChartDigitize-digitize",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceExtractChartDigitize-digitize",
+        "target": "ScienceExportTable-digitized-csv",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceExtractChartDigitize",
+            "id": "ScienceExtractChartDigitize-digitize",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceExportTable-digitized-csv",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
         "source": "ScienceExtractImageOcr-words",
         "target": "ScienceExportReport-report",
         "data": {
@@ -2522,29 +2614,6 @@
           "targetHandle": {
             "fieldName": "reports",
             "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceIoImageImport-image",
-        "target": "ScienceExtractImageTables-grid",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceIoImageImport",
-            "id": "ScienceIoImageImport-image",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceExtractImageTables-grid",
             "inputTypes": [
               "Data",
               "JSON"
@@ -2600,112 +2669,20 @@
         }
       },
       {
-        "source": "ScienceExtractChartDigitize-digitize",
-        "target": "ScienceExportTable-digitized-csv",
+        "source": "ScienceFixtureBundle-03-images",
+        "target": "ScienceIoImageImport-image",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceExtractChartDigitize",
-            "id": "ScienceExtractChartDigitize-digitize",
-            "name": "report",
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-03-images",
+            "name": "data",
             "output_types": [
               "JSON"
             ]
           },
           "targetHandle": {
             "fieldName": "input_data",
-            "id": "ScienceExportTable-digitized-csv",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceExtractChartDigitize-digitize",
-        "target": "ScienceExportTable-digitized-csv",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceExtractChartDigitize",
-            "id": "ScienceExtractChartDigitize-digitize",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceExportTable-digitized-csv",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceIoImageImport-image",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceIoImageImport",
             "id": "ScienceIoImageImport-image",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceExtractChartDigitize-digitize",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceExtractChartDigitize",
-            "id": "ScienceExtractChartDigitize-digitize",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceExportTable-digitized-csv",
-        "target": "ScienceExportReport-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceExportTable",
-            "id": "ScienceExportTable-digitized-csv",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "reports",
-            "id": "ScienceExportReport-report",
             "inputTypes": [
               "Data",
               "JSON"
@@ -2738,20 +2715,43 @@
         }
       },
       {
-        "source": "ScienceFixtureBundle-03-images",
-        "target": "ScienceIoImageImport-image",
+        "source": "ScienceIoImageImport-image",
+        "target": "ScienceExtractImageTables-grid",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-03-images",
-            "name": "data",
+            "dataType": "ScienceIoImageImport",
+            "id": "ScienceIoImageImport-image",
+            "name": "report",
             "output_types": [
               "JSON"
             ]
           },
           "targetHandle": {
             "fieldName": "input_data",
+            "id": "ScienceExtractImageTables-grid",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceIoImageImport-image",
+        "target": "ScienceExportReport-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceIoImageImport",
             "id": "ScienceIoImageImport-image",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "reports",
+            "id": "ScienceExportReport-report",
             "inputTypes": [
               "Data",
               "JSON"
