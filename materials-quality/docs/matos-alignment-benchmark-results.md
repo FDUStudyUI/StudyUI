@@ -1,6 +1,6 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：ZCode 用 OpenCode 重跑 MatTools 21 题完成（18 valid，0.722/0.879/0.889）；RCB 12 题正在同路由重跑（2026-12-05）。**
+> **状态：ZCode 用 OpenCode 重跑 MatTools 21 题完成（18 valid，0.722/0.879/0.889）；RCB 12 题同路由重跑完成 8/12（Chemistry/Energy 已评分，均值 21.16），Material 4 题因 OpenCode Go 月度额度用尽未跑（约 2026-12-08 重置，见 3.1）。**
 > 全量测试已通过；MatTools 的 84 个 result 中有 78 个 valid、6 个 infrastructure。
 > RCB 图像 rubric 的 judge 改为 OpenCode `gemini-4-argon` + `x-opencode-session`；
 > 它不是 MatOS 官方的 GPT-5.1 judge，分数只作同题参考，不能直接排名。
@@ -58,6 +58,35 @@
 - judge 不是 MatOS 官方 GPT-5.1；31.82 不能与 MatOS 19.20/19.46 直接排名。
 - 这组结果只说明“在当前工具链下，12 题都能被某个 harness 完成并评分”，不是 ZCode 单独完成 12 题。
 
+### 3.1 ZCode 同路由重跑（8/12，因额度中断）
+
+2026-12-05 用 ZCode + OpenCode `deepseek-v4.1-flash`（与 Claude/Codex 同一路由）
+重跑全部 12 题（`zcode-rcb-opencode-12c`，串行逐题，wall ≈ 7.7 h）：
+
+| task | report | score |
+|---|---|---:|
+| Chemistry_000 | 有 | 28.15 |
+| Chemistry_001 | 有 | 8.40 |
+| Chemistry_002 | 有 | 14.50 |
+| Chemistry_003 | 有 | 0.00（judge 解析失败，见下） |
+| Energy_000 | 有 | 10.80 |
+| Energy_001 | 有 | 26.50 |
+| Energy_002 | 有 | 31.50 |
+| Energy_003 | 有 | 49.40 |
+| Material_000–003 | 无 | 未评分（额度用尽） |
+
+- 8 个已完成 run 都有 `report/report.md`；已评分 8 题均值 **21.16**。
+- Material_000–003 全部在启动约 27 分钟后撞上 OpenCode Go 月度额度
+  （429 `GoUsageLimitError`，"resets in 2d 21h"，约 2026-12-08 重置）；
+  agent 指数退避重试后放弃，无报告。批次本身正常退出（12 runs，driver errors 0）。
+- Chemistry_003 的 0.00 不是报告质量分：report 存在，但 judge 对每个 item
+  返回 "Failed to parse scoring response"，解析失败按 0 计。复核 judge 日志前
+  不应把它当作 ZCode 在该题的真实水平。
+- 该均值只覆盖 8 题，且与第 3 节的跨 harness 31.82 不是同一口径
+  （本节全部为 ZCode + OpenCode 同路由、同 skill bundle）。
+- 额度重置后可用 `--resume` 只补 Material 4 题；Chemistry/Energy 的 8 个
+  有报告 run 会被跳过。
+
 ## 4. MatTools 21 题（83/84 个 run 完成）
 
 - 运行：第一轮 8 并行 + 续跑 2 并行；续跑使用 `--resume` 跳过已有
@@ -108,8 +137,17 @@
   和 Codex（0.650）；子任务正确率 0.671 也低于 Claude/Codex 的 0.764/0.797，
   但明显高于 Native 的 0.268。
 - StudyUI-DSH 的函数可运行率 0.850；主要失败是生成函数报错
-  （`ValueError: function output is not a non-empty dict`、`NameError`、
-  缺少 `dscribe`）和个别题不返回 `<answer>`。
+  （`ValueError: function output is not a non-empty dict`、`NameError: Path`）
+  和个别题不返回 `<answer>`。
+- “缺少 dscribe”的准确定性：评分环境 `.matvenv` 与上游 requirements.txt 一致
+  （dscribe 只是 pymatgen-analysis-defects 的可选 extra，上游 Docker 同样没有），
+  但 agent 的开发环境 `.demo-venv` 有 dscribe 2.1.3，于是自测通过、评分失败。
+  机制是 `get_freysoldt_correction` 未显式给出缺陷分数坐标时走
+  `DefectSiteFinder()`（SOAP）→ 需要 dscribe；显式传 `defect_frac_coords` 即可
+  完全绕开。全批 2 例：`studyui_dsh/test_formation_energy_diagram_numerical`、
+  `native_dsh/test_substitution`。这是本地复现特有的“开发环境 ⊃ 评分环境”
+  错配（上游 agent 与评分同容器），对四个 harness 一视同仁，但会惩罚依赖
+  可选包的解法；提示词未告知评分环境的包集合。
 - StudyUI 在 `test_substitution`、`test_vacancy` 上做出了部分正确子任务
   （13/18、9/10），但未达到整题成功；这两题的完整代码能力仍是弱项。
 - infrastructure 包括 `test_kumagai`、`test_substitution` 等被超时/内存/文件占用
@@ -136,6 +174,8 @@
 
 - **中断原因**：宿主可用内存过低，系统内存回收器停止了后台 shell；两次续跑
   （MatTools 4 并行 + RCB 4 并行，共 8 个 agent）仍被停止。这不是代码或评分错误。
+- **RCB 同路由重跑中断（2026-12-05）**：OpenCode Go 月度额度在 Material_000–003
+  上用尽（429），8/12 完成后停止；与内存回收无关，批次正常退出。
 - 12 并行曾触发 `MemoryError`/`DLL load failed`；已降级到 4–8 并行 + 8 GB
   free-RAM 下限，并把评分环境错误标为 infrastructure。
 - 样本小：MatTools 84 个 result（78 valid）、ResearchClawBench 仅 4 个有效 run
@@ -157,6 +197,8 @@
 - `external-bench/rcb-runs/chem000-2b/`（Codex Chemistry_000 29.85；StudyUI 超时无报告；Codex Material_002 报告 62.90）
 - `external-bench/rcb-runs/chem000-native2/`（Native Chemistry_000 13.40，6h 超时但有报告）
 - `external-bench/rcb-runs/material002-sn/`（StudyUI/Native Material_002，运行中）
+- `external-bench/rcb-runs/zcode-rcb-opencode-12c/`（ZCode 同路由 12 题重跑：
+  Chemistry/Energy 8 题有报告并评分，Material 4 题因额度失败，见 3.1）
 - `materials-quality/src/materials_quality/assets/reference_catalog.json`
 - `materials-quality/docs/asset-catalog.md`
 - `materials-quality/docs/matos-alignment-benchmark-results.md`（本文件）
@@ -167,8 +209,9 @@
   `test_kumagai` 的 Windows 文件占用错误。
 - MatTools 已有 `--resume` 支持：若还要补缺口，只需重跑 6 个 infrastructure
   （含 Claude `test_kumagai`）；其余 78 个 valid run 可直接复用。
-- ResearchClawBench 的 judge 已切到 OpenCode `gemini-4-argon` + session header；
-  Chemistry_000 已有 Codex/Claude/Native 分数，Material_002 只有 Codex 分数。
-  StudyUI/Native/Claude 的 Material_002 都没有报告；StudyUI 在 RCB 上仍无有效分。
-  其余 10 题尚未运行。当前单批并发 ≤3，避免内存回收。
+- ResearchClawBench 的 judge 已切到 OpenCode `gemini-4-argon` + session header。
+  ZCode 同路由重跑已完成 Chemistry/Energy 8 题（见 3.1）；Material_000–003
+  因 OpenCode Go 月度额度用尽未跑，额度约 2026-12-08 重置，之后用 `--resume`
+  只补这 4 题。跨 harness 补全（第 3 节）不变；StudyUI 产品本身（`studyui_dsh`）
+  在 RCB 上仍无有效分。
 - **不会自动重启被内存回收器停止的任务**；需要用户再次确认后才能继续。
