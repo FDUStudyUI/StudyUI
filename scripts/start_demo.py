@@ -212,7 +212,9 @@ def setup_environment(venv: Path, package: Path, env: dict[str, str]) -> None:
     python = venv_python(venv)
     if not python.is_file():
         if sys.version_info[:2] != (3, 10):
-            raise ValueError("Run setup using Python 3.10 (Windows: py -3.10)")
+            raise ValueError(
+                "Run setup using Python 3.10 (macOS: brew install python@3.10; Windows: py -3.10)"
+            )
         subprocess.run([sys.executable, "-B", "-m", "venv", str(venv)], env=env, check=True)
     config = venv / "pyvenv.cfg"
     if not config.is_file():
@@ -932,7 +934,7 @@ def check_web(runtime: Path, port: int, backend_port: int) -> int:
     except dsh_web.DshWebError as exc:
         problems.append(str(exc))
     if dsh_engine.resolve_command(settings_path) is None:
-        problems.append("DSH is not provisioned; run start_demo.bat --setup first")
+        problems.append("DSH is not provisioned; run the launcher with --setup first")
     profile_dir = dsh_web.web_profile_dir(settings_path)
     if not profile_dir.is_dir():
         problems.append(f"DSH Web profile is missing: {profile_dir}")
@@ -1047,7 +1049,7 @@ def start_web(
         command = dsh_engine.resolve_command(settings_path)
         if command is None:
             print(
-                "DSH is not provisioned. Run start_demo.bat --setup first.",
+                "DSH is not provisioned. Run the launcher with --setup first.",
                 file=sys.stderr,
                 flush=True,
             )

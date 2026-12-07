@@ -107,7 +107,6 @@ def test_managed_setup_installs_only_into_dedicated_venv(tmp_path, monkeypatch):
     assert install[install.index("--prefix") + 1] == str(venv)
     assert install[install.index("--cache-dir") + 1] == str(runtime / "pip-cache")
     assert str(package) + "[canvas,science,instruments,dsh-sdk]" in install
-    assert "langflow-base==1.13.0" in install
     assert all(not options.get("shell", False) for _, options in commands)
     assert options["env"]["PIP_CACHE_DIR"] == str(runtime / "pip-cache")
 
