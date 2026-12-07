@@ -44,7 +44,16 @@ jobs:
             '../dsh-plugins/**/*.json' \
             '../.github/workflows/*.yml' \
             ../.prettierrc.json
-      - run: python -m pytest -q
+      - name: Run tests
+        run: |
+          set -o pipefail
+          python -m pytest -q --tb=short 2>&1 | tee /tmp/pytest.log
+      - name: Report failing tests
+        if: failure()
+        run: |
+          grep -E "^(FAILED|ERROR)" /tmp/pytest.log | head -40 | while IFS= read -r line; do
+            echo "::error title=pytest failure::$line"
+          done
       - run: python -m scripts.build_example
       - run: python -m scripts.build_mechanics
       - run: python -m scripts.build_science_components --check
