@@ -12,11 +12,12 @@ StudyUI 让研究者用自然语言描述研究目标、检查本地数据、检
 
 ## 项目简介
 
-StudyUI 由三层组成：
+StudyUI 分四层：
 
-- **StudyUI Agent Harness**：项目会话、持久任务、流式进度、权限档位、一次性审批、调用审计、Skills 预检和受控工具调用。默认由 **DeepSeek Harness（DSH）官方 Python SDK** 引擎执行 agent 循环，支持会话恢复与原生工具审批；DSH 不可用时回退到内置 harness。
-- **工作流画布与执行器**：基于 LFX/LFX 的本地画布，保存为可恢复的 JSON 工作流；节点代码来自仓库登记的 StudyUI 组件。
-- **材料科学节点库**：覆盖数据接入、提取、预处理、质量检查、材料分析、统计建模、可视化和文献证据的 70 个组件。
+- **界面层**：**DSH Web 对话界面**（按项目组织研究对话）与**工作流画布**（原生端口和连线，保存为可恢复的 JSON 工作流）。
+- **服务层**：本地 Python sidecar（FastAPI，仅回环）—— **Agent Harness**（项目会话、持久任务、流式进度、权限档位、一次性审批、调用审计、Skills 预检）、**StudyUI MCP server**（参考资产与科研工具）和工作流存储、版本与运行账本。
+- **引擎层**：agent 循环默认由 **DeepSeek Harness（DSH）官方 Python SDK** 执行，支持会话恢复与原生工具审批，DSH 不可用时回退内置 harness；**引擎可替换** —— 同一份技能包已实测驱动 DSH、Claude Code、Codex、ZCode 循环（见[基准评测结果](materials-quality/docs/matos-alignment-benchmark-results.md)）。工作流执行由 **lfx 运行时**完成，节点代码来自仓库登记的 StudyUI 组件。
+- **资产层**：**70 个登记材料科学节点**（覆盖数据接入、提取、预处理、质量检查、材料分析、统计建模、可视化和文献证据）、**45 条参考资产目录**（数据/工具/元数据，经 MCP 工具只读访问）和按任务确定性选择的**科研技能包**。
 
 它面向“从原始数据到可复核结果”的完整链路：导入仪器或表格数据，检查单位、缺失值、重复和异常，执行确定性科学计算，生成图件与报告，并保留来源、哈希、参数和运行记录。
 
@@ -104,19 +105,56 @@ sh ./start_demo.sh --setup
 ## 整体架构
 
 ```mermaid
-flowchart LR
-  U[研究者] --> UI[StudyUI 对话与项目界面]
-  UI --> API[本地 FastAPI 服务]
-  API --> H[Agent Harness]
-  API --> C[LFX 画布与执行器]
+flowchart TB
+  U[研究者]
+  subgraph UI层["界面层"]
+    W["DSH Web 对话界面"]
+    CV["工作流画布"]
+  end
+  subgraph 服务层["本地 sidecar（FastAPI，仅回环）"]
+    H["Agent Harness：会话 / 任务 / 权限 / 审批 / 审计"]
+    M["StudyUI MCP：参考资产与科研工具"]
+    WF["工作流存储 / 版本 / 运行账本"]
+  end
+  subgraph 引擎层
+    E["Agent 循环：DSH SDK（可替换）"]
+    C["lfx 工作流执行器"]
+  end
+  subgraph 资产层
+    S["科研技能包（按任务确定性选择）"]
+    N["70 个登记节点"]
+    A["参考资产目录 45 条"]
+  end
+  U --> W
+  U --> CV
+  W --> H
+  CV --> C
+  H --> E
+  E --> S
+  H --> M
+  M --> A
+  H --> WF
   H --> C
-  H --> S[Skills 预检与学术元数据]
-  C --> N[70 个登记材料节点]
-  API --> D[(SQLite / JSON / 审计)]
+  C --> N
   N --> O[表格 / 图件 / 报告 / 证据]
+  H --> D[(SQLite / JSON / 审计)]
 ```
 
 Agent 在创建或修改工作流前会检查组件目录、端口、数据类型、项目归属和权限。工作流执行时，节点代码重新绑定到已安装版本，用户参数保留；未知节点、自定义代码和未登记操作不会执行。
+
+## 与普通 Skills 和 Harness 插件的区别
+
+| | 普通 Skills | Harness 插件 | StudyUI |
+|---|---|---|---|
+| 本质 | 提示词与流程指引 | 把技能/工具接到某个外部 agent 循环上的适配层 | 完整的本地研究工作台 |
+| 执行 | 无，宿主 agent 现场发挥 | 外部 agent 的循环（可自验证，但环境与边界归宿主） | DSH agent 循环 + lfx 确定性画布，登记节点之外不执行 |
+| 边界与治理 | 无 | 由宿主决定 | 权限档位、一次性审批、调用审计、Skill 沙箱 |
+| 溯源 | 无 | 无 | 逐节点来源、哈希、参数、版本与运行记录 |
+| 界面 | 无 | 宿主的终端或 IDE | DSH Web 对话 + 工作流画布 |
+
+- **只有 Skills**：技能文本告诉 agent“该怎么做”，但执行了什么、怎么执行、留下什么记录，全部取决于宿主 agent 及其环境。
+- **只有 Harness 插件**：外部 agent（Claude Code、Codex、ZCode…）获得了领域技能和工具，权限与数据边界却按宿主的规则来；没有本地运行时、确定性节点和产品界面。基准评测里的 `studyui_zcode` 等行就是这一层 —— 同一份技能包插到不同循环上对比能力。
+- **StudyUI**：Skills 和 harness 适配都在其中（`studyui-*` 技能包、可替换的 agent 循环），但产品价值在它们之上 —— **组件目录约束**（未知节点和自定义代码不执行）、**治理**（默认项目协作，越界需审批）、**逐节点溯源**，以及**不依赖 agent 的确定性执行**。换 agent 循环，这三样不动。
 
 ## 节点类型与完整清单
 
@@ -327,7 +365,7 @@ XRD、光谱、热分析、力学、SEM/EDS、显微结构和电学。
 | 前端渲染 | [Markdown-It](https://github.com/markdown-it/markdown-it)、[KaTeX](https://github.com/KaTeX/KaTeX)、[DOMPurify](https://github.com/cure53/DOMPurify) |
 | 测试与工程 | [pytest](https://github.com/pytest-dev/pytest)、[Ruff](https://github.com/astral-sh/ruff)、[Playwright](https://github.com/microsoft/playwright) |
 
-学术检索连接到 Crossref、OpenAlex、Semantic Scholar、Europe PMC、DataCite 和 arXiv 的元数据接口；这些服务提供检索数据，不构成对论文全文或实验结论的获取。完整第三方许可见 [`THIRD_PARTY_NOTICES.md`](materials-quality/THIRD_PARTY_NOTICES.md) 和 `agent/ui/assets/vendor/manifest.json`。
+学术检索连接到 Crossref、OpenAlex、Semantic Scholar、Europe PMC、DataCite 和 arXiv 的元数据接口；这些服务提供检索数据，不构成对论文全文或实验结论的获取。完整第三方许可见 [`THIRD_PARTY_NOTICES.md`](materials-quality/THIRD_PARTY_NOTICES.md)。
 
 ## 开发与验证
 
@@ -355,19 +393,24 @@ python scripts/build_portable.py
 ```text
 StudyUI/
 ├─ start_demo.bat / start_demo.sh       # 启动器
-├─ scripts/                             # 启动、便携包构建和验收
+├─ scripts/                             # 启动器、便携包构建和 DSH 配置
 ├─ docs/                                # 产品、Harness、安全和演示文档
-│  └─ history/                          # 历史计划、参赛材料与修复日志
+│  ├─ history/                          # 历史计划与修复日志
+│  └─ spikes/                           # 技术预研
 ├─ demo_datasets/                       # 五个演示的原始数据
 ├─ materials-quality/
-│  ├─ components/                       # 70 个登记节点
+│  ├─ components/                       # 48 个生成的科学组件（70 个登记节点的操作键部分）
 │  ├─ src/materials_quality/
-│  │  ├─ agent/                         # Agent、任务、权限、API、UI
-│  │  ├─ science/                       # 科学计算与表单适配
-│  │  ├─ skills/                        # Skills 规划与执行
+│  │  ├─ agent/                         # Agent 循环、权限审批、任务、MCP 与画布服务
+│  │  ├─ science/                       # 科学计算、节点目录与表单适配
+│  │  ├─ assets/                        # 参考资产目录与资产图
+│  │  ├─ skills/                        # 科研技能包与确定性选择
 │  │  ├─ batch/                         # 批量处理
+│  │  ├─ evaluation/ / evolution/       # 评测套件与知识演化
 │  │  └─ demos/                         # 演示清单、数据和参考流程
 │  ├─ examples/                         # 可导入示例流程
+│  ├─ scripts/                          # 构建、评测与验收脚本（见 scripts/README.md）
+│  ├─ testfixtures/                     # 基准与验收夹具
 │  ├─ docs/                             # 节点、方法和验收文档
 │  └─ tests/                            # 单元、契约、API 和 UI 回归
 └─ README.md
@@ -381,6 +424,7 @@ StudyUI/
 - [Agent 可靠性与任务恢复](docs/agent-reliability.md)
 - [五个演示案例](docs/demo-five-cases.md)
 - [证据引导分析](docs/evidence-guided-analysis.md)
+- [基准评测：多 Agent 对比结果](materials-quality/docs/matos-alignment-benchmark-results.md)
 - [材料节点包说明](materials-quality/README.md)
 - [科学节点输入输出](materials-quality/docs/science-io.md)
 - [科研可靠性指南](materials-quality/docs/research-reliability.md)
@@ -390,7 +434,7 @@ StudyUI/
 
 StudyUI 自有代码与文档采用 [PolyForm Noncommercial License 1.0.0](LICENSE)：允许个人研究、教学与非商业组织使用，**禁止商业使用**。商业授权请联系项目维护者。
 
-第三方组件保留各自许可（LFX/LFX、DeepSeek Harness 等），详见 [`THIRD_PARTY_NOTICES.md`](materials-quality/THIRD_PARTY_NOTICES.md) 与 `agent/ui/assets/vendor/manifest.json`。
+第三方组件保留各自许可（lfx、DeepSeek Harness 等），详见 [`THIRD_PARTY_NOTICES.md`](materials-quality/THIRD_PARTY_NOTICES.md)。
 
 > 说明：`beta-demo` 及更早的发布版本按发布时的 MIT 许可分发，已获得的副本继续适用 MIT；本次变更适用于本仓库当前及后续版本。
 

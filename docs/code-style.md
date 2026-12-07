@@ -21,9 +21,8 @@ ruff format --check ../scripts --config pyproject.toml
 
 ```sh
 npx --yes prettier@3.3.3 --check \
-  materials-quality/src/materials_quality/agent/ui/index.html \
-  'materials-quality/src/materials_quality/agent/ui/assets/*.js' \
-  'materials-quality/src/materials_quality/agent/ui/assets/*.css' \
+  'dsh-plugins/**/*.js' \
+  'dsh-plugins/**/*.json' \
   'scripts/assets/*.html' \
   '.github/workflows/*.yml' \
   .prettierrc.json
@@ -32,10 +31,10 @@ npx --yes prettier@3.3.3 --check \
 将 `--check` 换成 `--write` 可自动格式化这些前端文件。Windows PowerShell 用户可将该命令
 写在一行，或将续行符 `\` 替换为反引号。
 
-不要重新格式化 `agent/ui/assets/vendor/` 中的第三方资源：其原始字节受完整性清单保护。
-`.prettierignore` 还排除了生成的组件、示例流程、数据集、工作流和本机运行数据；需要更新
-这些内容时，应使用相应的 `scripts/build_*.py` 脚本或应用本身。完成修改后运行相关测试，
-涉及界面时还应运行浏览器回归测试。
+画布前端（workbench-ui）在首次启动时由启动器从 vendor 源准备并打 StudyUI 补丁，属于
+本机生成物，不在仓库中手改。`.prettierignore` 还排除了生成的组件、示例流程、数据集、
+工作流和本机运行数据；需要更新这些内容时，应使用相应的 `scripts/build_*.py` 脚本或应用
+本身。完成修改后运行相关测试，涉及界面时还应运行浏览器回归测试。
 
 科学组件与 `science/catalog.json` 由源 CATALOG 生成，禁止手改生成文件。修改节点定义后先
 再生成，并用 `--check` 确认没有漂移（CI 也执行该检查）：

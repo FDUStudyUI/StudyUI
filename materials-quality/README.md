@@ -129,16 +129,19 @@ StudyUI/
 ├── docs/                              # 产品运行、Harness、安全与研究说明
 ├── demo_datasets/                     # 五个首页演示数据
 ├── materials-quality/
-│   ├── components/                    # 经登记的 LFX 科研组件
+│   ├── components/                    # 经登记的 lfx 科研组件（48 个生成组件）
 │   ├── src/materials_quality/
-│   │   ├── agent/                     # Agent、任务、权限、API、工作流存储与画布
-│   │   ├── science/                   # 可独立测试的科研计算、适配器与表单
-│   │   ├── batch/                     # 多文件和批量分析能力
+│   │   ├── agent/                     # Agent 循环、权限审批、任务、MCP 与画布服务
+│   │   ├── science/                   # 可独立测试的科研计算、节点目录与表单适配
+│   │   ├── assets/                    # 参考资产目录与资产图
 │   │   ├── skills/                    # 科研任务规划、执行和报告能力
+│   │   ├── batch/                     # 多文件和批量分析能力
+│   │   ├── evaluation/ / evolution/   # 评测套件与知识演化
 │   │   └── demos/                     # 演示数据目录与参考工作流
 │   ├── examples/                      # 可导入流程、输入数据和端到端示例
+│   ├── scripts/                       # 构建、评测与验收脚本（见 scripts/README.md）
+│   ├── testfixtures/                  # 基准与验收夹具
 │   ├── docs/                          # 节点、方法、批处理和开发文档
-│   ├── scripts/                       # 示例生成、验收和评估脚本
 │   ├── tests/                         # 单元、契约、API 和 UI 回归测试
 │   └── pyproject.toml                 # 包元数据、依赖组和 pytest 配置
 ├── workflows/                         # 本机工作流 JSON 与历史/恢复目录
