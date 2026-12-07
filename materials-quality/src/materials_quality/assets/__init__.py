@@ -1,5 +1,7 @@
 """Layered scientific asset graph for StudyUI."""
 
+from __future__ import annotations
+
 from .catalog_bridge import build_default_asset_graph, cached_default_asset_graph
 from .domain_knowledge import TASK_BOUNDARIES, extended_task_catalog, search_domain_method_cards
 from .graph import AssetGraph

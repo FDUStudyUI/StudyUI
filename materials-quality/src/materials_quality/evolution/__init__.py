@@ -1,5 +1,7 @@
 """Evidence-driven declarative knowledge evolution for StudyUI."""
 
+from __future__ import annotations
+
 from .acceptance import (
     EVOLUTION_APPROVAL_ACTION,
     EVOLUTION_MODES,

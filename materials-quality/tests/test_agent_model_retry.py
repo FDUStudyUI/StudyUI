@@ -371,14 +371,14 @@ def test_pinned_dataset_schema_injected_into_messages(tmp_path):
     agent.store.add_project_directory(project, tmp_path)
     session = agent.new_session(project_id=project)
 
-    # 模拟首轮 inspect 文件
+    # First turn: inspect a file
     res = agent._dispatch(session, "inspect_research_file", {"path": str(csv_file)}, f"分析 {csv_file}")
     assert "recommended_import_config" in res
 
-    # 次轮用户发起自然分析请求
+    # Second turn: user asks for a natural-language analysis
     agent.run_turn(session, "继续分析这份拉伸数据")
 
-    # 验证系统消息中动态注入了活动数据集看板
+    # The system message injects a live dataset dashboard
     schema_msgs = [
         m
         for m in captured_messages[0]
@@ -442,7 +442,7 @@ def test_runtime_error_self_healing_guidance(tmp_path):
 def test_monotonicity_warning_and_gbk_encoding(tmp_path):
     from materials_quality.agent.data_inspection import inspect_file
 
-    # 测试递减数据与 GBK 中文编码
+    # Decreasing data written with GBK-encoded Chinese headers
     gbk_file = tmp_path / "decreasing_raman.txt"
     content = "波长 强度\n800 10\n750 20\n700 35\n650 50\n"
     gbk_file.write_bytes(content.encode("gbk"))

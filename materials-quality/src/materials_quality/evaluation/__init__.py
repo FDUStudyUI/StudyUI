@@ -1,5 +1,7 @@
 """Decoupled real-instrument evaluation suite for StudyUI."""
 
+from __future__ import annotations
+
 from .benchmark_suite import (
     EXPERT_RUBRIC_COLUMNS,
     build_decoupled_summary,

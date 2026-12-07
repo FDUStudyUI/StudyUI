@@ -1,5 +1,7 @@
 """Optional materials-science solver plugins with graceful degradation."""
 
+from __future__ import annotations
+
 from .pybamm_battery import (
     SUPPORTED_MODELS,
     evaluate_operating_boundaries,
