@@ -106,7 +106,7 @@ def _dependency_array(text: str, key: str) -> str | None:
 def requirements(package: Path, *, optional: bool = False) -> list[str]:
     """Read the project's dependency arrays without importing project dependencies."""
     text = (package / "pyproject.toml").read_text(encoding="utf-8")
-    result = [] if optional else ["langflow-base==1.13.0", "lfx==1.13.0"]
+    result = [] if optional else ["lfx==1.13.5"]
     keys = ("instruments",) if optional else ("dependencies", "canvas", "science")
     for key in keys:
         value = _dependency_array(text, key)
@@ -255,7 +255,6 @@ def setup_environment(venv: Path, package: Path, env: dict[str, str]) -> None:
             env["PIP_CACHE_DIR"],
             "-e",
             str(package) + "[canvas,science,instruments,dsh-sdk]",
-            "langflow-base==1.13.0",
         ],
         env=env,
         check=True,
@@ -361,29 +360,40 @@ def apply_studyui_canvas_theme(python: Path, runtime: Path | None = None) -> Non
         "PYTHONUTF8": "1",
         "PYTHONIOENCODING": "utf-8",
     }
-    result = subprocess.run(
+    # langflow-base is only the vendor frontend's distribution vehicle; its
+    # python backend is dead weight for this project (lfx runs without it, and
+    # keeping both lets lfx's backend heuristics pick the langflow paths). When
+    # it is absent, reuse the already-provisioned runtime copy — the patches
+    # below are guarded and the bundle patch re-applies from its original
+    # backup, so re-provisioning stays idempotent either way.
+    frontend = (runtime or ROOT / ".demo-runtime") / "workbench-ui"
+    probe = subprocess.run(
         [
             str(python),
             "-c",
             "from importlib.metadata import distribution; print(distribution('langflow-base').locate_file("
             "'langflow/frontend'))",
         ],
-        check=True,
         capture_output=True,
         text=True,
         encoding="utf-8",
         env=child_env,
         timeout=15,
     )
-    vendor_frontend = Path(result.stdout.strip())
-    frontend = (runtime or ROOT / ".demo-runtime") / "workbench-ui"
-    shutil.copytree(
-        vendor_frontend,
-        frontend,
-        dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns("studyui-*"),
-    )
-    strip_vendor_branding(frontend)
+    if probe.returncode == 0 and probe.stdout.strip():
+        vendor_frontend = Path(probe.stdout.strip())
+        shutil.copytree(
+            vendor_frontend,
+            frontend,
+            dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns("studyui-*"),
+        )
+        strip_vendor_branding(frontend)
+    elif not (frontend / "index.html").is_file():
+        raise RuntimeError(
+            "canvas frontend is missing and langflow-base is not installed; "
+            "install langflow-base once to provision it, or restore the runtime workbench-ui"
+        )
     index_path = frontend / "index.html"
     if not index_path.is_file():
         raise RuntimeError(f"canvas frontend entry was not found: {index_path}")
@@ -1290,10 +1300,7 @@ def main(argv: list[str] | None = None) -> int:
             if existing and not existing["required_missing"] and not existing["optional_missing"]:
                 print("Existing dedicated environment is complete; reusing it without network installation.")
             else:
-                print(
-                    "SETUP: installing the current package [canvas,science,instruments,dsh-sdk] "
-                    "+ langflow-base==1.13.0"
-                )
+                print("SETUP: installing the current package [canvas,science,instruments,dsh-sdk]")
                 print("Installation target: " + str(ROOT / ".demo-venv"), flush=True)
                 prepare_runtime(runtime)
                 setup_environment(ROOT / ".demo-venv", PACKAGE, runtime_environment(runtime))

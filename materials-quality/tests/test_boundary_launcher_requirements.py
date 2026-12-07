@@ -42,7 +42,7 @@ def test_nested_brackets_in_dependency_spec_are_read(tmp_path):
     )
     result = load_launcher().requirements(folder)
     assert "uvicorn[standard]>=0.30" in result
-    assert result[:2] == ["langflow-base==1.13.0", "lfx==1.13.0"]
+    assert result[0] == "lfx==1.13.5"
 
 
 def test_comment_lines_inside_dependency_array_are_read(tmp_path):
@@ -84,13 +84,13 @@ def test_empty_arrays_still_return_runtime_pins(tmp_path):
     folder.mkdir()
     (folder / "pyproject.toml").write_text("".join(line + chr(10) for line in lines), encoding="utf-8")
     result = load_launcher().requirements(folder)
-    assert result == ["langflow-base==1.13.0", "lfx==1.13.0"]
+    assert result == ["lfx==1.13.5"]
 
 
 def test_real_project_dependencies_are_read():
     demo = load_launcher()
     result = demo.requirements(PACKAGE)
-    assert result[:2] == ["langflow-base==1.13.0", "lfx==1.13.0"]
+    assert result[0] == "lfx==1.13.5"
     assert any(item.startswith("pandas") for item in result)
     optional = demo.requirements(PACKAGE, optional=True)
     assert any(item.startswith("h5py") for item in optional)

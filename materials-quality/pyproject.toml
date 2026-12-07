@@ -13,16 +13,16 @@ dependencies = [
   "pandas>=2.0,<3.0",
   "pint==0.24.4",
   "jsonschema>=4.23,<5",
-  "filelock>=3.16,<4",
+  "filelock>=4.1,<5",
   "keyring>=25,<27",
   "mcp>=1.30,<2",
   "requests>=2.32,<3",
 ]
 
 [project.optional-dependencies]
-canvas = ["lfx==1.13.0", "langchain-community>=0.4,<0.5"]
+canvas = ["lfx==1.13.5", "langchain-community>=0.4,<0.5"]
 dev = ["pytest>=8,<10", "ruff==0.17.3", "build>=1.2"]
-ui-test = ["langflow-base==1.13.0", "playwright==1.64.1"]
+ui-test = ["playwright==1.64.1"]
 dsh-sdk = ["deepseek-harness-sdk==0.2.2rc2"]
 instruments = ["h5py>=3.10,<4", "netCDF4>=1.6,<2", "zarr>=2.18,<3"]
 science = [

@@ -70,7 +70,7 @@ exceptiongroup==1.3.1
 fastapi-pagination==0.16.1
 fastapi==0.162.0
 fastuuid==0.14.0
-filelock==3.32.7
+filelock==4.1.0
 flatbuffers==25.12.19
 flexcache==0.3
 flexparser==0.4
@@ -149,7 +149,7 @@ langsmith==0.14.16
 langwatch==0.10.2
 lark==1.3.1
 lazy-loader==0.6
-lfx==1.13.0
+lfx==1.13.5
 limits==5.8.0
 litellm==1.106.6
 loguru==0.7.3
@@ -269,9 +269,9 @@ pyasn1==0.6.5
 pybase62==0.4.3
 pyclipper==1.4.0
 pycparser==3.11
-pydantic-core==2.46.5
+pydantic-core==2.50.5
 pydantic-settings==2.15.0
-pydantic==2.13.5
+pydantic==2.14.4
 pyee==13.0.1
 pygments==2.21.0
 pyjwt==2.15.1
@@ -279,7 +279,7 @@ pymongo-search-utils==0.3.1
 pymongo==4.18.3
 pymupdf==1.26.7
 pyparsing==3.3.3
-pypdf==6.21.4
+pypdf==7.3.0
 pypdfium2==5.14.0
 pyperclip==1.11.0
 pyproject-hooks==1.3.3
@@ -313,7 +313,7 @@ scikit-image==0.25.2
 scikit-learn==1.7.2
 scipy==1.15.3
 sentry-sdk==2.73.0
-setuptools==83.0.0
+setuptools==84.2.1
 shapely==2.1.2
 shellingham==1.5.4
 six==1.17.0
