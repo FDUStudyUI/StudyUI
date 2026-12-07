@@ -1,4 +1,4 @@
-"""Sprint 4 tests: decoupled 3-dimension real-instrument evaluation and studyui CLI."""
+"""Decoupled three-dimension real-instrument evaluation and the studyui CLI."""
 
 from __future__ import annotations
 

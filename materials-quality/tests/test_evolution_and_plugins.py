@@ -1,4 +1,4 @@
-"""Sprint 3 tests: declarative knowledge evolution closed loops and solver plugins."""
+"""Declarative knowledge evolution closed loops and solver plugins."""
 
 from __future__ import annotations
 

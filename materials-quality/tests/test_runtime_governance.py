@@ -1,4 +1,4 @@
-"""Unit and integration tests for Sprint 2 runtime governance modules:
+"""Unit and integration tests for runtime governance modules:
 
 - Append-only WorkflowLedger + cross-restart TaskManager resume
 - Runtime GUARD checks across all 5 typical material tasks
