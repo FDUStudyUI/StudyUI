@@ -188,6 +188,9 @@ python -m pytest tests/test_demo_reference_flows.py -q
 python -m scripts.build_science_examples --verify-only
 ```
 
+`scripts/` 下 52 个脚本按用途分为构建生成、评测基准、浏览器验收和独立工具四类，
+逐个用途见 [scripts/README.md](scripts/README.md)。
+
 测试覆盖节点数据契约、单位与缺失处理、统计方法、图表/导出、工作流保存和恢复、API、权限与审批、Agent 任务/流式响应、演示流程及部分浏览器交互。需要外部模型或服务的协议测试使用模拟服务；涉及 Docker、Playwright 或 FastAPI 的验收需安装相应依赖。依赖不齐时应以 pytest 报告为准，不要把未收集或已跳过的集成测试视为通过。
 
 ## 文档索引
