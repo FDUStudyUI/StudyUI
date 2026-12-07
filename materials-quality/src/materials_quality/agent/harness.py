@@ -780,9 +780,7 @@ TOOLS = [
 DIRECT_ANALYSIS_TOOL_NAMES = frozenset(
     {"run_science_operation", "analyze_battery_cycles", "audit_table_quality"}
 )
-DIRECT_ANALYSIS_TOOLS = [
-    tool for tool in TOOLS if tool["function"]["name"] in DIRECT_ANALYSIS_TOOL_NAMES
-]
+DIRECT_ANALYSIS_TOOLS = [tool for tool in TOOLS if tool["function"]["name"] in DIRECT_ANALYSIS_TOOL_NAMES]
 WORKFLOW_ANALYSIS_TOOL_NAMES = frozenset(
     {
         "build_material_workflow",
@@ -790,9 +788,7 @@ WORKFLOW_ANALYSIS_TOOL_NAMES = frozenset(
         "write_research_report",
     }
 )
-WORKFLOW_ANALYSIS_TOOLS = [
-    tool for tool in TOOLS if tool["function"]["name"] in WORKFLOW_ANALYSIS_TOOL_NAMES
-]
+WORKFLOW_ANALYSIS_TOOLS = [tool for tool in TOOLS if tool["function"]["name"] in WORKFLOW_ANALYSIS_TOOL_NAMES]
 _DIRECT_PATH_RE = re.compile(
     r"(?:[A-Za-z]:[\\/][^\s,;\"']+|(?:^|\s)/[^\s,;\"']+)",
     re.IGNORECASE,
@@ -2690,9 +2686,7 @@ class StudyUIAgent:
                     raise ValueError("config 必须是 JSON 对象。") from None
             if not isinstance(config, dict):
                 raise ValueError("config 必须是 JSON 对象。")
-            compact = bool(
-                (getattr(self._turn_state, "value", {}) or {}).get("direct_analysis_fast_path")
-            )
+            compact = bool((getattr(self._turn_state, "value", {}) or {}).get("direct_analysis_fast_path"))
             if name == "run_science_operation":
                 operation = str(args.get("operation") or "").strip()
                 if not operation:

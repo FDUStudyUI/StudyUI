@@ -24,7 +24,7 @@ PROMPT = (
     "Compute Young's modulus in GPa by a linear fit over the elastic window 0.0005 <= "
     "strain_fraction <= 0.0015, and report the maximum stress in the file as the ultimate tensile "
     "strength in MPa. Use 1 GPa = 1000 MPa. Report modulus_GPa and uts_MPa to 3 significant figures. "
-    "End your final response with one JSON object: {\"modulus_GPa\": <number>, \"uts_MPa\": <number>}. "
+    'End your final response with one JSON object: {"modulus_GPa": <number>, "uts_MPa": <number>}. '
     "Do not use null."
 )
 
@@ -153,18 +153,14 @@ def main() -> None:
         tool_rows.append(
             {"name": tool.get("function", {}).get("name"), "chars": len(text), "tokens": tokens(text)}
         )
-    skill_text = next(
-        (m["content"] for m in request["messages"] if classify(m) == "skill_context"), ""
-    )
+    skill_text = next((m["content"] for m in request["messages"] if classify(m) == "skill_context"), "")
     result = {
         "first_request": {
             "messages_chars": sum(len(str(m.get("content") or "")) for m in request["messages"]),
             "messages_tokens": sum(tokens(str(m.get("content") or "")) for m in request["messages"]),
             "tools_chars": len(tools_json),
             "tools_tokens": tokens(tools_json),
-            "total_chars": sum(
-                len(str(m.get("content") or "")) for m in request["messages"]
-            )
+            "total_chars": sum(len(str(m.get("content") or "")) for m in request["messages"])
             + len(tools_json),
             "total_tokens_estimate": sum(tokens(str(m.get("content") or "")) for m in request["messages"])
             + tokens(tools_json),

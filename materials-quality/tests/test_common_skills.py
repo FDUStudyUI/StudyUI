@@ -43,9 +43,7 @@ def test_skill_bundle_contains_research_rules_without_tool_grant(tmp_path):
         studyui_source=SOURCE,
         cache_root=tmp_path / "cache",
     )
-    text = (tmp_path / "workspace" / ".studyui-skills" / "injected_context.txt").read_text(
-        encoding="utf-8"
-    )
+    text = (tmp_path / "workspace" / ".studyui-skills" / "injected_context.txt").read_text(encoding="utf-8")
     assert "研究 Skill 指令" in text
     assert "不提供任何工具" in text
     for name in manifest["skill_names"]:

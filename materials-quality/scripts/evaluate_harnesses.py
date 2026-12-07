@@ -163,10 +163,7 @@ DEFAULT_DSH_BIN = (
 )
 NODE = os.environ.get("NODE_BIN") or shutil.which("node") or ""
 ZCODE_ROOT = ROOT / "external-bench" / "zcode" / "extracted"
-ZCODE_CLI = Path(
-    os.environ.get("ZCODE_CLI")
-    or (ZCODE_ROOT / "resources" / "glm" / "zcode.cjs")
-)
+ZCODE_CLI = Path(os.environ.get("ZCODE_CLI") or (ZCODE_ROOT / "resources" / "glm" / "zcode.cjs"))
 ZCODE_BUILTIN = (
     ROOT
     / "external-bench"
@@ -1579,8 +1576,10 @@ def run_studyui_zcode(request: dict, result_dir: Path, key: str) -> dict:
     (result_dir / "zcode-stderr.log").write_text(stderr or "", encoding="utf-8")
     payload = _parse_zcode_payload(stdout)
     final_text = str(payload.get("response") or "")
-    status = "ok" if (code == 0 and final_text.strip() and not timed_out) else (
-        "timeout" if timed_out else "error"
+    status = (
+        "ok"
+        if (code == 0 and final_text.strip() and not timed_out)
+        else ("timeout" if timed_out else "error")
     )
     usage = payload.get("usage") or {}
     return {

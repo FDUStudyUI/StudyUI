@@ -100,8 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     tasks: dict[str, dict] = {}
     if tasks_file and tasks_file.is_file():
         tasks = {
-            task["id"]: task
-            for task in json.loads(tasks_file.read_text(encoding="utf-8")).get("tasks", [])
+            task["id"]: task for task in json.loads(tasks_file.read_text(encoding="utf-8")).get("tasks", [])
         }
     for run_dir in run_dirs:
         rows = runs_from_dir(run_dir, tasks)

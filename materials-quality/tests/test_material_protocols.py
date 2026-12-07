@@ -188,9 +188,9 @@ def test_protocol_executes_connected_graph_and_matches_independent_reference(tmp
 
 def test_protocol_normalizes_model_unit_and_baseline_aliases(tmp_path):
     path = tmp_path / "curve_pct.csv"
-    pd.DataFrame(
-        {"strain_pct": [0.05, 0.10, 0.15, 0.20], "stress_MPa": [100.0, 200.0, 300.0, 400.0]}
-    ).to_csv(path, index=False)
+    pd.DataFrame({"strain_pct": [0.05, 0.10, 0.15, 0.20], "stress_MPa": [100.0, 200.0, 300.0, 400.0]}).to_csv(
+        path, index=False
+    )
     result = compiler()(
         {
             "task": "mechanics",

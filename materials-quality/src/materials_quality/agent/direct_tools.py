@@ -55,11 +55,7 @@ def _detect_text_delimiter(path: Path) -> str:
         sample = path.read_text(encoding="utf-8-sig", errors="replace")[:65536]
     except OSError:
         return ","
-    lines = [
-        line
-        for line in sample.splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    ][:20]
+    lines = [line for line in sample.splitlines() if line.strip() and not line.lstrip().startswith("#")][:20]
     if not lines:
         return ","
     counts = {
@@ -422,10 +418,7 @@ def _normalize_operation_config(operation: str, config: dict | None) -> tuple[di
             else:
                 notes.append(f"validation_split={normalized['validation_split']!r} is invalid; using random")
                 normalized["validation_split"] = "random"
-        if (
-            normalized.get("validation_split") == "chronological_split"
-            and not normalized.get("time_column")
-        ):
+        if normalized.get("validation_split") == "chronological_split" and not normalized.get("time_column"):
             notes.append("temporal validation requires time_column; using random")
             normalized["validation_split"] = "random"
     elif operation == "stats.significance":
@@ -469,9 +462,7 @@ def _normalize_operation_config(operation: str, config: dict | None) -> tuple[di
     return normalized, notes
 
 
-def _apply_requested_preprocessing(
-    table: pd.DataFrame, config: dict
-) -> tuple[pd.DataFrame, list[str], dict]:
+def _apply_requested_preprocessing(table: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, list[str], dict]:
     """Apply explicit, auditable row cleanup before a statistics operation.
 
     The dialogue harness has no chained table node, so a model cannot easily
@@ -560,9 +551,7 @@ def _apply_requested_preprocessing(
                         f"unsupported row_filter op {op!r}; use >=, >, <=, <, ==, !=, in, not_in or between"
                     )
             except (TypeError, ValueError) as exc:
-                raise ValueError(
-                    f"invalid row_filter for {column!r}: {exc}"
-                ) from exc
+                raise ValueError(f"invalid row_filter for {column!r}: {exc}") from exc
             table = table[mask.fillna(False)].reset_index(drop=True)
         summary["rows_filtered_removed"] = int(before - len(table))
         notes.append(
@@ -647,9 +636,7 @@ def _full_regression_payload(
     columns = [str(column) for column in table.columns]
     missing = [column for column in [*features, target] if column not in table.columns]
     if missing:
-        raise ValueError(
-            f"stats.regression: columns not found: {missing}; available_columns={columns}"
-        )
+        raise ValueError(f"stats.regression: columns not found: {missing}; available_columns={columns}")
     frame = table[[*features, target]].apply(pd.to_numeric, errors="coerce").dropna()
     if len(frame) < 3:
         raise ValueError("stats.regression fit_all requires at least three complete rows")
@@ -803,9 +790,7 @@ def _compact_cycle(row: dict) -> dict:
     return {key: row.get(key) for key in keys}
 
 
-def battery_summary(
-    table: pd.DataFrame, config: dict | None = None, *, compact: bool = False
-) -> dict:
+def battery_summary(table: pd.DataFrame, config: dict | None = None, *, compact: bool = False) -> dict:
     """Summarize per-cycle battery capacity, retention and Coulombic efficiency."""
     from materials_quality.science.battery import analyze_battery_cycles
 
@@ -834,25 +819,15 @@ def battery_summary(
             return [
                 original
                 for lowered_name, original in lowered.items()
-                if "charge" in lowered_name
-                and "discharge" not in lowered_name
-                and "capacity" in lowered_name
+                if "charge" in lowered_name and "discharge" not in lowered_name and "capacity" in lowered_name
             ]
         if key == "cell_id":
             exact = [
-                lowered[name]
-                for name in ("cell_id", "cell", "sample_id", "specimen_id")
-                if name in lowered
+                lowered[name] for name in ("cell_id", "cell", "sample_id", "specimen_id") if name in lowered
             ]
-            return exact or [
-                original for lowered_name, original in lowered.items() if "cell" in lowered_name
-            ]
+            return exact or [original for lowered_name, original in lowered.items() if "cell" in lowered_name]
         if key == "cycle":
-            exact = [
-                lowered[name]
-                for name in ("cycle", "cycle_number", "cycle_index")
-                if name in lowered
-            ]
+            exact = [lowered[name] for name in ("cycle", "cycle_number", "cycle_index") if name in lowered]
             return exact or [
                 original for lowered_name, original in lowered.items() if "cycle" in lowered_name
             ]
@@ -882,9 +857,7 @@ def battery_summary(
     if options["cell_id"] not in frame.columns:
         raw = str(options["cell_id"])
         candidates = [column for column in candidates_for("cell_id") if column in frame.columns]
-        matches = [
-            column for column in candidates if (frame[column].astype(str) == raw).any()
-        ]
+        matches = [column for column in candidates if (frame[column].astype(str) == raw).any()]
         if len(matches) == 1:
             options["cell_id"] = matches[0]
             cell_value = raw
@@ -998,9 +971,7 @@ def _numeric(frame: pd.DataFrame, column: str) -> pd.Series:
     return pd.to_numeric(frame[column], errors="coerce")
 
 
-def audit_table_quality(
-    table: pd.DataFrame, config: dict | None = None, *, compact: bool = False
-) -> dict:
+def audit_table_quality(table: pd.DataFrame, config: dict | None = None, *, compact: bool = False) -> dict:
     """Count missing cells, exact duplicate rows, negative values and range violations."""
     options = dict(config or {})
     missing_tokens = options.get("missing_tokens") or list(MISSING_TOKENS)
@@ -1041,9 +1012,7 @@ def audit_table_quality(
             elif isinstance(entry, (list, tuple)) and len(entry) == 3:
                 column, low, high = entry
             else:
-                raise ValueError(
-                    "range list entries must be [column, minimum, maximum] or {column,min,max}"
-                )
+                raise ValueError("range list entries must be [column, minimum, maximum] or {column,min,max}")
             if not column:
                 raise ValueError("each range must name a column")
             ranges[str(column)] = [low, high]
@@ -1061,8 +1030,9 @@ def audit_table_quality(
             )
         text = frame[column]
         numeric_dates = text.map(
-            lambda value: isinstance(value, str) and bool(
-                __import__("re").fullmatch(r"\d{4}-\d{2}-\d{2}", value.strip())
+            lambda value: (
+                isinstance(value, str)
+                and bool(__import__("re").fullmatch(r"\d{4}-\d{2}-\d{2}", value.strip()))
             )
         )
         # Missing values are not invalid dates; they are counted by missing_cells.

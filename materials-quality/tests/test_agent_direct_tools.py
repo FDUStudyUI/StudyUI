@@ -190,9 +190,7 @@ def test_direct_analysis_fast_path_uses_compact_context(tmp_path):
     names = {tool["function"]["name"] for tool in request["tools"]}
     assert names == {"run_science_operation"}
     system_texts = [
-        str(message.get("content"))
-        for message in request["messages"]
-        if message.get("role") == "system"
+        str(message.get("content")) for message in request["messages"] if message.get("role") == "system"
     ]
     assert any(text.startswith("你是 StudyUI 的确定性材料数据分析 Agent") for text in system_texts)
     assert any("快路径" in text for text in system_texts)
@@ -460,9 +458,7 @@ def test_literature_fast_path_adds_bounded_text_reader(tmp_path):
     assert "analyze_battery_cycles" not in names
     assert "audit_table_quality" not in names
     system_texts = [
-        str(message.get("content"))
-        for message in request["messages"]
-        if message.get("role") == "system"
+        str(message.get("content")) for message in request["messages"] if message.get("role") == "system"
     ]
     assert any("read_research_text" in text for text in system_texts)
 
@@ -524,7 +520,6 @@ def test_markdown_evidence_reader_is_bounded(tmp_path):
             {"path": str(measurements)},
             user_text,
         )
-
 
 
 def test_multi_cell_battery_summary_includes_per_cell_rows():
@@ -683,6 +678,7 @@ def test_normalizes_common_model_unit_and_baseline_aliases():
         },
         compact=True,
     )
+
     def highest_peak(payload):
         return max(payload["data"]["peaks"], key=lambda row: row["height"])["position"]
 
@@ -701,9 +697,7 @@ def test_normalizes_common_model_unit_and_baseline_aliases():
 def test_audit_unknown_date_column_lists_available_columns():
     frame = hard_table("wide_date_audit/wide_dates.csv")
     with pytest.raises(ValueError) as excinfo:
-        direct_tools.audit_table_quality(
-            frame, {"date_columns": ["date"]}, compact=True
-        )
+        direct_tools.audit_table_quality(frame, {"date_columns": ["date"]}, compact=True)
     message = str(excinfo.value)
     assert "available_columns" in message
     assert "sample_date" in message
