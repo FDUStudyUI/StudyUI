@@ -459,19 +459,19 @@ def apply_studyui_canvas_theme(python: Path, runtime: Path | None = None) -> Non
     if not bundle_path.is_file():
         raise RuntimeError(f"canvas frontend bundle was not found: {bundle_path}")
 
-    if "studyui-agent-run-bridge" not in index:
-        bridge = (ROOT / "scripts" / "assets" / "canvas_bridge.html").read_text(encoding="utf-8")
+    # Both patches are replaced on every start so an upgraded bridge or policy
+    # reaches runtimes that were provisioned by an older release; inserting
+    # only when absent would pin those runtimes to the first version they saw.
+    for marker, name in (
+        ("studyui-agent-run-bridge", "canvas_bridge.html"),
+        ("studyui-canvas-policy", "canvas_policy.html"),
+    ):
         bundle_tag = bundle_match.group(0)
         if bundle_tag not in index:
-            raise RuntimeError("StudyUI could not locate the canvas entry script for its Agent run bridge")
-        index = index.replace(bundle_tag, bridge + "\n" + bundle_tag, 1)
-
-    if "studyui-canvas-policy" not in index:
-        policy = (ROOT / "scripts" / "assets" / "canvas_policy.html").read_text(encoding="utf-8")
-        bundle_tag = bundle_match.group(0)
-        if bundle_tag not in index:
-            raise RuntimeError("StudyUI could not locate the canvas entry script for its interaction policy")
-        index = index.replace(bundle_tag, policy + "\n" + bundle_tag, 1)
+            raise RuntimeError(f"StudyUI could not locate the canvas entry script for {name}")
+        index = re.sub(rf'<script id="{marker}">.*?</script>\s*', "", index, flags=re.DOTALL)
+        patch = (ROOT / "scripts" / "assets" / name).read_text(encoding="utf-8")
+        index = index.replace(bundle_tag, patch + "\n" + bundle_tag, 1)
 
     backup_root = (runtime or ROOT / ".demo-runtime") / "backup"
     backup_root.mkdir(parents=True, exist_ok=True)
