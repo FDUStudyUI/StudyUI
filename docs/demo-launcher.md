@@ -19,6 +19,25 @@ Linux 安装 Python 3.10：
 
 服务只监听本机回环地址：StudyUI 主界面默认 `http://127.0.0.1:7880`，工作流画布通过同一服务的 `/canvas/` 提供。只需确保一个端口空闲。
 
+## 一键部署（Linux/macOS 推荐）
+
+从源码运行不需要先手动安装 Python 3.10：
+
+```sh
+git clone https://github.com/FDUStudyUI/StudyUI.git
+cd StudyUI
+chmod +x deploy.sh
+./deploy.sh
+```
+
+`deploy.sh` 按 MatOS 的部署方式工作：检查环境，缺少 Python 3.10 时询问是否用 uv 安装到用户目录，创建 `.demo-venv`、安装依赖、运行配置引导，然后启动。不会使用 sudo，也不需要下载预构建的大包。
+
+```sh
+./deploy.sh init    # 只运行配置引导
+./deploy.sh check   # 只读检查
+./deploy.sh         # 安装/配置（如需要），然后启动
+```
+
 ## 首次安装
 
 Windows，在仓库根目录：
