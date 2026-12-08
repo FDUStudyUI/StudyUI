@@ -73,6 +73,20 @@ def find_node(runtime_root: Path | None = None) -> str | None:
     return shutil.which("node") or shutil.which("node.exe")
 
 
+def _download(url: str, target: Path) -> None:
+    with urllib.request.urlopen(url, timeout=120) as source, target.open("wb") as destination:
+        total = int(source.headers.get("Content-Length") or 0)
+        copied = 0
+        while True:
+            chunk = source.read(1 << 20)
+            if not chunk:
+                break
+            destination.write(chunk)
+            copied += len(chunk)
+            if total and copied // (10 << 20) != (copied - len(chunk)) // (10 << 20):
+                print(f"  downloaded {copied // (1 << 20)} / {total // (1 << 20)} MB", flush=True)
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -112,7 +126,7 @@ def install_node(runtime_root: Path) -> str:
     work = Path(tempfile.mkdtemp(prefix="studyui-node-", dir=target.parent))
     archive = work / archive_name
     try:
-        urllib.request.urlretrieve(f"{NODE_DIST}/{archive_name}", archive)
+        _download(f"{NODE_DIST}/{archive_name}", archive)
         with urllib.request.urlopen(f"{NODE_DIST}/SHASUMS256.txt", timeout=60) as response:
             checksums = response.read().decode("utf-8", "replace")
         expected = next(
@@ -156,9 +170,9 @@ def ensure_node(runtime_root: Path, *, check: bool = False) -> str | None:
     return install_node(runtime_root)
 
 
-def run(cmd, cwd=None, check=True):
-    print("+", " ".join(str(part) for part in cmd))
-    return subprocess.run(cmd, cwd=cwd, check=check)
+def run(cmd, cwd=None, check=True, timeout=None):
+    print("+", " ".join(str(part) for part in cmd), flush=True)
+    return subprocess.run(cmd, cwd=cwd, check=check, timeout=timeout)
 
 
 def main(argv=None):
@@ -200,7 +214,11 @@ def main(argv=None):
                 package_json.write_text(
                     json.dumps({"name": "studyui-dsh", "private": True}, indent=2), encoding="utf-8"
                 )
-            run([*npm_command, "install", "--no-audit", "--no-fund", DSH_PACKAGE], cwd=dsh_root)
+            run(
+                [*npm_command, "install", "--no-audit", "--no-fund", DSH_PACKAGE],
+                cwd=dsh_root,
+                timeout=900,
+            )
     if not bin_js.is_file():
         print(f"DSH entrypoint missing after install: {bin_js}", file=sys.stderr)
         return 1

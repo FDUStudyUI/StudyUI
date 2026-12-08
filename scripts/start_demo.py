@@ -338,23 +338,36 @@ def provision_dsh(runtime: Path, python: Path | None = None) -> None:
     script = ROOT / "scripts" / "setup_dsh.py"
     if not script.is_file():
         return
+    print(
+        "DSH provisioning: checking Node 24 and installing the pinned harness; "
+        "the first run may download Node and npm packages.",
+        flush=True,
+    )
     try:
         result = subprocess.run(
             [str(python or sys.executable), str(script), "--runtime-root", str(runtime)],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=900,
+            timeout=1800,
             cwd=str(ROOT),
+            check=False,
         )
-        tail = (result.stdout or result.stderr or "").strip().splitlines()[-3:]
-        print("DSH provisioning:", " / ".join(tail) if tail else "ok")
-    except (OSError, subprocess.SubprocessError) as exc:
+        if result.returncode != 0:
+            print(
+                f"DSH provisioning exited with code {result.returncode}; "
+                "the agent will fall back to the legacy harness until it succeeds.",
+                flush=True,
+            )
+    except subprocess.TimeoutExpired:
+        print(
+            "DSH provisioning timed out after 30 minutes; check network access to nodejs.org "
+            "and the npm registry, then run scripts/setup_dsh.py again.",
+            flush=True,
+        )
+    except OSError as exc:
         print(
             "DSH provisioning skipped:",
             str(exc)[:200],
             "— the agent falls back to the legacy harness.",
+            flush=True,
         )
 
 
