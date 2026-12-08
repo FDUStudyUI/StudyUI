@@ -184,9 +184,9 @@ def ensure_node(runtime_root: Path, *, check: bool = False) -> str | None:
     return install_node(runtime_root)
 
 
-def run(cmd, cwd=None, check=True, timeout=None):
+def run(cmd, cwd=None, check=True, timeout=None, env=None):
     print("+", " ".join(str(part) for part in cmd), flush=True)
-    return subprocess.run(cmd, cwd=cwd, check=check, timeout=timeout)
+    return subprocess.run(cmd, cwd=cwd, check=check, timeout=timeout, env=env)
 
 
 def main(argv=None):
@@ -228,10 +228,13 @@ def main(argv=None):
                 package_json.write_text(
                     json.dumps({"name": "studyui-dsh", "private": True}, indent=2), encoding="utf-8"
                 )
+            node_env = os.environ.copy()
+            node_env["PATH"] = str(Path(node).parent) + os.pathsep + node_env.get("PATH", "")
             run(
                 [*npm_command, "install", "--no-audit", "--no-fund", DSH_PACKAGE],
                 cwd=dsh_root,
                 timeout=900,
+                env=node_env,
             )
     if not bin_js.is_file():
         print(f"DSH entrypoint missing after install: {bin_js}", file=sys.stderr)
