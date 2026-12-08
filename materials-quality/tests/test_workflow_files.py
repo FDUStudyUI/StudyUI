@@ -513,3 +513,64 @@ def test_history_preserves_updates_in_deep_project_directory(tmp_path):
     assert store.history(flow["id"])[0]["name"] == "before"
     store.restore(flow["id"], store.history(flow["id"])[0]["revision"])
     assert store.read(flow["id"])[0]["name"] == "before"
+
+
+def test_live_canvas_edge_tolerates_corrupted_top_level_handle_copy():
+    from materials_quality.agent.workflow import validate_flow_connections
+
+    field = {"advanced": True, "show": False, "value": None}
+    flow = {
+        "data": {
+            "nodes": [
+                {
+                    "id": "source",
+                    "data": {
+                        "id": "source",
+                        "type": "ScienceIoTableImport",
+                        "node": {"outputs": [{"name": "table", "types": ["Table"], "selected": "Table"}]},
+                    },
+                },
+                {
+                    "id": "target",
+                    "data": {
+                        "id": "target",
+                        "node": {
+                            "template": {
+                                "input_table": {
+                                    **field,
+                                    "type": "other",
+                                    "inputTypes": ["Table"],
+                                }
+                            }
+                        },
+                    },
+                },
+            ],
+            "edges": [
+                {
+                    "source": "source",
+                    "target": "target",
+                    "data": {
+                        "sourceHandle": {
+                            "id": "source",
+                            "name": "table",
+                            "dataType": "ScienceIoTableImport",
+                            "output_types": ["Table"],
+                        },
+                        "targetHandle": {
+                            "id": "target",
+                            "fieldName": "input_table",
+                            "type": "other",
+                            "inputTypes": ["Table"],
+                        },
+                    },
+                    # LFX's live canvas serializes a redundant top-level copy
+                    # with non-JSON quoting. The data field is canonical and the
+                    # corrupt copy must not reject an otherwise valid run.
+                    "sourceHandle": "{œidœ:œsourceœ,œnameœ:œtableœ}",
+                    "targetHandle": "{œidœ:œtargetœ,œfieldNameœ:œinput_tableœ}",
+                }
+            ],
+        }
+    }
+    validate_flow_connections(flow)

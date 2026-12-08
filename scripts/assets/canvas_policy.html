@@ -1,12 +1,16 @@
 <script id="studyui-canvas-policy">
   /* StudyUI canvas interaction policy.
    *
-   * The workflow-only shell supports viewing, editing, exporting and StudyUI's
-   * own run paths. LFX interactions that call backend endpoints this shell does
-   * not implement (per-node build, freeze) or that expose unused cloud features
-   * (API access, MCP Server, embed, shareable Playground) are removed instead of
-   * left inert. The export dialog must not offer embedding API keys, which would
-   * write credentials into a portable JSON file.
+   * The workflow-only shell now supports the live canvas run path: the
+   * frontend's Run component action posts the real-time graph to
+   * /api/v2/workflows and StudyUI validates and executes it. What remains
+   * unsupported or unwanted is removed instead of left inert:
+   * - Freeze caches vertex output in process memory, which StudyUI does not
+   *   persist across canvas sessions.
+   * - The Share menu exposes lfx cloud features (API access, MCP Server,
+   *   embed, shareable Playground) that do not apply to a local workbench.
+   * - The export dialog must not offer embedding API keys, which would write
+   *   credentials into a portable JSON file.
    *
    * Every selector misses silently, so an lfx upgrade degrades to the previous
    * layout rather than breaking the canvas.
@@ -18,12 +22,6 @@
     function removeByAriaLabel(label) {
       document.querySelectorAll('button').forEach(function (button) {
         if (button.getAttribute('aria-label') === label) button.remove();
-      });
-    }
-
-    function removeOutputInspections() {
-      document.querySelectorAll('[data-testid^="output-inspection-"]').forEach(function (node) {
-        node.remove();
       });
     }
 
@@ -51,9 +49,7 @@
 
     function prune() {
       try {
-        removeByAriaLabel('Run component');
         removeByAriaLabel('Freeze');
-        removeOutputInspections();
         removeCloudMenuItems();
         removeCredentialExport();
       } catch (error) {

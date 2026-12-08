@@ -150,15 +150,13 @@ def test_canvas_bridge_hands_runs_to_dsh():
     assert "studyui-run-status" in text
 
 
-def test_canvas_policy_removes_interactions_the_shell_does_not_support():
+def test_canvas_policy_removes_only_the_unsupported_interactions():
     root = __import__("pathlib").Path(__file__).resolve().parents[2]
     text = (root / "scripts" / "assets" / "canvas_policy.html").read_text(encoding="utf-8")
     assert "studyui-canvas-policy" in text
     assert "MutationObserver" in text
     for removed in (
-        "Run component",
         "Freeze",
-        "output-inspection-",
         "API access",
         "MCP Server",
         "Embed into site",
@@ -166,5 +164,8 @@ def test_canvas_policy_removes_interactions_the_shell_does_not_support():
         "export-modal-save-api",
     ):
         assert removed in text
+    # The live canvas run path is supported end to end, so its controls stay.
+    assert "removeByAriaLabel('Run component')" not in text
+    assert "removeOutputInspections" not in text
     launcher = (root / "scripts" / "start_demo.py").read_text(encoding="utf-8")
     assert "studyui-canvas-policy" in launcher

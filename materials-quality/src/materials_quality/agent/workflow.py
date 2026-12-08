@@ -378,7 +378,7 @@ def _edge_handles(edge, side):
     data = edge.get("data") if isinstance(edge.get("data"), dict) else {}
     key = side + "Handle"
     handles = []
-    for container in (data, edge):
+    for index, container in enumerate((data, edge)):
         value = container.get(key)
         if value is None:
             continue
@@ -387,9 +387,15 @@ def _edge_handles(edge, side):
                 value = json.loads(value)
             except ValueError:
                 value = None
-        if not isinstance(value, dict):
+        if isinstance(value, dict):
+            handles.append(value)
+            continue
+        # The live canvas posts a redundant top-level copy that lfx serializes
+        # with non-JSON quoting. The data field is canonical, so a corrupt
+        # copy is ignored when it is already present there; a corrupt data
+        # field (or a lone corrupt top-level handle) still fails closed.
+        if index == 0 or not handles:
             raise ValueError("Workflow connection has an invalid canvas port handle")
-        handles.append(value)
     return handles
 
 
