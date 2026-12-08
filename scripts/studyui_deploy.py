@@ -30,8 +30,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "studyui-deploy.conf"
-DEFAULT_STATE = "~/.local/state/studyui/runtime"
-DEFAULT_TOOLCHAIN = "~/.local/share/studyui/toolchain"
+DEFAULT_STATE = "./runtime"
+DEFAULT_TOOLCHAIN = "./.toolchain"
 DEFAULTS = {
     "state_dir": DEFAULT_STATE,
     "web_port": "7880",
@@ -44,7 +44,8 @@ DEFAULTS = {
 TEMPLATE = """# StudyUI deployment settings.
 # Fill this in, then run ./deploy.sh. API keys are not stored here.
 [studyui]
-# Runtime data (sessions, approvals, workflows, logs); must be outside the repo.
+# Runtime data (sessions, approvals, workflows, logs). The default keeps it in
+# this checkout; use ~/studyui-data if you want it to survive deleting the checkout.
 state_dir = {state_dir}
 # Loopback ports. backend_port=0 asks the launcher for a free port.
 web_port = {web_port}
@@ -53,7 +54,7 @@ backend_port = {backend_port}
 permission = {permission}
 # none, cron or systemd-user. StudyUI does not install autostart by default.
 autostart = {autostart}
-# Private Node/Python toolchain downloaded without root.
+# Private Python/Node toolchain. The default keeps it in this checkout.
 toolchain_dir = {toolchain_dir}
 # Optional npm mirror, for example https://registry.npmmirror.com
 npm_registry = {npm_registry}
@@ -61,7 +62,10 @@ npm_registry = {npm_registry}
 
 
 def expand(value: str) -> Path:
-    return Path(os.path.expandvars(os.path.expanduser(value))).resolve()
+    path = Path(os.path.expandvars(os.path.expanduser(value)))
+    if not path.is_absolute():
+        path = ROOT / path
+    return path.resolve()
 
 
 def ask(question: str, default: str = "") -> str:
@@ -112,9 +116,6 @@ def validate(values: dict) -> list[str]:
         "full_access",
     }:
         errors.append("permission 档位不合法")
-    state = expand(values["state_dir"])
-    if state == ROOT or ROOT in state.parents:
-        errors.append("state_dir 不能放在程序目录里")
     return errors
 
 
@@ -403,11 +404,12 @@ def checks(values: dict) -> list[tuple[str, str, str]]:
     add("C05", "uv（缺少 Python 时自动准备）", bool(uv) or has_python, uv or "已有 Python 3.10")
     node = shutil.which("node")
     add("C06", "Node.js 24（可自动下载）", True, node or "将下载到 toolchain_dir")
+    state = state_dir(values)
     add(
         "C07",
         "数据目录",
-        not (state_dir(values) == ROOT or ROOT in state_dir(values).parents),
-        str(state_dir(values)),
+        True,
+        str(state) + ("（在程序目录内，删除目录会丢失）" if state == ROOT or ROOT in state.parents else ""),
     )
     return results
 
@@ -422,6 +424,9 @@ def print_checks(results: list[tuple[str, str, str]]) -> bool:
 
 
 def command_deploy(values: dict) -> int:
+    state = state_dir(values)
+    if state == ROOT or ROOT in state.parents:
+        print("提示：数据目录在当前程序目录内；删除或重装整个目录会一起丢失数据。", flush=True)
     print("== 1/4 系统检查", flush=True)
     if not print_checks(checks(values)):
         return 1

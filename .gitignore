@@ -90,3 +90,6 @@ Thumbs.db
 
 # Local deployment config (no secrets, but machine-specific)
 /studyui-deploy.conf
+
+# Local portable toolchain
+/.toolchain/

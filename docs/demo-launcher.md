@@ -42,7 +42,7 @@ chmod +x deploy.sh
 ./deploy.sh restart    # 重启
 ```
 
-`studyui-deploy.conf` 保存数据目录、端口、权限档位、工具链目录和 npm 镜像，不保存 API Key。部署日志在数据目录的 `deploy/` 下。
+`studyui-deploy.conf` 保存数据目录、端口、权限档位、工具链目录和 npm 镜像，不保存 API Key。默认数据目录是仓库内 `./runtime/`，工具链是 `./.toolchain/`；两者都已 gitignore。删除或重装整个程序目录会一起丢失数据，需要保留时把 `state_dir` 改成目录外路径。部署日志在数据目录的 `deploy/` 下。
 
 ## 首次安装
 
