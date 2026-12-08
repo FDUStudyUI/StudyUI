@@ -1,6 +1,6 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：MatTools 完成；ZCode 同路由 RCB 完成 8/12；2026-12-08 额度重置后重试 Material，Material_000 成功（42.90），Material_001 启动器 exit 127 无报告，002/003 未跑。**
+> **状态：MatTools 完成；ZCode 同路由 RCB 12/12 已完成并评分（2026-12-08）。**
 > 全量测试已通过；MatTools 的 84 个 result 中有 78 个 valid、6 个 infrastructure。
 > RCB 图像 rubric 的 judge 改为 OpenCode `gemini-4-argon` + `x-opencode-session`；
 > 它不是 MatOS 官方的 GPT-5.1 judge，分数只作同题参考，不能直接排名。
@@ -58,39 +58,38 @@
 - judge 不是 MatOS 官方 GPT-5.1；31.82 不能与 MatOS 19.20/19.46 直接排名。
 - 这组结果只说明“在当前工具链下，12 题都能被某个 harness 完成并评分”，不是 ZCode 单独完成 12 题。
 
-### 3.1 ZCode 同路由重跑（8/12，因额度中断）
+### 3.1 ZCode 同路由重跑（12/12）
 
 2026-12-05 用 ZCode + OpenCode `deepseek-v4.1-flash`（与 Claude/Codex 同一路由）
-重跑全部 12 题（`zcode-rcb-opencode-12c`，串行逐题，wall ≈ 7.7 h）：
+启动全部 12 题；首批 8 题完成，Material 4 题撞上 OpenCode Go 月度额度（429）。
+2026-12-08 额度重置后改用本地凭据 ref `CC_SWITCH_DSH_CC_SWITCH_OPEN_CODE_GO`
+（env 里的旧 key 已 401），逐题补完 Material：
 
 | task | report | score |
 |---|---|---:|
 | Chemistry_000 | 有 | 28.15 |
 | Chemistry_001 | 有 | 8.40 |
 | Chemistry_002 | 有 | 14.50 |
-| Chemistry_003 | 有 | 0.00（judge 解析失败，见下） |
+| Chemistry_003 | 有 | 0.00（judge 解析失败） |
 | Energy_000 | 有 | 10.80 |
 | Energy_001 | 有 | 26.50 |
 | Energy_002 | 有 | 31.50 |
 | Energy_003 | 有 | 49.40 |
-| Material_000–003 | 无 | 未评分（额度用尽） |
+| Material_000 | 有 | 42.90 |
+| Material_001 | 有 | 18.50 |
+| Material_002 | 有 | 16.65 |
+| Material_003 | 有 | 19.50 |
 
-- 8 个已完成 run 都有 `report/report.md`；已评分 8 题均值 **21.16**。
-- Material_000–003 全部在启动约 27 分钟后撞上 OpenCode Go 月度额度
-  （429 `GoUsageLimitError`，"resets in 2d 21h"，约 2026-12-08 重置）；
-  agent 指数退避重试后放弃，无报告。批次本身正常退出（12 runs，driver errors 0）。
-- Chemistry_003 的 0.00 不是报告质量分：report 存在，但 judge 对每个 item
-  返回 "Failed to parse scoring response"，解析失败按 0 计。复核 judge 日志前
-  不应把它当作 ZCode 在该题的真实水平。
-- 该均值只覆盖 8 题，且与第 3 节的跨 harness 31.82 不是同一口径
-  （本节全部为 ZCode + OpenCode 同路由、同 skill bundle）。
-- 额度重置后可用 `--resume` 只补 Material 4 题；Chemistry/Energy 的 8 个
-  有报告 run 会被跳过。
-- **2026-12-08 重试**：env 里的旧 OpenCode key 已 401，改用本地凭据 ref
-  `CC_SWITCH_DSH_CC_SWITCH_OPEN_CODE_GO` 后额度恢复。Material_000 成功：
-  25KB 报告，Gemini **42.90**；Material_001 的驱动在启动子进程后以 exit 127
-  退出，没有 zcode stderr，也没有报告；Material_002/003 未启动。因此 ZCode
-  同路由目前是 **9/12**（8 + Material_000），不是完整 12 题。
+- **12/12 都有 `report/report.md`**；全部由 ZCode + OpenCode 同路由、同 skill bundle 完成。
+- 12 题原始均值 **22.23**；若排除 Chemistry_003 的 judge 解析失败 0 分，11 题均值 **24.25**。
+- Chemistry_003 的 0 不是报告质量分：report 存在，但 judge 对每个 item 返回
+  “Failed to parse scoring response”，解析失败按 0 计；复核 judge 前不应把它当作真实水平。
+- Material_000 25KB、Material_001 55KB、Material_002 49KB、Material_003 39KB 报告；
+  Material_001/002/003 的父驱动在部分重试中以 exit 127 退出，但 agent 子进程完成了报告，
+  已手工评分并写入 `result.json`；`_meta.status=failed` 是 wrapper 退出码，不是报告失败。
+- 这组 12 题是**同一 ZCode harness、同一 OpenCode 路由**的结果，和第 3 节跨 harness
+  补全的 31.82 不是同一口径；judge 都是 OpenCode `gemini-4-argon`，不是 MatOS 官方
+  GPT-5.1，不能和 19.20/19.46 直接排名。
 
 ## 4. MatTools 21 题（83/84 个 run 完成）
 
