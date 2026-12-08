@@ -317,11 +317,19 @@ def create_app(root: Path, components: Path, frontend: Path, *, workflow_run_han
         operation = re.search(r'ui_operation_key\s*=\s*["\']([^"\']+)["\']', trusted_code)
         native_update = None
         if not operation:
+            # The vendor canvas refreshes native component forms through this
+            # endpoint (on node load and on field changes). StudyUI ships those
+            # templates statically, so answer with the trusted template
+            # unchanged: no code runs and no options are recomputed. Returning
+            # 403 here surfaced as a canvas error toast on every refresh.
+            if name != "BatchSpectrumAnalyzer":
+                return {
+                    "template": copy.deepcopy(trusted_template),
+                    "outputs": component.get("outputs", []),
+                }
             # Explicitly allow a packaged, metadata-only form updater. Do not execute
             # catalog/request source or dynamically import a client-selected class.
             # Other native updaters may read local files and need separate authorization.
-            if name != "BatchSpectrumAnalyzer":
-                raise HTTPException(403, "此组件不支持动态更新。")
             native_update = _batch_spectrum_form_class()().update_build_config
         template = copy.deepcopy(trusted_template)
         supplied = payload.get("template")

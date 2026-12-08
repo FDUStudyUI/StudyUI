@@ -574,3 +574,40 @@ def test_live_canvas_edge_tolerates_corrupted_top_level_handle_copy():
         }
     }
     validate_flow_connections(flow)
+
+
+def test_native_component_form_refresh_is_a_noop_instead_of_an_error(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from materials_quality.agent.file_workflow_client import FileWorkflowClient
+    from materials_quality.agent.workbench import create_app
+
+    code = "class MaterialUnitCheck:\n    pass\n"
+    template = {
+        "code": {"value": code},
+        "cfg_strict": {"value": False, "show": True},
+    }
+    monkeypatch.setattr(
+        FileWorkflowClient,
+        "component_catalog",
+        lambda self: {"materials_quality": {"MaterialUnitCheck": {"template": template, "outputs": []}}},
+    )
+    frontend = tmp_path / "ui"
+    (frontend / "assets").mkdir(parents=True)
+    (frontend / "index.html").write_text("StudyUI", encoding="utf-8")
+    components = tmp_path / "components"
+    components.mkdir()
+    client = TestClient(create_app(tmp_path / "workflows", components, frontend))
+    payload = {
+        "code": code,
+        "frontend_node": {"metadata": {"component_class_name": "MaterialUnitCheck"}},
+        "template": template,
+        "field": "cfg_strict",
+        "field_value": True,
+    }
+    result = client.post("/api/v1/custom_component/update", json=payload)
+    assert result.status_code == 200
+    assert result.json()["template"]["code"]["value"] == code
+    assert result.json()["template"]["cfg_strict"]["value"] is False
+    payload["code"] = code + "print('untrusted')"
+    assert client.post("/api/v1/custom_component/update", json=payload).status_code == 403
