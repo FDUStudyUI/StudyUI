@@ -1,6 +1,6 @@
 # StudyUI 对齐 MatOS 后的多 Agent 对比结果
 
-> **状态：ZCode 用 OpenCode 重跑 MatTools 21 题完成（18 valid，0.722/0.879/0.889）；RCB 12 题同路由重跑完成 8/12（Chemistry/Energy 已评分，均值 21.16），Material 4 题因 OpenCode Go 月度额度用尽未跑（约 2026-12-08 重置，见 3.1）。**
+> **状态：MatTools 完成；ZCode 同路由 RCB 完成 8/12；2026-12-08 额度重置后重试 Material，Material_000 成功（42.90），Material_001 启动器 exit 127 无报告，002/003 未跑。**
 > 全量测试已通过；MatTools 的 84 个 result 中有 78 个 valid、6 个 infrastructure。
 > RCB 图像 rubric 的 judge 改为 OpenCode `gemini-4-argon` + `x-opencode-session`；
 > 它不是 MatOS 官方的 GPT-5.1 judge，分数只作同题参考，不能直接排名。
@@ -86,6 +86,11 @@
   （本节全部为 ZCode + OpenCode 同路由、同 skill bundle）。
 - 额度重置后可用 `--resume` 只补 Material 4 题；Chemistry/Energy 的 8 个
   有报告 run 会被跳过。
+- **2026-12-08 重试**：env 里的旧 OpenCode key 已 401，改用本地凭据 ref
+  `CC_SWITCH_DSH_CC_SWITCH_OPEN_CODE_GO` 后额度恢复。Material_000 成功：
+  25KB 报告，Gemini **42.90**；Material_001 的驱动在启动子进程后以 exit 127
+  退出，没有 zcode stderr，也没有报告；Material_002/003 未启动。因此 ZCode
+  同路由目前是 **9/12**（8 + Material_000），不是完整 12 题。
 
 ## 4. MatTools 21 题（83/84 个 run 完成）
 
