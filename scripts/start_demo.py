@@ -250,6 +250,20 @@ def setup_environment(venv: Path, package: Path, env: dict[str, str]) -> None:
     prefixes = json.loads(identity.stdout)
     if Path(prefixes["prefix"]).resolve() != venv.resolve() or prefixes["prefix"] == prefixes["base_prefix"]:
         raise ValueError("Refusing installation: interpreter prefix is not the dedicated .demo-venv")
+    pip_probe = subprocess.run(
+        [str(python), "-I", "-X", "utf8", "-B", "-m", "pip", "--version"],
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    if pip_probe.returncode != 0:
+        subprocess.run(
+            [str(python), "-I", "-X", "utf8", "-B", "-m", "ensurepip", "--upgrade"],
+            env=env,
+            check=True,
+        )
     subprocess.run(
         [
             str(python),
@@ -305,7 +319,7 @@ def import_instructions(flow_dir: Path, extra_flow_dir: Path | None = None) -> N
         print("  " + str(path), flush=True)
 
 
-def prepare_runtime(runtime: Path) -> None:
+def prepare_runtime(runtime: Path, python: Path | None = None) -> None:
     for subdirectory in ("config", "components", "logs", "tmp", "pip-cache", "cache"):
         (runtime / subdirectory).mkdir(parents=True, exist_ok=True)
     shutil.copytree(
@@ -314,10 +328,10 @@ def prepare_runtime(runtime: Path) -> None:
         dirs_exist_ok=True,
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
-    provision_dsh(runtime)
+    provision_dsh(runtime, python)
 
 
-def provision_dsh(runtime: Path) -> None:
+def provision_dsh(runtime: Path, python: Path | None = None) -> None:
     """Best-effort DeepSeek Harness provisioning (Node 24 + pinned dsh)."""
     if os.environ.get("STUDYUI_SKIP_DSH_SETUP"):
         return
@@ -326,7 +340,7 @@ def provision_dsh(runtime: Path) -> None:
         return
     try:
         result = subprocess.run(
-            [sys.executable, str(script), "--runtime-root", str(runtime)],
+            [str(python or sys.executable), str(script), "--runtime-root", str(runtime)],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -1251,6 +1265,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Create/update ONLY this project's .demo-venv (network required)",
     )
     parser.add_argument(
+        "--setup-only",
+        action="store_true",
+        help="Install/verify the environment and exit without starting a service",
+    )
+    parser.add_argument(
         "--check",
         action="store_true",
         help="Inspect prerequisites only; never create/install/start",
@@ -1302,6 +1321,8 @@ def main(argv: list[str] | None = None) -> int:
         help="Startup deadline in seconds (default: 240)",
     )
     args = parser.parse_args(argv)
+    if args.setup_only:
+        args.setup = True
     if args.migrate_runtime:
         return migrate_runtime()
     runtime = (args.runtime or default_runtime_root()).expanduser().resolve()
@@ -1361,8 +1382,8 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print("SETUP: installing the current package [canvas,science,instruments,dsh-sdk]")
                 print("Installation target: " + str(ROOT / ".demo-venv"), flush=True)
-                prepare_runtime(runtime)
                 setup_environment(ROOT / ".demo-venv", PACKAGE, runtime_environment(runtime))
+                prepare_runtime(runtime, python)
         if not python.is_file():
             print(
                 "Python environment missing. First run: start_demo.bat --setup (or ./start_demo.sh --setup)."
@@ -1381,6 +1402,10 @@ def main(argv: list[str] | None = None) -> int:
                 "Use --setup for the dedicated .demo-venv, or provide a complete Python 3.10 with --python."
             )
             return 2
+        if args.setup_only:
+            prepare_runtime(runtime, python)
+            print("Setup complete. Run deploy.sh or start_demo.sh to start StudyUI.")
+            return 0
         if not port_available(args.port):
             print(
                 f"Port {args.port} is in use. Choose --port with a free port; "
@@ -1394,7 +1419,7 @@ def main(argv: list[str] | None = None) -> int:
                 "services or flows were changed."
             )
             return 0
-        prepare_runtime(runtime)
+        prepare_runtime(runtime, python)
         initialize_file_workflows(ROOT)
         apply_studyui_canvas_theme(python, runtime)
         return start_system(python, runtime, args.port, args.ready_timeout)

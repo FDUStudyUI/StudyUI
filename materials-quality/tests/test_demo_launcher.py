@@ -97,9 +97,10 @@ def test_managed_setup_installs_only_into_dedicated_venv(tmp_path, monkeypatch):
 
     monkeypatch.setattr(demo.subprocess, "run", run)
     demo.setup_environment(venv, package, demo.runtime_environment(runtime))
-    assert len(commands) == 3
+    assert len(commands) == 4
     assert commands[0][0][-3:] == ["-m", "venv", str(venv)]
-    install, options = commands[2]
+    assert commands[2][0][-2:] == ["pip", "--version"]
+    install, options = commands[3]
     assert install[0] == str(python)
     assert install[1:7] == ["-I", "-X", "utf8", "-B", "-m", "pip"]
     assert commands[1][0][1:5] == ["-I", "-X", "utf8", "-B"]

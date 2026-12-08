@@ -25,6 +25,11 @@ if [ "$(id -u 2>/dev/null || echo 1)" = "0" ]; then
     exit 2
 fi
 
+# A portable bundle already contains its Python and Node runtime.
+if [ -x "$ROOT/runtime/python/bin/python3.10" ]; then
+    exec sh "$ROOT/start_demo.sh" "$@"
+fi
+
 check_python() {
     "$1" -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 10) else 1)' 2>/dev/null
 }
@@ -70,8 +75,10 @@ ensure_python() {
 ensure_environment() {
     if [ ! -x "$ROOT/.demo-venv/bin/python" ]; then
         echo "First setup: creating .demo-venv and installing dependencies…"
-        sh "$ROOT/start_demo.sh" --setup
+    else
+        echo "Verifying the existing .demo-venv and DSH runtime…"
     fi
+    sh "$ROOT/start_demo.sh" --setup-only
 }
 
 settings_file() {
