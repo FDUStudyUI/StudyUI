@@ -406,7 +406,7 @@ def checks(values: dict) -> list[tuple[str, str, str]]:
         else f"{port} 被其他程序占用",
     )
     free = shutil.disk_usage(ROOT).free / 1024**3
-    add("C04", "磁盘空间", free >= 4, f"{free:.1f} GiB 可用")
+    add("C04", "磁盘空间", free >= 3, f"{free:.1f} GiB 可用（安装约需 3 GiB）")
     add("C05", "uv（缺少 Python 时自动准备）", bool(uv) or has_python, uv or "已有 Python 3.10")
     node = shutil.which("node")
     add("C06", "Node.js 24（可自动下载）", True, node or "将下载到 toolchain_dir")
@@ -421,12 +421,18 @@ def checks(values: dict) -> list[tuple[str, str, str]]:
 
 
 def print_checks(results: list[tuple[str, str, str]]) -> bool:
-    failed = False
+    failed = []
     for code, title, detail in results:
         if detail.startswith("fail"):
-            failed = True
+            failed.append((code, title, detail))
         print(f"  [{code}] {title}: {detail}")
-    return not failed
+    if failed:
+        print("\n检查未通过，未继续安装：")
+        for code, title, detail in failed:
+            print(f"  {code} {title}: {detail}")
+        print("修正上面的 FAIL 项后重新运行 ./deploy.sh；只想看检查结果可用 ./deploy.sh check。")
+        return False
+    return True
 
 
 def command_deploy(values: dict) -> int:
