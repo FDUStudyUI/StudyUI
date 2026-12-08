@@ -60,7 +60,7 @@ def demo_app(tmp_path, monkeypatch):
     )
     project = harness.store.create_project("Demo project")
     session = harness.new_session(project_id=project)
-    with TestClient(app, base_url="http://127.0.0.1:7880") as client:
+    with TestClient(app, base_url="http://127.0.0.1:8030") as client:
         yield app, client, session, project
 
 

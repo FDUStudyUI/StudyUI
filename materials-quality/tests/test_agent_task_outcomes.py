@@ -91,7 +91,7 @@ def test_internal_type_error_never_replays_model_request(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "origin", ["http://localhost:7880", "http://127.0.0.1:9999", "https://127.0.0.1:7880"]
+    "origin", ["http://localhost:8030", "http://127.0.0.1:9999", "https://127.0.0.1:8030"]
 )
 def test_canvas_rejects_other_local_origins(app_client, origin):
     _, client, _ = app_client

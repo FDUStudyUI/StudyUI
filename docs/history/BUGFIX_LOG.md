@@ -708,7 +708,7 @@ been met.
   report) completes with the agent seeing the real 200000 MPa modulus and
   202.01 MPa Rp0.2 values and chart artifacts.
 - **Live end-to-end acceptance with the real configured model** (patched portable
-  app on 127.0.0.1:7880, user's exact Ti64 request): the agent uploaded the CSV,
+  app on 127.0.0.1:8030, user's exact Ti64 request): the agent uploaded the CSV,
   inspected it (SHA-256, 401 rows), ran a window-sensitivity check driven by the
   new R² diagnostic (0.0005-0.002 rejected, 0.0002-0.001 accepted), computed
   **E = 200,000 MPa / 200 GPa and Rp0.2 = 202.01 MPa**, exported two PNG plots,

@@ -69,7 +69,7 @@ def canvas(tmp_path, monkeypatch):
 
     monkeypatch.setattr(workflow_host, "aload_flow_from_json", fake_aload)
     monkeypatch.setattr(FileWorkflowHost, "run_sync", fake_run_sync)
-    with TestClient(app, base_url="http://127.0.0.1:7880") as client:
+    with TestClient(app, base_url="http://127.0.0.1:8030") as client:
         yield client, flow, state
 
 

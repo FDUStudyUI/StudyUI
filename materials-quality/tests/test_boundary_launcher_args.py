@@ -50,7 +50,7 @@ def test_ready_timeout_accepts_positive_values(harness):
     demo, ports = harness
     assert demo.main(["--check", "--python", sys.executable, "--ready-timeout", "0.001"]) == 0
     assert demo.main(["--check", "--python", sys.executable, "--ready-timeout", "240"]) == 0
-    assert ports == [7880, 7880]
+    assert ports == [8030, 8030]
 
 
 @pytest.mark.parametrize("value", ["", "   ", " "])

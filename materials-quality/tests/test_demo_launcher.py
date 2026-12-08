@@ -274,7 +274,7 @@ def test_running_server_wait_remains_interruptible(tmp_path, monkeypatch):
     if os.name != "nt":
         process.pid = 12345
         monkeypatch.setattr(demo.os, "killpg", lambda *a: process.kill())
-    assert demo.start_system(Path(sys.executable), tmp_path, 7880, 10) == 0
+    assert demo.start_system(Path(sys.executable), tmp_path, 8030, 10) == 0
     assert process.stopped
 
 

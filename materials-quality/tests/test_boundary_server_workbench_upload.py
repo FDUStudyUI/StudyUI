@@ -20,7 +20,7 @@ def upload_client(tmp_path):
     project = harness.store.create_project("P")
     flow = {"id": str(uuid.uuid4()), "name": "f", "folder_id": project, "data": {"nodes": [], "edges": []}}
     harness.canvas.store.save(flow, create_only=True)
-    with TestClient(app, base_url="http://127.0.0.1:7880", raise_server_exceptions=False) as client:
+    with TestClient(app, base_url="http://127.0.0.1:8030", raise_server_exceptions=False) as client:
         yield client, flow["id"]
 
 

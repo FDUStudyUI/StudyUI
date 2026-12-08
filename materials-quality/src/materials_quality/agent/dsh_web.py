@@ -23,8 +23,8 @@ OFFICIAL_HOSTS = frozenset({"api.deepseek.com", "api.deepseek.cn"})
 OFFICIAL_BASE_URL = "https://api.deepseek.com/anthropic"
 DEFAULT_MODEL = "deepseek-flash"
 DEFAULT_HOST = "127.0.0.1"
-DEFAULT_PORT = 7880
-DEFAULT_BACKEND_PORT = 7881
+DEFAULT_PORT = 8030
+DEFAULT_BACKEND_PORT = 8031
 
 _PROFILE_PACKAGE = {
     "name": "dsh-profile-studyui-web",

@@ -639,7 +639,7 @@ def test_harness_integrates_graph_gate_human_gate_protocol_guard_and_resume(tmp_
         "flow_id": fid,
         "run_id": kw.get("ledger_run_id"),
     }
-    with TestClient(app, base_url="http://127.0.0.1:7880") as http:
+    with TestClient(app, base_url="http://127.0.0.1:8030") as http:
         res = http.post(f"/api/sessions/{session_id}/tasks/t-api-res/resume")
         assert res.status_code == 202
         resumed_id = res.json()["id"]

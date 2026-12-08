@@ -25,7 +25,7 @@ def _sidecar_app(tmp_path):
 
 def test_sidecar_has_no_legacy_workbench_page(tmp_path):
     app = _sidecar_app(tmp_path)
-    with TestClient(app, base_url="http://127.0.0.1:7880") as client:
+    with TestClient(app, base_url="http://127.0.0.1:8030") as client:
         health = client.get("/api/health")
         assert health.status_code == 200
         assert health.json()["canvas_url"] == "/canvas"
@@ -40,7 +40,7 @@ def test_sidecar_has_no_legacy_workbench_page(tmp_path):
 
 def test_governance_apis_available_without_legacy_ui(tmp_path):
     app = _sidecar_app(tmp_path)
-    with TestClient(app, base_url="http://127.0.0.1:7880") as client:
+    with TestClient(app, base_url="http://127.0.0.1:8030") as client:
         scope = client.get("/api/governance/scope")
         assert scope.status_code == 200
         scope_data = scope.json()
@@ -101,7 +101,7 @@ def test_launcher_keeps_one_public_port_and_an_internal_sidecar():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert module.valid_backend_port("0") == 0
-    assert module.valid_backend_port("7881") == 7881
+    assert module.valid_backend_port("8031") == 8031
     port = module.free_loopback_port()
     assert 0 < port < 65536
     assert module.port_available(port)

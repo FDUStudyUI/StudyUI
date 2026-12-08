@@ -1299,7 +1299,7 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="Use an existing Python 3.10 environment read-only; incompatible with --setup",
     )
-    parser.add_argument("--port", type=valid_port, default=7880, help="StudyUI main application port")
+    parser.add_argument("--port", type=valid_port, default=8030, help="StudyUI main application port")
     parser.add_argument(
         "--backend-port",
         type=valid_backend_port,
@@ -1356,7 +1356,7 @@ def main(argv: list[str] | None = None) -> int:
             ]
         )
     config = load_demo_config(runtime)
-    if args.port == 7880 and str(config.get("web_port", "")).isdigit():
+    if args.port == 8030 and str(config.get("web_port", "")).isdigit():
         args.port = int(config["web_port"])
     if args.backend_port == 0 and str(config.get("backend_port", "")).isdigit():
         args.backend_port = int(config["backend_port"])

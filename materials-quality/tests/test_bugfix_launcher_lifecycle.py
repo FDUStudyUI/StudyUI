@@ -58,7 +58,7 @@ def test_keyboard_interrupt_during_startup_stops_spawned_server(tmp_path, monkey
 
     interrupted = False
     try:
-        demo.start_studyui_service(Path(sys.executable), tmp_path, 7880, ready_timeout=5)
+        demo.start_studyui_service(Path(sys.executable), tmp_path, 8030, ready_timeout=5)
     except KeyboardInterrupt:
         interrupted = True
     assert interrupted
@@ -88,7 +88,7 @@ def test_startup_failure_reports_the_requested_runtime_log(tmp_path, monkeypatch
 
     monkeypatch.setattr(demo.subprocess, "Popen", lambda *args, **kwargs: ExitedProcess())
     with pytest.raises(RuntimeError) as excinfo:
-        demo.start_studyui_service(Path(sys.executable), runtime, 7880, ready_timeout=5)
+        demo.start_studyui_service(Path(sys.executable), runtime, 8030, ready_timeout=5)
     log_path = runtime / "logs" / "studyui-server.log"
     assert str(log_path) in str(excinfo.value), (
         "startup failure pointed at .demo-runtime instead of the runtime that failed"

@@ -21,8 +21,8 @@ from materials_quality.agent.permissions import PRESETS
 
 DEFAULT_BASE_URL = "https://api.deepseek.com"
 DEFAULT_MODEL = "deepseek-flash"
-DEFAULT_WEB_PORT = 7880
-DEFAULT_BACKEND_PORT = 7881
+DEFAULT_WEB_PORT = 8030
+DEFAULT_BACKEND_PORT = 8031
 
 
 def ask(question: str, default: str = "") -> str:

@@ -17,7 +17,7 @@ def client(tmp_path):
     app = create_app(
         tmp_path / "agent.sqlite3", tmp_path / "workflows", tmp_path / "components", tmp_path / "frontend"
     )
-    with TestClient(app, base_url="http://127.0.0.1:7880", raise_server_exceptions=False) as test_client:
+    with TestClient(app, base_url="http://127.0.0.1:8030", raise_server_exceptions=False) as test_client:
         session = test_client.post("/api/sessions", json={"title": "routes"}).json()["id"]
         yield app, test_client, session
 

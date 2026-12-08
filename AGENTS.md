@@ -12,7 +12,7 @@ Latest release line: `beta-demo`. License: PolyForm Noncommercial 1.0.0.
 
 ## Layout
 
-- `scripts/start_demo.py` — launcher. Default `--web` starts DSH Web (port 7880) plus a
+- `scripts/start_demo.py` — launcher. Default `--web` starts DSH Web (port 8030) plus a
   loopback Python sidecar (`--backend-port`, default: free port). `--check` is read-only;
   `--setup` creates only the repo-local `.demo-venv`.
 - `dsh-plugins/studyui-dsh/` — DSH client plugin (branding, sidebar, canvas bridge). The

@@ -35,7 +35,7 @@ def workbench(tmp_path):
     project = harness.store.create_project("Materials")
     session = harness.new_session(project_id=project)
     harness.permissions.set_preset(project, "project_collaboration")
-    with TestClient(app, base_url="http://127.0.0.1:7880") as client:
+    with TestClient(app, base_url="http://127.0.0.1:8030") as client:
         x = np.linspace(0, 0.02, 401)
         raw = (
             pd.DataFrame({"strain": x, "stress": np.where(x <= 0.001, 200000 * x, 199 + 1000 * x)})

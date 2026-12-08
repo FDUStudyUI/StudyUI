@@ -134,18 +134,18 @@ def test_map_base_url_ignores_launcher_override_for_web(monkeypatch):
 
 
 def test_redact_token_hides_only_the_launch_token():
-    url = "http://127.0.0.1:7880/?token=secret-value&other=1"
-    assert dsh_web.redact_token(url) == "http://127.0.0.1:7880/?token=***&other=1"
-    assert dsh_web.redact_token("http://127.0.0.1:7880/") == "http://127.0.0.1:7880/"
+    url = "http://127.0.0.1:8030/?token=secret-value&other=1"
+    assert dsh_web.redact_token(url) == "http://127.0.0.1:8030/?token=***&other=1"
+    assert dsh_web.redact_token("http://127.0.0.1:8030/") == "http://127.0.0.1:8030/"
     assert (
-        dsh_web.redact_line("dsh web: http://127.0.0.1:7880/?token=secret-value\n")
-        == "dsh web: http://127.0.0.1:7880/?token=***\n"
+        dsh_web.redact_line("dsh web: http://127.0.0.1:8030/?token=secret-value\n")
+        == "dsh web: http://127.0.0.1:8030/?token=***\n"
     )
 
 
 def test_parse_ready_url():
     assert (
-        dsh_web.parse_ready_url("dsh web: http://127.0.0.1:7880/?token=x") == "http://127.0.0.1:7880/?token=x"
+        dsh_web.parse_ready_url("dsh web: http://127.0.0.1:8030/?token=x") == "http://127.0.0.1:8030/?token=x"
     )
     assert dsh_web.parse_ready_url("starting dsh web: nope") is None
     assert dsh_web.parse_ready_url("dsh web:") is None

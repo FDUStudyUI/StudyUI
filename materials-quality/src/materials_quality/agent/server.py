@@ -1322,7 +1322,7 @@ def create_app(database, workflows, components, frontend):
 
 def serve(
     host="127.0.0.1",
-    port=7880,
+    port=8030,
     database=".demo-runtime/agent.sqlite3",
     workflows=None,
     components=None,
@@ -1340,7 +1340,7 @@ def serve(
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=int(os.environ.get("STUDYUI_PORT", "7880")))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("STUDYUI_PORT", "8030")))
     parser.add_argument(
         "--database", default=os.environ.get("STUDYUI_DATABASE", ".demo-runtime/agent.sqlite3")
     )

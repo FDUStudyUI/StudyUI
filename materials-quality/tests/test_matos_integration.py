@@ -274,7 +274,7 @@ def test_mcp_handlers_expose_catalog_and_safe_unavailable_path(no_cli):
 def test_rest_router_lists_describes_runs_and_rejects_bad_input(no_cli):
     app = FastAPI()
     app.include_router(create_matos_router())
-    with TestClient(app, base_url="http://127.0.0.1:7880") as client:
+    with TestClient(app, base_url="http://127.0.0.1:8030") as client:
         status = client.get("/api/matos/status")
         assert status.status_code == 200
         assert status.json()["available"] is False

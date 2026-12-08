@@ -198,7 +198,7 @@ def build(
                 "=====================================\n\n"
                 "1. Extract this archive to a writable directory.\n"
                 "2. Run ./start_demo.sh\n"
-                "3. Open http://127.0.0.1:7880\n\n"
+                "3. Open http://127.0.0.1:8030\n\n"
                 f"This bundle includes Python 3.10 and Node.js {NODE_VERSION}, plus all runtime\n"
                 "dependencies. It does not need Python or Node installed on the host.\n"
                 "The five demo cases run without a model key; configure a model with\n"

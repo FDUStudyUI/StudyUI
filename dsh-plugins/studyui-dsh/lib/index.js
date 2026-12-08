@@ -17,7 +17,7 @@ const HEALTH_ROUTES = [
   { path: '/studyui/health', target: '/canvas/health' },
   { path: '/studyui/health_check', target: '/canvas/health_check' },
 ];
-const BACKEND = process.env.STUDYUI_BACKEND_URL || 'http://127.0.0.1:7881';
+const BACKEND = process.env.STUDYUI_BACKEND_URL || 'http://127.0.0.1:8031';
 const CANVAS_DIR = process.env.STUDYUI_CANVAS_DIR || '';
 
 const MIME = {

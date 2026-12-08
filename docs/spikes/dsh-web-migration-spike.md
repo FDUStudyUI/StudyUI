@@ -44,7 +44,7 @@ node <runtime>/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js \
 
 - 启动器必须只认 `dsh web:` stdout 行作为就绪信号，不要用 TCP/health 轮询。
 - token 是进程级完全控制凭据：终端只打印脱敏 URL，浏览器打开原始 URL。
-- DSH 端口被占用会明确失败，因此 7880 必须先 preflight。
+- DSH 端口被占用会明确失败，因此 8030 必须先 preflight。
 
 ---
 
@@ -137,7 +137,7 @@ async with stdio_server(stdout=anyio.wrap_file(real)) as streams:
 ### 待 P5 完成
 
 - Langflow dist 的 `<base href="/studyui/canvas/">` 改写与 SPA fallback。
-- `/studyui/api` → 7881 的反向代理（POST body、SSE、取消）。
+- `/studyui/api` → 8031 的反向代理（POST body、SSE、取消）。
 - 路径穿越防护、Host/Origin 校验、未授权 401/403 的自动化测试。
 - 画布 bridge 的绝对 `/api` 路径改写。
 
@@ -157,7 +157,7 @@ async with stdio_server(stdout=anyio.wrap_file(real)) as streams:
 
 - **P0** 去风险 Spike（本文件，完成）
 - **P1** `studyui-web` profile / DSH_HOME / DeepSeek 凭据
-- **P2** 启动器：`start_demo.bat` → `dsh web`，7880 + 7881 sidecar，token 脱敏与生命周期
+- **P2** 启动器：`start_demo.bat` → `dsh web`，8030 + 8031 sidecar，token 脱敏与生命周期
 - **P3** StudyUI 品牌插件（名称/标题/Logo/manifest）
 - **P4** MCP 科学工具 + DSH 原生审批
 - **P5** 画布插件（`/studyui/canvas` + `/studyui/api`）
@@ -190,7 +190,7 @@ async with stdio_server(stdout=anyio.wrap_file(real)) as streams:
 - `--check` 只读；token 只打印脱敏 URL，日志同样脱敏；Ctrl+C/退出后释放端口。
 - 源码模式自动用 `.demo-venv` 重新执行；便携模式直接使用内置 Python。
 - 真实启动验证：ready 行、401、token 脱敏、端口释放均通过。
-- Python sidecar 在 P5 接入（7881）。
+- Python sidecar 在 P5 接入（8031）。
 
 ### P3 已完成
 
@@ -213,10 +213,10 @@ async with stdio_server(stdout=anyio.wrap_file(real)) as streams:
 
 ### P5 已完成
 
-- `start_demo.py --web` 先启动 Python sidecar（默认 7881）并等待 `/api/health`，再启动 DSH；`--backend-port` 可覆盖；退出时同时停止。
+- `start_demo.py --web` 先启动 Python sidecar（默认 8031）并等待 `/api/health`，再启动 DSH；`--backend-port` 可覆盖；退出时同时停止。
 - host 插件：
   - `/studyui/canvas` 静态资源 + SPA fallback + `<base>`/API 重写；
-  - `/studyui/api/*` → 7881 `/api/*`；
+  - `/studyui/api/*` → 8031 `/api/*`；
   - `/studyui/canvas/api/*` → `/canvas/api/*`；
   - `/studyui/api/v1/*` → `/canvas/api/v1/*`；
   - `/studyui/canvas/health(_check)` exact 代理；
@@ -282,8 +282,8 @@ async with stdio_server(stdout=anyio.wrap_file(real)) as streams:
 
 ```bat
 start_demo.bat                  :: DSH Web + StudyUI 品牌 + 画布/材料面板
-start_demo.bat --check          :: 只读检查（含 7880/7881）
-start_demo.bat --backend-port 7881
+start_demo.bat --check          :: 只读检查（含 8030/8031）
+start_demo.bat --backend-port 8031
 set STUDYUI_WEB_MODEL_PROFILE=<profile-id>
 start_demo.bat                  :: 固定使用指定模型 profile
 ```

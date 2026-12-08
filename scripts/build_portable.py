@@ -128,7 +128,7 @@ No installation is required.
 
 1. Extract this folder to a writable location.
 2. Run start_demo.bat.
-3. Open http://127.0.0.1:7880
+3. Open http://127.0.0.1:8030
 
 This bundle includes Python 3.10.22, Node.js {NODE_VERSION}, and all runtime
 dependencies. The five home-page demo cases work without network access or a model
@@ -146,7 +146,7 @@ Requirements: Python 3.10.x and network access for the first dependency install.
 Windows: start_demo.bat --setup, then start_demo.bat
 macOS/Linux: sh ./start_demo.sh --setup, then sh ./start_demo.sh
 
-Then open http://127.0.0.1:7880. See README.md for details.
+Then open http://127.0.0.1:8030. See README.md for details.
 """
 
 

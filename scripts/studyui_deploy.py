@@ -34,7 +34,7 @@ DEFAULT_STATE = "~/studyui-data"
 DEFAULT_TOOLCHAIN = "~/.local/share/studyui/toolchain"
 DEFAULTS = {
     "state_dir": DEFAULT_STATE,
-    "web_port": "7880",
+    "web_port": "8030",
     "backend_port": "0",
     "permission": "project_collaboration",
     "autostart": "none",

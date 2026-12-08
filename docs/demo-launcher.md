@@ -17,7 +17,7 @@ Linux 安装 Python 3.10：
 
 环境配置随源码维护：仓库根目录 `.python-version` 记录本机验收版本 3.10.22；组件包的 `pyproject.toml` 声明依赖范围，`requirements.lock` 保存跨平台解析结果，`requirements-tested-py310.txt` 和 `requirements-ui-tested-py310.txt` 保存 Python 3.10 验收快照。后者包含完整画布和科学计算环境。启动器仍根据 `pyproject.toml` 在专用 `.demo-venv` 中安装，锁文件用于复现已验收依赖与审查升级差异。更新依赖时应同步刷新相应锁文件并运行测试。
 
-服务只监听本机回环地址：StudyUI 主界面默认 `http://127.0.0.1:7880`，工作流画布通过同一服务的 `/canvas/` 提供。只需确保一个端口空闲。
+服务只监听本机回环地址：StudyUI 主界面默认 `http://127.0.0.1:8030`，工作流画布通过同一服务的 `/canvas/` 提供。只需确保一个端口空闲。
 
 ## 一键部署（Linux/macOS 推荐）
 
@@ -110,7 +110,7 @@ macOS/Linux：
 sh ./start_demo.sh
 ```
 
-浏览器打开 `http://127.0.0.1:7880`，在 StudyUI 左侧进入“工作流画布”。启动终端显示 `StudyUI and workflow canvas ready` 后，保持终端开启；在该窗口按 `Ctrl+C` 停止服务。启动器只停止自己创建的进程，不接管同端口的既有服务。
+浏览器打开 `http://127.0.0.1:8030`，在 StudyUI 左侧进入“工作流画布”。启动终端显示 `StudyUI and workflow canvas ready` 后，保持终端开启；在该窗口按 `Ctrl+C` 停止服务。启动器只停止自己创建的进程，不接管同端口的既有服务。
 
 ## 检查环境
 
@@ -152,7 +152,7 @@ sh ./start_demo.sh --check
 | 找不到 Python 3.10 | 安装 Python 3.10，并确认 `py -3.10`（Windows）或 `python3.10`（macOS/Linux）可用。 |
 | `required_missing` 非空 | 在仓库根目录执行 `--setup`；若依赖安装中断，处理网络或编译依赖后重试。 |
 | `optional_missing` 非空 | 仅在需要相应仪器数组格式时执行 `--setup` 更新环境；普通科研示例不受影响。 |
-| 7880 已占用 | 选择空闲端口，例如 `--port 7886`。启动器不会复用或终止该端口现有服务。 |
+| 8030 已占用 | 选择空闲端口，例如 `--port 7886`。启动器不会复用或终止该端口现有服务。 |
 | StudyUI 界面打开但模型不可用 | 检查设置中的 API 地址、模型名与凭据，然后使用“测试连接”；远端地址必须 HTTPS。 |
 | 含脚本 Skill 无法运行 | 选择“审核后沙箱 Skill”，对当前版本进行信任审批，并确保 Docker 已安装、镜像已预拉取。无 Docker 时会拒绝执行。 |
 | 内部画布打不开或工作流报错 | 查看 `.demo-runtime/logs/studyui-server.log`；确认工作流节点都来自已安装 StudyUI 组件，并检查项目归属与输入文件路径。 |
