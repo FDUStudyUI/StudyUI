@@ -19,6 +19,18 @@
     'use strict';
     var REMOVED_MENU_ITEMS = ['API access', 'MCP Server', 'Embed into site', 'Shareable Playground'];
 
+    // The vendor canvas shows transient .error-build-message alerts for
+    // internal faults (a stale form refresh, a transport hiccup). StudyUI
+    // fixes the causes it knows about, but any alert left over is technical
+    // noise for a research user: failures stay in the browser console and the
+    // service log, and node state still shows what did not run.
+    if (!document.getElementById('studyui-canvas-policy-style')) {
+      var style = document.createElement('style');
+      style.id = 'studyui-canvas-policy-style';
+      style.textContent = '.error-build-message{display:none!important}';
+      document.head.appendChild(style);
+    }
+
     function removeByAriaLabel(label) {
       document.querySelectorAll('button').forEach(function (button) {
         if (button.getAttribute('aria-label') === label) button.remove();

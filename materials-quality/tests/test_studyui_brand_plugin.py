@@ -167,5 +167,7 @@ def test_canvas_policy_removes_only_the_unsupported_interactions():
     # The live canvas run path is supported end to end, so its controls stay.
     assert "removeByAriaLabel('Run component')" not in text
     assert "removeOutputInspections" not in text
+    # Technical error alerts are hidden from the canvas surface.
+    assert ".error-build-message" in text
     launcher = (root / "scripts" / "start_demo.py").read_text(encoding="utf-8")
     assert "studyui-canvas-policy" in launcher
