@@ -30,8 +30,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "studyui-deploy.conf"
-DEFAULT_STATE = "./runtime"
-DEFAULT_TOOLCHAIN = "./.toolchain"
+DEFAULT_STATE = "~/studyui-data"
+DEFAULT_TOOLCHAIN = "~/.local/share/studyui/toolchain"
 DEFAULTS = {
     "state_dir": DEFAULT_STATE,
     "web_port": "7880",
@@ -44,8 +44,9 @@ DEFAULTS = {
 TEMPLATE = """# StudyUI deployment settings.
 # Fill this in, then run ./deploy.sh. API keys are not stored here.
 [studyui]
-# Runtime data (sessions, approvals, workflows, logs). The default keeps it in
-# this checkout; use ~/studyui-data if you want it to survive deleting the checkout.
+# Runtime data (sessions, approvals, workflows, logs). Kept outside the program
+# directory by default so an upgrade or reinstall does not touch it; use ./runtime
+# for a self-contained checkout.
 state_dir = {state_dir}
 # Loopback ports. backend_port=0 asks the launcher for a free port.
 web_port = {web_port}
@@ -54,7 +55,7 @@ backend_port = {backend_port}
 permission = {permission}
 # none, cron or systemd-user. StudyUI does not install autostart by default.
 autostart = {autostart}
-# Private Python/Node toolchain. The default keeps it in this checkout.
+# Private Python/Node toolchain, shared by checkouts and untouched by upgrades.
 toolchain_dir = {toolchain_dir}
 # Optional npm mirror, for example https://registry.npmmirror.com
 npm_registry = {npm_registry}
@@ -208,6 +209,11 @@ def runtime_env(values: dict, python: str) -> dict:
     env = os.environ.copy()
     env["STUDYUI_PYTHON"] = python
     env["STUDYUI_RUNTIME_ROOT"] = str(state_dir(values))
+    toolchain = expand(values["toolchain_dir"])
+    env["STUDYUI_TOOLCHAIN_DIR"] = str(toolchain)
+    node = toolchain / "node" / "bin" / "node"
+    if node.is_file():
+        env["STUDYUI_NODE_BIN"] = str(node)
     env["PYTHONUTF8"] = "1"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     if values["npm_registry"]:

@@ -51,6 +51,9 @@ def node_platform() -> tuple[str, str]:
 
 
 def bundled_node_dir(runtime_root: Path) -> Path:
+    configured = os.environ.get("STUDYUI_TOOLCHAIN_DIR", "").strip()
+    if configured:
+        return Path(configured).expanduser().resolve() / "node"
     return runtime_root / "dsh" / "node"
 
 
