@@ -4,7 +4,16 @@
 
 ## 环境要求
 
-当前启动器以 Python 3.10 验收。Windows 需要 Python Launcher (`py`) 或 `python` 命令；macOS/Linux 需要 `python3.10` 或 `python3`。依赖安装使用专用 `.demo-venv`，首次安装需联网下载 LFX、画布资源和科学计算包。
+当前启动器以 Python 3.10 验收。Windows 需要 Python Launcher (`py`) 或 `python` 命令；macOS/Linux 需要 `python3.10`，或恰好为 3.10 的 `python3`。依赖安装使用专用 `.demo-venv`，首次安装需联网下载 LFX、画布资源和科学计算包。
+
+Linux 安装 Python 3.10：
+
+- Ubuntu 22.04：`sudo apt update && sudo apt install python3.10 python3.10-venv`
+- Ubuntu 24.04+：默认源没有 3.10，可用 `uv python install 3.10`，然后 `export STUDYUI_PYTHON="$(uv python find 3.10)"`；或使用 deadsnakes/pyenv
+- Fedora/RHEL：`sudo dnf install python3.10`
+- 通用：`pyenv install 3.10.22 && pyenv local 3.10.22`
+
+不要把启动器本身用 `sudo` 运行：`.demo-venv` 会变成 root 所有，之后普通用户无法更新。若没有权限写 `/opt`，请把仓库放到用户可写目录，或先修正目录所有者。
 
 环境配置随源码维护：仓库根目录 `.python-version` 记录本机验收版本 3.10.22；组件包的 `pyproject.toml` 声明依赖范围，`requirements.lock` 保存跨平台解析结果，`requirements-tested-py310.txt` 和 `requirements-ui-tested-py310.txt` 保存 Python 3.10 验收快照。后者包含完整画布和科学计算环境。启动器仍根据 `pyproject.toml` 在专用 `.demo-venv` 中安装，锁文件用于复现已验收依赖与审查升级差异。更新依赖时应同步刷新相应锁文件并运行测试。
 

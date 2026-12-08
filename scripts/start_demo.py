@@ -222,7 +222,8 @@ def setup_environment(venv: Path, package: Path, env: dict[str, str]) -> None:
     if not python.is_file():
         if sys.version_info[:2] != (3, 10):
             raise ValueError(
-                "Run setup using Python 3.10 (macOS: brew install python@3.10; Windows: py -3.10)"
+                "Run setup using Python 3.10 (Linux: python3.10-venv; "
+                "macOS: brew install python@3.10; Windows: py -3.10)"
             )
         subprocess.run([sys.executable, "-B", "-m", "venv", str(venv)], env=env, check=True)
     config = venv / "pyvenv.cfg"
