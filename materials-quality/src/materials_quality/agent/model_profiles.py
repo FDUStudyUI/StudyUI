@@ -104,6 +104,7 @@ class ModelProfiles:
         reasoning_effort=None,
         context_window=None,
         max_output_tokens=None,
+        credential_ref=None,
     ):
         if not isinstance(name, str) or not isinstance(base_url, str) or not isinstance(model, str):
             # A null (JSON null) or wrong-typed value must be a clean form error, not a
@@ -166,8 +167,8 @@ class ModelProfiles:
                 raise ValueError("最大输出 token 必须为正整数。") from None
             if not 256 <= max_output_tokens <= MAX_OUTPUT_TOKENS_LIMIT:
                 raise ValueError("最大输出 token 必须在 256 至 100,000,000 之间。")
-        credential_ref = old.get("credential_ref") or "studyui-model-" + profile_id
-        if api_key:
+        credential_ref = credential_ref or old.get("credential_ref") or "studyui-model-" + profile_id
+        if api_key and credential_ref != "environment":
             self._keyring().set_password(KEYRING_SERVICE, credential_ref, str(api_key))
         profile = {
             "id": profile_id,

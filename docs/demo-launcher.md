@@ -42,7 +42,7 @@ chmod +x deploy.sh
 ./deploy.sh restart    # 重启
 ```
 
-`studyui-deploy.conf` 保存数据目录、端口、权限档位、工具链目录和 npm 镜像，不保存 API Key。按 MatOS 的做法，默认数据目录是 `~/studyui-data`，工具链是 `~/.local/share/studyui/toolchain`，升级或重装程序不会动它们；需要完全自包含时把 `state_dir` 改成 `./runtime`，但删除程序目录会一起丢数据。部署日志在数据目录的 `deploy/` 下。
+`studyui-deploy.conf` 保存数据目录、端口、工具链目录和 npm 镜像，不保存 API Key。按 MatOS 的做法，默认数据目录是 `~/studyui-data`，工具链是 `~/.local/share/studyui/toolchain`，升级或重装程序不会动它们；需要完全自包含时把 `state_dir` 改成 `./runtime`，但删除程序目录会一起丢数据。部署日志在数据目录的 `deploy/` 下。
 
 ## 首次安装
 
@@ -81,7 +81,7 @@ sh ./start_demo.sh --init
 - 模型配置名称
 - API 地址（远程必须是 HTTPS；默认 `https://api.deepseek.com`）
 - 模型名（默认 `deepseek-flash`）
-- API Key（输入不显示，保存到系统凭据库，不写入配置文件）
+- API Key（输入不显示；优先保存到系统凭据库；没有 SecretService 时写入权限 600 的 `~/.config/studyui/studyui.env`，不写入配置文件）
 - Agent 工作区目录
 - DSH Web 端口和内部后端端口
 - 权限档位（默认 `project_collaboration`；`full_access` 仅用于受控基准）
@@ -92,7 +92,7 @@ sh ./start_demo.sh --init
 
 - `.demo-runtime/studyui-settings.json`：模型配置、活动模型和权限档位
 - `.demo-runtime/studyui-demo.json`：端口、工作区和权限档位（不含密钥）
-- 系统凭据库：API Key
+- 系统凭据库：API Key；没有 SecretService 时使用权限 600 的 `~/.config/studyui/studyui.env`
 
 `--init` 只写配置，不启动服务。之后再运行 `start_demo.bat` / `start_demo.sh`，启动器会读取 `studyui-demo.json` 中的端口和工作区，并让 DSH Web 使用刚保存的模型。若已有密钥，API Key 提示处直接回车即可保留。
 

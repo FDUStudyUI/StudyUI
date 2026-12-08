@@ -2,7 +2,8 @@
 
 This is the StudyUI equivalent of MatOS's `deploy.sh init`: ask for the model
 route, ports and workspace, validate what can be checked locally, store the
-secret in the operating-system keyring, and write a small non-secret config.
+secret in the operating-system keyring (or a mode-600 env file when no keyring
+backend exists, as on headless WSL), and write a small non-secret config.
 """
 
 from __future__ import annotations
@@ -10,6 +11,8 @@ from __future__ import annotations
 import argparse
 import getpass
 import json
+import os
+import shlex
 import socket
 import sys
 from pathlib import Path
@@ -23,6 +26,29 @@ DEFAULT_BASE_URL = "https://api.deepseek.com"
 DEFAULT_MODEL = "deepseek-flash"
 DEFAULT_WEB_PORT = 8030
 DEFAULT_BACKEND_PORT = 8031
+
+
+def keyring_available() -> bool:
+    try:
+        import keyring
+
+        backend = keyring.get_keyring()
+        return "fail" not in type(backend).__module__.casefold()
+    except Exception:
+        return False
+
+
+def env_file() -> Path:
+    base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    return Path(os.environ.get("STUDYUI_ENV_FILE", base / "studyui" / "studyui.env")).expanduser()
+
+
+def write_env_key(key: str) -> Path:
+    path = env_file()
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path.write_text(f"STUDYUI_MODEL_API_KEY={shlex.quote(key)}\n", encoding="utf-8")
+    path.chmod(0o600)
+    return path
 
 
 def ask(question: str, default: str = "") -> str:
@@ -95,16 +121,19 @@ def main(argv: list[str] | None = None) -> int:
     profiles = ModelProfiles(settings_path)
     active = profiles.active()
     existing_key = bool(active.get("has_api_key"))
+    env_backend = not keyring_available()
 
     print("StudyUI 首次配置（Enter 接受方括号中的默认值）")
     print()
     name = ask("模型配置名称", str(active.get("name") or "DeepSeek 官方"))
     base_url = ask("API 地址（远程必须 HTTPS）", str(active.get("base_url") or DEFAULT_BASE_URL))
     model = ask("模型名", str(active.get("model") or DEFAULT_MODEL))
+    if env_backend:
+        print("系统凭据库不可用；API Key 将写入权限 600 的 StudyUI 环境文件。")
     if existing_key:
         key = ask_secret("API Key（输入不显示；直接回车保留已保存的密钥）: ")
     else:
-        key = ask_secret("API Key（输入不显示，保存到系统凭据库）: ")
+        key = ask_secret("API Key（输入不显示）: ")
         while not key:
             print("官方远程模型需要 API Key；如果使用本机兼容服务，请先在环境中配置再启动。", file=sys.stderr)
             key = ask_secret("API Key: ")
@@ -134,11 +163,18 @@ def main(argv: list[str] | None = None) -> int:
             name=name,
             base_url=base_url,
             model=model,
-            api_key=key or None,
+            api_key=None if env_backend else (key or None),
             create_new=False,
             reasoning_effort="max",
+            credential_ref="environment" if env_backend else None,
         )
         profiles.settings.set_preset(None, preset)
+        if env_backend:
+            if key:
+                write_env_key(key)
+                os.environ["STUDYUI_MODEL_API_KEY"] = key
+            elif not profiles.api_key():
+                raise RuntimeError("没有可用的 API Key，无法写入环境文件")
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"配置失败: {exc}", file=sys.stderr)
         return 2
@@ -154,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     config_path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     Path(config["workspace"]).mkdir(parents=True, exist_ok=True)
 
-    ok, detail = probe_model(base_url, model, profiles.api_key())
+    ok, detail = probe_model(base_url, model, key or profiles.api_key())
     print()
     print("配置已保存：")
     print(f"  模型: {name} / {model}")
@@ -162,7 +198,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  工作区: {config['workspace']}")
     print(f"  DSH Web: http://127.0.0.1:{web_port}")
     print(f"  权限: {preset}（写入 StudyUI 设置；DSH Web 内仍可单独切换）")
-    print("  密钥: 系统凭据库（配置文件不保存密钥）")
+    if env_backend:
+        print(f"  密钥: {env_file()}（权限 600；系统凭据库不可用）")
+    else:
+        print("  密钥: 系统凭据库（配置文件不保存密钥）")
     print(f"  验证: {detail}")
     if ok is False:
         print("警告：密钥验证失败；请检查 API Key 或网关地址。", file=sys.stderr)

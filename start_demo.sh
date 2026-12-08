@@ -2,6 +2,15 @@
 set -eu
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
+# Headless Linux has no SecretService; the setup wizard may have written the
+# model key to a mode-600 env file instead of the OS keyring.
+STUDYUI_ENV_FILE="${STUDYUI_ENV_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/studyui/studyui.env}"
+if [ -f "$STUDYUI_ENV_FILE" ]; then
+    set -a
+    . "$STUDYUI_ENV_FILE"
+    set +a
+fi
+
 # Linux portable bundle: use the bundled Python and Node before looking at the host.
 if [ -x "$SCRIPT_DIR/runtime/python/bin/python3.10" ]; then
     export PATH="$SCRIPT_DIR/runtime/dsh/node/bin:$SCRIPT_DIR/runtime/python/bin:$PATH"

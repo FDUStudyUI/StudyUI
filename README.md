@@ -129,7 +129,7 @@ sh ./start_demo.sh --setup
 
 Linux 需要 Python 3.10；Ubuntu 22.04 可 `sudo apt install python3.10 python3.10-venv`，24.04+ 可用 `uv python install 3.10` 并设置 `STUDYUI_PYTHON`。不要用 `sudo` 运行启动器，`.demo-venv` 应属于运行 StudyUI 的用户。详见[安装、运行与排障](docs/demo-launcher.md)。
 
-后续启动省略 `--setup`。首次运行建议先执行交互式配置，选择模型、端口、工作区和权限档位；API Key 保存到系统凭据库：
+后续启动省略 `--setup`。首次运行建议先执行交互式配置，选择模型、端口、工作区和权限档位；API Key 优先保存到系统凭据库；无桌面 WSL 没有 SecretService 时写入权限 600 的 `~/.config/studyui/studyui.env`：
 
 ```powershell
 .\start_demo.bat --init

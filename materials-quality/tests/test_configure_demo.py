@@ -33,6 +33,7 @@ class _FakeKeyring:
 def test_wizard_writes_non_secret_config_and_model_profile(tmp_path, monkeypatch):
     module = _load()
     fake = _FakeKeyring()
+    monkeypatch.setattr(module, "keyring_available", lambda: True)
     monkeypatch.setattr(ModelProfiles, "_keyring", staticmethod(lambda: fake))
     web_port = module.next_free_port(39000)
     backend_port = module.next_free_port(web_port + 1)
@@ -68,6 +69,41 @@ def test_wizard_writes_non_secret_config_and_model_profile(tmp_path, monkeypatch
     settings = json.loads((tmp_path / "settings.json").read_text(encoding="utf-8"))
     assert len(settings["models"]) == 1
     assert settings["default_preset"] == "project_collaboration"
+
+
+def test_wizard_uses_mode_600_env_file_when_keyring_is_unavailable(tmp_path, monkeypatch):
+    module = _load()
+    env_file = tmp_path / "studyui.env"
+    monkeypatch.setenv("STUDYUI_ENV_FILE", str(env_file))
+    monkeypatch.setattr(module, "keyring_available", lambda: False)
+    answers = iter(
+        [
+            "Env Profile",
+            "https://api.deepseek.com",
+            "deepseek-flash",
+            str(tmp_path / "workspace"),
+            "8040",
+            "8041",
+            "project_collaboration",
+        ]
+    )
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": "sk-env-secret")
+    monkeypatch.setattr(module, "probe_model", lambda base, model, key: (None, "skipped"))
+    assert (
+        module.main(
+            [
+                "--settings",
+                str(tmp_path / "settings.json"),
+                "--config",
+                str(tmp_path / "demo.json"),
+            ]
+        )
+        == 0
+    )
+    assert "STUDYUI_MODEL_API_KEY" in env_file.read_text(encoding="utf-8")
+    settings = json.loads((tmp_path / "settings.json").read_text(encoding="utf-8"))
+    assert settings["models"][settings["active_model_id"]]["credential_ref"] == "environment"
 
 
 def test_read_config_tolerates_missing_and_invalid(tmp_path):
