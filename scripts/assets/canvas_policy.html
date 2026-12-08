@@ -27,7 +27,22 @@
     if (!document.getElementById('studyui-canvas-policy-style')) {
       var style = document.createElement('style');
       style.id = 'studyui-canvas-policy-style';
-      style.textContent = '.error-build-message{display:none!important}';
+      style.textContent = [
+        /* Technical error alerts stay out of the canvas surface. */
+        '.error-build-message{display:none!important}',
+        /* Compact node cards: the vendor renders 40px input rows, 44px output
+         * rows, large header padding and a description block, which makes even
+         * a two-field node ten lines tall. Tighten them without touching
+         * structure or behaviour; every rule is scoped to the canvas nodes and
+         * misses silently if the vendor markup changes. */
+        '.react-flow__node [class*="min-h-10"]{min-height:24px!important;padding-top:1px!important;padding-bottom:1px!important}',
+        '.react-flow__node [class*="h-11"][class*="bg-muted"]{height:28px!important;padding-top:1px!important;padding-bottom:1px!important}',
+        '.react-flow__node [class*="px-4"][class*="pb-3"]{display:none!important}',
+        '.react-flow__node [class*="px-4"][class*="py-3"]{padding-top:6px!important;padding-bottom:6px!important}',
+        '.react-flow__node [class*="px-5"]{padding-left:10px!important;padding-right:10px!important}',
+        '.react-flow__node{font-size:12px!important}',
+        '.react-flow__node .text-sm{font-size:12px!important}',
+      ].join('');
       document.head.appendChild(style);
     }
 
