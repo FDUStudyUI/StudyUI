@@ -65,15 +65,26 @@ def bundled_node(runtime_root: Path) -> Path:
     return Path()
 
 
+def native_node(path: str | None) -> bool:
+    """Reject Windows node.exe seen through WSL's /mnt PATH."""
+    if not path:
+        return False
+    if os.name == "nt":
+        return path.lower().endswith(".exe")
+    normalized = path.replace("\\", "/")
+    return not normalized.lower().endswith(".exe") and not normalized.startswith("/mnt/")
+
+
 def find_node(runtime_root: Path | None = None) -> str | None:
     override = os.environ.get("STUDYUI_NODE_BIN", "").strip()
-    if override:
+    if override and native_node(override):
         return override
     if runtime_root is not None:
         bundled = bundled_node(runtime_root)
         if bundled.is_file():
             return str(bundled)
-    return shutil.which("node") or shutil.which("node.exe")
+    found = shutil.which("node") or shutil.which("node.exe")
+    return found if native_node(found) else None
 
 
 def _download(url: str, target: Path) -> None:
@@ -162,7 +173,7 @@ def ensure_node(runtime_root: Path, *, check: bool = False) -> str | None:
                 major = int(version[1:].split(".")[0])
             except ValueError:
                 major = 0
-        if major >= 24:
+        if major >= 24 and native_node(node):
             return node
         if check:
             print(f"Node.js 24 required; found {version or node}", file=sys.stderr)
