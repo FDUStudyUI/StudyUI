@@ -36,8 +36,6 @@ DEFAULTS = {
     "state_dir": DEFAULT_STATE,
     "web_port": "8030",
     "backend_port": "0",
-    "permission": "project_collaboration",
-    "autostart": "none",
     "toolchain_dir": DEFAULT_TOOLCHAIN,
     "npm_registry": "",
 }
@@ -51,10 +49,6 @@ state_dir = {state_dir}
 # Loopback ports. backend_port=0 asks the launcher for a free port.
 web_port = {web_port}
 backend_port = {backend_port}
-# Permission preset for the StudyUI permission layer.
-permission = {permission}
-# none, cron or systemd-user. StudyUI does not install autostart by default.
-autostart = {autostart}
 # Private Python/Node toolchain, shared by checkouts and untouched by upgrades.
 toolchain_dir = {toolchain_dir}
 # Optional npm mirror, for example https://registry.npmmirror.com
@@ -93,8 +87,6 @@ def init_config(values: dict) -> dict:
     values["state_dir"] = ask("数据目录", values["state_dir"])
     values["web_port"] = ask("Web 端口", values["web_port"])
     values["backend_port"] = ask("内部后端端口（0 自动）", values["backend_port"])
-    values["permission"] = ask("权限档位", values["permission"])
-    values["autostart"] = ask("开机自启（none/cron/systemd-user）", values["autostart"])
     values["toolchain_dir"] = ask("工具链目录", values["toolchain_dir"])
     values["npm_registry"] = ask("npm 镜像（留空用官方）", values["npm_registry"])
     write_config(values)
@@ -109,14 +101,6 @@ def validate(values: dict) -> list[str]:
             errors.append(f"{key} 必须是端口号")
     if values["web_port"] == values["backend_port"] and values["backend_port"] != "0":
         errors.append("web_port 和 backend_port 不能相同")
-    if values["permission"] not in {
-        "read_only",
-        "project_collaboration",
-        "per_action",
-        "skill_sandbox",
-        "full_access",
-    }:
-        errors.append("permission 档位不合法")
     return errors
 
 
@@ -246,8 +230,13 @@ def run_logged(command: list[str], env: dict, log_path: Path, timeout: int = 180
         last_report = 0.0
         while process.poll() is None:
             if time.monotonic() - started > timeout:
-                process.kill()
-                process.wait()
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(os.getpgid(process.pid), signal.SIGTERM)
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    with contextlib.suppress(ProcessLookupError):
+                        os.killpg(os.getpgid(process.pid), signal.SIGKILL)
                 print(f"超时：{log_path}", file=sys.stderr)
                 return 124
             now = time.monotonic()

@@ -319,7 +319,7 @@ def import_instructions(flow_dir: Path, extra_flow_dir: Path | None = None) -> N
         print("  " + str(path), flush=True)
 
 
-def prepare_runtime(runtime: Path, python: Path | None = None) -> None:
+def prepare_runtime(runtime: Path, python: Path | None = None) -> bool:
     for subdirectory in ("config", "components", "logs", "tmp", "pip-cache", "cache"):
         (runtime / subdirectory).mkdir(parents=True, exist_ok=True)
     shutil.copytree(
@@ -328,16 +328,16 @@ def prepare_runtime(runtime: Path, python: Path | None = None) -> None:
         dirs_exist_ok=True,
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
-    provision_dsh(runtime, python)
+    return provision_dsh(runtime, python)
 
 
-def provision_dsh(runtime: Path, python: Path | None = None) -> None:
+def provision_dsh(runtime: Path, python: Path | None = None) -> bool:
     """Best-effort DeepSeek Harness provisioning (Node 24 + pinned dsh)."""
     if os.environ.get("STUDYUI_SKIP_DSH_SETUP"):
-        return
+        return True
     script = ROOT / "scripts" / "setup_dsh.py"
     if not script.is_file():
-        return
+        return False
     print(
         "DSH provisioning: checking Node 24 and installing the pinned harness; "
         "the first run may download Node and npm packages.",
@@ -356,12 +356,15 @@ def provision_dsh(runtime: Path, python: Path | None = None) -> None:
                 "the agent will fall back to the legacy harness until it succeeds.",
                 flush=True,
             )
+            return False
+        return True
     except subprocess.TimeoutExpired:
         print(
             "DSH provisioning timed out after 30 minutes; check network access to nodejs.org "
             "and the npm registry, then run scripts/setup_dsh.py again.",
             flush=True,
         )
+        return False
     except OSError as exc:
         print(
             "DSH provisioning skipped:",
@@ -369,6 +372,7 @@ def provision_dsh(runtime: Path, python: Path | None = None) -> None:
             "— the agent falls back to the legacy harness.",
             flush=True,
         )
+        return False
 
 
 def initialize_file_workflows(root: Path) -> None:
@@ -1387,6 +1391,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.ready_timeout <= 0:
         print("--ready-timeout must be positive.")
         return 2
+    runtime_ready: bool | None = None
     try:
         if args.setup and not args.check:
             existing = probe_environment(python) if python.is_file() else None
@@ -1396,7 +1401,7 @@ def main(argv: list[str] | None = None) -> int:
                 print("SETUP: installing the current package [canvas,science,instruments,dsh-sdk]")
                 print("Installation target: " + str(ROOT / ".demo-venv"), flush=True)
                 setup_environment(ROOT / ".demo-venv", PACKAGE, runtime_environment(runtime))
-                prepare_runtime(runtime, python)
+                runtime_ready = prepare_runtime(runtime, python)
         if not python.is_file():
             print(
                 "Python environment missing. First run: start_demo.bat --setup (or ./start_demo.sh --setup)."
@@ -1416,7 +1421,15 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
         if args.setup_only:
-            prepare_runtime(runtime, python)
+            if runtime_ready is None:
+                runtime_ready = prepare_runtime(runtime, python)
+            if not runtime_ready:
+                print(
+                    "Setup incomplete: DSH provisioning failed; StudyUI Web cannot start. "
+                    "See the DSH output above and rerun --setup-only.",
+                    file=sys.stderr,
+                )
+                return 2
             print("Setup complete. Run deploy.sh or start_demo.sh to start StudyUI.")
             return 0
         if not port_available(args.port):
@@ -1432,7 +1445,8 @@ def main(argv: list[str] | None = None) -> int:
                 "services or flows were changed."
             )
             return 0
-        prepare_runtime(runtime, python)
+        if runtime_ready is None:
+            prepare_runtime(runtime, python)
         initialize_file_workflows(ROOT)
         apply_studyui_canvas_theme(python, runtime)
         return start_system(python, runtime, args.port, args.ready_timeout)
