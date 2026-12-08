@@ -77,7 +77,7 @@ StudyUI 由四部分组成。
 
 启动器只会在便携目录内创建 `.demo-runtime/` 和 `workflows/`。首次启动不需要联网安装依赖；配置远端模型、在线学术检索或 AI 分析节点调用模型时需要网络。默认端口 `7880`，如被占用可使用 `--port 7886`。
 
-当前免安装包仅提供 **Windows x64**。macOS/Linux 请从源码运行。
+当前免安装包仅提供 **Windows x64**。macOS/Linux 请从源码运行；Linux x64 便携包由 GitHub Actions 工作流 **Build Linux portable** 构建，在 Actions 运行页下载 `StudyUI-beta-demo-linux-x64-portable` artifact。该包内置 Python 3.10、Node.js、DSH 和画布前端，不需要系统 Python。
 
 ### 从源码运行
 

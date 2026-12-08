@@ -402,6 +402,11 @@ def apply_studyui_canvas_theme(python: Path, runtime: Path | None = None) -> Non
         )
         strip_vendor_branding(frontend)
     elif not (frontend / "index.html").is_file():
+        # Portable bundles ship a prebuilt template instead of langflow-base.
+        template = ROOT / "runtime" / "workbench-ui"
+        if template.is_dir() and template.resolve() != frontend.resolve():
+            shutil.copytree(template, frontend, dirs_exist_ok=True)
+    if not (frontend / "index.html").is_file():
         raise RuntimeError(
             "canvas frontend is missing and langflow-base is not installed; "
             "install langflow-base once to provision it, or restore the runtime workbench-ui"

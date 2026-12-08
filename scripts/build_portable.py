@@ -54,6 +54,7 @@ INCLUDE_FILES = (
     "start_demo.bat",
     "start_demo.sh",
     "scripts/start_demo.py",
+    "scripts/configure_demo.py",
     "scripts/branding.py",
     "scripts/setup_dsh.py",
     "materials-quality/README.md",

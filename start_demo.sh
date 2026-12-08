@@ -2,6 +2,12 @@
 set -eu
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
+# Linux portable bundle: use the bundled Python and Node before looking at the host.
+if [ -x "$SCRIPT_DIR/runtime/python/bin/python3.10" ]; then
+    export PATH="$SCRIPT_DIR/runtime/dsh/node/bin:$SCRIPT_DIR/runtime/python/bin:$PATH"
+    exec "$SCRIPT_DIR/runtime/python/bin/python3.10" -B "$SCRIPT_DIR/scripts/start_demo.py" --python "$SCRIPT_DIR/runtime/python/bin/python3.10" --web "$@"
+fi
+
 check_python() {
     "$1" -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 10) else 1)' 2>/dev/null
 }
