@@ -26,6 +26,42 @@ sh ./start_demo.sh --setup
 
 启动器只向仓库的 `.demo-venv` 安装 `materials-quality[canvas,science,instruments,dsh-sdk]`。没有安装成功时，检查终端中的错误信息，修复网络或系统依赖后重试；服务启动失败时查看 `.demo-runtime/logs/studyui-server.log`。画布前端（workbench-ui）在首次启动时准备：安装了 langflow-base 时从其前端资源重新拷贝并打 StudyUI 补丁，否则复用已有的 runtime 拷贝。补丁包括工作流运行桥和画布交互策略（`scripts/assets/canvas_policy.html`）。画布的单节点运行由前端直接调用 `/api/v2/workflows`，由 StudyUI 校验实时画布并执行；交互策略只移除不适用本地的 lfx 入口（Freeze、云分享项）和导出对话框中的 API 密钥选项。
 
+## 首次配置
+
+安装完成后，先运行一次交互式配置：
+
+Windows：
+
+```powershell
+.\start_demo.bat --init
+```
+
+macOS/Linux：
+
+```sh
+sh ./start_demo.sh --init
+```
+
+向导会依次询问：
+
+- 模型配置名称
+- API 地址（远程必须是 HTTPS；默认 `https://api.deepseek.com`）
+- 模型名（默认 `deepseek-flash`）
+- API Key（输入不显示，保存到系统凭据库，不写入配置文件）
+- Agent 工作区目录
+- DSH Web 端口和内部后端端口
+- 权限档位（默认 `project_collaboration`；`full_access` 仅用于受控基准）
+
+权限档位写入 StudyUI 设置，供旧界面/画布与插件权限判断使用；DSH Web 的会话权限仍可在 Web 界面内单独切换。
+
+配置结果：
+
+- `.demo-runtime/studyui-settings.json`：模型配置、活动模型和权限档位
+- `.demo-runtime/studyui-demo.json`：端口、工作区和权限档位（不含密钥）
+- 系统凭据库：API Key
+
+`--init` 只写配置，不启动服务。之后再运行 `start_demo.bat` / `start_demo.sh`，启动器会读取 `studyui-demo.json` 中的端口和工作区，并让 DSH Web 使用刚保存的模型。若已有密钥，API Key 提示处直接回车即可保留。
+
 ## 正常启动与停止
 
 Windows：

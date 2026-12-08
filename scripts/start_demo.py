@@ -56,6 +56,15 @@ def venv_python(directory: Path) -> Path:
     return directory / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
+def load_demo_config(runtime: Path) -> dict:
+    """Read the non-secret config written by scripts/configure_demo.py."""
+    try:
+        value = json.loads((Path(runtime) / "studyui-demo.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
 BACKSLASH = chr(92)
 
 
@@ -930,7 +939,7 @@ def check_web(runtime: Path, port: int, backend_port: int) -> int:
     settings_path = runtime / "studyui-settings.json"
     problems = []
     if not settings_path.is_file():
-        problems.append(f"settings file is missing: {settings_path}")
+        problems.append(f"settings file is missing: {settings_path} (run the launcher with --init)")
     try:
         profile, notice = dsh_web.resolve_model(settings_path)
         dsh_web.validate_official_model(profile, available=dsh_web.official_models(settings_path))
@@ -1001,6 +1010,7 @@ def start_web(
     backend_port: int = 0,
     check: bool = False,
     open_browser: bool = True,
+    workspace_root: Path | None = None,
 ) -> int:
     """Start the StudyUI DSH Web surface and block until it exits."""
     if not python.is_file():
@@ -1061,9 +1071,15 @@ def start_web(
                 flush=True,
             )
             return 2
-        env = dsh_web.build_web_environment(settings_path)
+        env = dsh_web.build_web_environment(settings_path, workspace_root=workspace_root)
     except dsh_web.DshWebError as exc:
         print(str(exc), file=sys.stderr, flush=True)
+        if "尚未配置模型" in str(exc) or "API key" in str(exc):
+            print(
+                "Run the launcher with --init to configure the model and runtime.",
+                file=sys.stderr,
+                flush=True,
+            )
         return 2
     if env.get("STUDYUI_WEB_MODEL_NOTICE"):
         print(f"note: {env['STUDYUI_WEB_MODEL_NOTICE']}", flush=True)
@@ -1234,6 +1250,13 @@ def main(argv: list[str] | None = None) -> int:
         help="Inspect prerequisites only; never create/install/start",
     )
     parser.add_argument(
+        "--init",
+        "--configure",
+        dest="init",
+        action="store_true",
+        help="Interactively configure model, ports, workspace and permission, then exit",
+    )
+    parser.add_argument(
         "--python",
         type=Path,
         help="Use an existing Python 3.10 environment read-only; incompatible with --setup",
@@ -1277,6 +1300,26 @@ def main(argv: list[str] | None = None) -> int:
         return migrate_runtime()
     runtime = (args.runtime or default_runtime_root()).expanduser().resolve()
     python = args.python.expanduser().resolve() if args.python else venv_python(ROOT / ".demo-venv")
+    if args.init:
+        if not python.is_file():
+            print("Python environment missing. First run the launcher with --setup.", file=sys.stderr)
+            return 2
+        return subprocess.call(
+            [
+                str(python),
+                "-B",
+                str(Path(__file__).resolve().with_name("configure_demo.py")),
+                "--settings",
+                str(runtime / "studyui-settings.json"),
+                "--config",
+                str(runtime / "studyui-demo.json"),
+            ]
+        )
+    config = load_demo_config(runtime)
+    if args.port == 7880 and str(config.get("web_port", "")).isdigit():
+        args.port = int(config["web_port"])
+    if args.backend_port == 0 and str(config.get("backend_port", "")).isdigit():
+        args.backend_port = int(config["backend_port"])
     if args.web and not args.setup:
         return start_web(
             runtime,
@@ -1286,6 +1329,7 @@ def main(argv: list[str] | None = None) -> int:
             backend_port=args.backend_port,
             check=args.check,
             open_browser=not args.no_open,
+            workspace_root=Path(config["workspace"]).expanduser() if config.get("workspace") else None,
         )
     if args.web:
         # --setup installs the Python environment first; start the legacy surface

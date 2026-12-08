@@ -97,7 +97,15 @@ cd StudyUI
 sh ./start_demo.sh --setup
 ```
 
-后续启动省略 `--setup`。环境检查可使用 `--check`，不会安装、启动或修改数据：
+后续启动省略 `--setup`。首次运行建议先执行交互式配置，选择模型、端口、工作区和权限档位；API Key 保存到系统凭据库：
+
+```powershell
+.\start_demo.bat --init
+```
+
+macOS/Linux 使用 `sh ./start_demo.sh --init`。配置写入 `.demo-runtime/studyui-settings.json` 和 `.demo-runtime/studyui-demo.json`，后者不含密钥。
+
+环境检查可使用 `--check`，不会安装、启动或修改数据：
 
 ```powershell
 .\start_demo.bat --check
