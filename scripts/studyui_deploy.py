@@ -184,6 +184,14 @@ def python_ok(path: str) -> bool:
         return False
 
 
+def find_uv() -> str | None:
+    found = shutil.which("uv")
+    if found:
+        return found
+    local = Path.home() / ".local" / "bin" / "uv"
+    return str(local) if local.is_file() and os.access(local, os.X_OK) else None
+
+
 def ensure_python(values: dict) -> str:
     explicit = os.environ.get("STUDYUI_PYTHON", "").strip()
     if explicit and python_ok(explicit):
@@ -389,10 +397,15 @@ def checks(values: dict) -> list[tuple[str, str, str]]:
         results.append((code, title, f"{'ok' if ok else 'fail'} {detail}"))
 
     add("C01", "操作系统", sys.platform.startswith("linux"), sys.platform)
-    uv = shutil.which("uv")
+    uv = find_uv()
     python = os.environ.get("STUDYUI_PYTHON", "python3.10")
     has_python = python_ok(python)
-    add("C02", "Python 3.10", has_python or bool(uv), python if has_python else "将使用 uv 准备")
+    add(
+        "C02",
+        "Python 3.10",
+        has_python or bool(uv),
+        python if has_python else (f"将使用 uv 准备（{uv}）" if uv else "未找到 Python 3.10，也没有 uv"),
+    )
     port = int(values["web_port"])
     service_running = http_ok(f"http://127.0.0.1:{port}/")
     add(
@@ -407,7 +420,12 @@ def checks(values: dict) -> list[tuple[str, str, str]]:
     )
     free = shutil.disk_usage(ROOT).free / 1024**3
     add("C04", "磁盘空间", free >= 3, f"{free:.1f} GiB 可用（安装约需 3 GiB）")
-    add("C05", "uv（缺少 Python 时自动准备）", bool(uv) or has_python, uv or "已有 Python 3.10")
+    add(
+        "C05",
+        "uv（缺少 Python 时自动准备）",
+        bool(uv) or has_python,
+        uv or ("已有 Python 3.10" if has_python else "未找到"),
+    )
     node = shutil.which("node")
     add("C06", "Node.js 24（可自动下载）", True, node or "将下载到 toolchain_dir")
     state = state_dir(values)

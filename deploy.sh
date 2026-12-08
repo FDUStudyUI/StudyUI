@@ -2,6 +2,10 @@
 # StudyUI one-command deployment. Usage and troubleshooting: docs/demo-launcher.md
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ -d "$HOME/.local/bin" ]; then
+    PATH="$HOME/.local/bin:$PATH"
+    export PATH
+fi
 
 if [ "$(id -u 2>/dev/null || echo 1)" = "0" ]; then
     echo "Do not run deploy.sh as root; .demo-venv and runtime data would be root-owned." >&2
