@@ -1,12 +1,12 @@
 """Canvas presentation policy: keep node forms compact.
 
 The canvas node renderer shows every non-advanced input. Several StudyUI
-components (the research planner, visualization/statistics operations and the
-batch analyzer) expose 20-50 optional parameters, which makes a single node
-several screens tall. This policy keeps the data/table inputs, output paths,
-mode selectors and column selectors visible, and folds every other optional
-input into the node's Advanced section. It is presentation-only: the installed
-component code, the saved flow values and execution are unchanged.
+components expose 20-50 optional parameters, which makes a single node several
+screens tall. This policy keeps the data/table inputs, mode selectors and
+column selectors visible, and folds every other optional input (output paths,
+styling, export tuning, free-form JSON) into the node's Advanced section. It is
+presentation-only: the installed component code, the saved flow values and
+execution are unchanged.
 """
 
 from __future__ import annotations
@@ -21,13 +21,8 @@ BASE_VISIBLE = frozenset(
         "plan",
         "bundle_base64",
         "ui_mode",
-        "config_json",
         "task",
         "request",
-        "output_directory",
-        "cfg_output_dir",
-        "cfg_filename",
-        "cfg_path",
     }
 )
 

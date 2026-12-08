@@ -8,7 +8,6 @@ from materials_quality.agent.node_layout import (
 
 def test_keep_visible_core_and_columns():
     assert keep_visible("input_table")
-    assert keep_visible("cfg_path")
     assert keep_visible("x_column")
     assert keep_visible("cfg_columns")
     assert keep_visible("cfg_curve_id")
@@ -16,6 +15,12 @@ def test_keep_visible_core_and_columns():
     assert not keep_visible("window_low")
     assert not keep_visible("cfg_dpi")
     assert not keep_visible("baseline_value")
+    # Output paths and free-form config stay in Advanced; they do not earn
+    # node-card space in a research canvas.
+    assert not keep_visible("cfg_path")
+    assert not keep_visible("cfg_filename")
+    assert not keep_visible("output_directory")
+    assert not keep_visible("config_json")
 
 
 def test_compact_template_keeps_core_and_folds_optional():

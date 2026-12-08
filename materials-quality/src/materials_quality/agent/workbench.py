@@ -323,10 +323,11 @@ def create_app(root: Path, components: Path, frontend: Path, *, workflow_run_han
             # unchanged: no code runs and no options are recomputed. Returning
             # 403 here surfaced as a canvas error toast on every refresh.
             if name != "BatchSpectrumAnalyzer":
-                return {
-                    "template": copy.deepcopy(trusted_template),
-                    "outputs": component.get("outputs", []),
-                }
+                from .node_layout import compact_template
+
+                template = copy.deepcopy(trusted_template)
+                compact_template(template, type_name=name)
+                return {"template": template, "outputs": component.get("outputs", [])}
             # Explicitly allow a packaged, metadata-only form updater. Do not execute
             # catalog/request source or dynamically import a client-selected class.
             # Other native updaters may read local files and need separate authorization.
