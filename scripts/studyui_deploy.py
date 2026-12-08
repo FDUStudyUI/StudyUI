@@ -154,13 +154,6 @@ def port_free(port: int) -> bool:
             return False
 
 
-def next_free_port(start: int, limit: int = 100) -> int | None:
-    for port in range(start, min(start + limit, 65536)):
-        if port_free(port):
-            return port
-    return None
-
-
 def tail(path: Path, count: int = 20) -> list[str]:
     try:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -461,16 +454,6 @@ def print_checks(results: list[tuple[str, str, str]]) -> bool:
 
 
 def command_deploy(values: dict) -> int:
-    # A port occupied on the Windows host is sometimes invisible to WSL's ss.
-    # Pick the next loopback port instead of stopping at an unexplained C03.
-    configured = int(values["web_port"])
-    if not port_free(configured) and not http_ok(f"http://127.0.0.1:{configured}/"):
-        replacement = next_free_port(configured + 1)
-        if replacement is None:
-            print(f"端口 {configured} 被占用，且找不到可用的后续端口。", file=sys.stderr)
-            return 1
-        print(f"提示：端口 {configured} 被占用，自动改用 {replacement}。", flush=True)
-        values["web_port"] = str(replacement)
     state = state_dir(values)
     if state == ROOT or ROOT in state.parents:
         print("提示：数据目录在当前程序目录内；删除或重装整个目录会一起丢失数据。", flush=True)
