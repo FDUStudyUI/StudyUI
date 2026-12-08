@@ -24,7 +24,7 @@ macOS/Linux：
 sh ./start_demo.sh --setup
 ```
 
-启动器只向仓库的 `.demo-venv` 安装 `materials-quality[canvas,science,instruments,dsh-sdk]`。没有安装成功时，检查终端中的错误信息，修复网络或系统依赖后重试；服务启动失败时查看 `.demo-runtime/logs/studyui-server.log`。画布前端（workbench-ui）在首次启动时准备：安装了 langflow-base 时从其前端资源重新拷贝并打 StudyUI 补丁，否则复用已有的 runtime 拷贝。
+启动器只向仓库的 `.demo-venv` 安装 `materials-quality[canvas,science,instruments,dsh-sdk]`。没有安装成功时，检查终端中的错误信息，修复网络或系统依赖后重试；服务启动失败时查看 `.demo-runtime/logs/studyui-server.log`。画布前端（workbench-ui）在首次启动时准备：安装了 langflow-base 时从其前端资源重新拷贝并打 StudyUI 补丁，否则复用已有的 runtime 拷贝。补丁包括工作流运行桥和画布交互策略（`scripts/assets/canvas_policy.html`），后者移除画布壳不支持的 lfx 入口（单节点构建、Freeze、输出检查、云分享项）和导出对话框中的 API 密钥选项。
 
 ## 正常启动与停止
 

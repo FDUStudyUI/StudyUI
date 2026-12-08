@@ -466,6 +466,13 @@ def apply_studyui_canvas_theme(python: Path, runtime: Path | None = None) -> Non
             raise RuntimeError("StudyUI could not locate the canvas entry script for its Agent run bridge")
         index = index.replace(bundle_tag, bridge + "\n" + bundle_tag, 1)
 
+    if "studyui-canvas-policy" not in index:
+        policy = (ROOT / "scripts" / "assets" / "canvas_policy.html").read_text(encoding="utf-8")
+        bundle_tag = bundle_match.group(0)
+        if bundle_tag not in index:
+            raise RuntimeError("StudyUI could not locate the canvas entry script for its interaction policy")
+        index = index.replace(bundle_tag, policy + "\n" + bundle_tag, 1)
+
     backup_root = (runtime or ROOT / ".demo-runtime") / "backup"
     backup_root.mkdir(parents=True, exist_ok=True)
     original_bundle = backup_root / (bundle_path.name + ".studyui-original")

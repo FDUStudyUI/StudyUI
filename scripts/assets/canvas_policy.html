@@ -1,0 +1,69 @@
+<script id="studyui-canvas-policy">
+  /* StudyUI canvas interaction policy.
+   *
+   * The workflow-only shell supports viewing, editing, exporting and StudyUI's
+   * own run paths. LFX interactions that call backend endpoints this shell does
+   * not implement (per-node build, freeze) or that expose unused cloud features
+   * (API access, MCP Server, embed, shareable Playground) are removed instead of
+   * left inert. The export dialog must not offer embedding API keys, which would
+   * write credentials into a portable JSON file.
+   *
+   * Every selector misses silently, so an lfx upgrade degrades to the previous
+   * layout rather than breaking the canvas.
+   */
+  (function () {
+    'use strict';
+    var REMOVED_MENU_ITEMS = ['API access', 'MCP Server', 'Embed into site', 'Shareable Playground'];
+
+    function removeByAriaLabel(label) {
+      document.querySelectorAll('button').forEach(function (button) {
+        if (button.getAttribute('aria-label') === label) button.remove();
+      });
+    }
+
+    function removeOutputInspections() {
+      document.querySelectorAll('[data-testid^="output-inspection-"]').forEach(function (node) {
+        node.remove();
+      });
+    }
+
+    function removeCloudMenuItems() {
+      document.querySelectorAll('[role="menuitem"]').forEach(function (item) {
+        var text = (item.textContent || '').trim();
+        if (REMOVED_MENU_ITEMS.indexOf(text) !== -1) item.remove();
+      });
+    }
+
+    function removeCredentialExport() {
+      document.querySelectorAll('label.export-modal-save-api').forEach(function (label) {
+        var row = label.parentElement;
+        if (!row) {
+          label.remove();
+          return;
+        }
+        row.querySelectorAll('input[type="checkbox"], [role="checkbox"]').forEach(function (box) {
+          box.remove();
+        });
+        label.remove();
+        if (!(row.textContent || '').trim()) row.remove();
+      });
+    }
+
+    function prune() {
+      try {
+        removeByAriaLabel('Run component');
+        removeByAriaLabel('Freeze');
+        removeOutputInspections();
+        removeCloudMenuItems();
+        removeCredentialExport();
+      } catch (error) {
+        /* A selector failure must never break the canvas. */
+      }
+    }
+
+    new MutationObserver(prune).observe(document.documentElement, { childList: true, subtree: true });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', prune);
+    else prune();
+    window.addEventListener('load', prune);
+  })();
+</script>
