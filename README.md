@@ -88,6 +88,16 @@ chmod +x deploy.sh
 
 `deploy.sh` 会检查系统；缺少 Python 3.10 时可以用 uv 自动准备到用户目录，然后安装依赖、运行配置引导并启动。Linux x64 预构建包仍由 GitHub Actions 工作流 **Build Linux portable** 生成，但不是必需路径。
 
+首次运行会生成 `studyui-deploy.conf`（端口、数据目录、镜像等，不含密钥）。常用命令：
+
+```sh
+./deploy.sh check      # 只检查
+./deploy.sh status     # 查看服务
+./deploy.sh logs       # 查看日志
+./deploy.sh stop       # 停止
+./deploy.sh restart    # 重启
+```
+
 ### 从源码运行
 
 Linux/macOS 推荐一键部署；首次安装依赖需要联网：
@@ -99,7 +109,7 @@ chmod +x deploy.sh
 ./deploy.sh
 ```
 
-`./deploy.sh init` 只做配置，`./deploy.sh check` 做只读检查。没有 Python 3.10 时脚本会询问是否用 uv 安装；不会使用 sudo。
+`./deploy.sh init` 只写配置，`./deploy.sh check` 做只读检查。没有 Python 3.10 时脚本会自动用 uv 准备；不会使用 sudo。配置文件和运行时数据都不进入 Git。
 
 手动方式（需要 Python 3.10）：
 

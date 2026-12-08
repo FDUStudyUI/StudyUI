@@ -30,13 +30,19 @@ chmod +x deploy.sh
 ./deploy.sh
 ```
 
-`deploy.sh` 按 MatOS 的部署方式工作：检查环境，缺少 Python 3.10 时询问是否用 uv 安装到用户目录，创建 `.demo-venv`、安装依赖、运行配置引导，然后启动。不会使用 sudo，也不需要下载预构建的大包。
+`deploy.sh` 按 MatOS 的部署方式工作：读取 `studyui-deploy.conf`，检查机器，缺少 Python 3.10 时用 uv 准备到用户目录，创建 `.demo-venv`、安装依赖、运行配置引导，然后启动并检查健康状态。不会使用 sudo，也不需要下载预构建的大包。
 
 ```sh
-./deploy.sh init    # 只运行配置引导
-./deploy.sh check   # 只读检查
-./deploy.sh         # 安装/配置（如需要），然后启动
+./deploy.sh init       # 只写配置
+./deploy.sh check      # 只读检查
+./deploy.sh            # 安装/配置（如需要），然后启动
+./deploy.sh status     # 运行状态
+./deploy.sh logs       # 日志
+./deploy.sh stop       # 停止
+./deploy.sh restart    # 重启
 ```
+
+`studyui-deploy.conf` 保存数据目录、端口、权限档位、工具链目录和 npm 镜像，不保存 API Key。部署日志在数据目录的 `deploy/` 下。
 
 ## 首次安装
 

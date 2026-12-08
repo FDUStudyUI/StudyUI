@@ -1,0 +1,497 @@
+#!/usr/bin/env python3
+"""StudyUI deployment controller, modelled on MatOS's deploy.sh.
+
+Commands:
+    ./deploy.sh              check, install/repair, configure, start and verify
+    ./deploy.sh init         write or interactively fill studyui-deploy.conf
+    ./deploy.sh check        system checks only
+    ./deploy.sh start|stop|restart|status|logs
+
+The service listens on loopback only. API keys stay in the OS keyring; this
+file and its config contain no secrets.
+"""
+
+from __future__ import annotations
+
+import argparse
+import configparser
+import contextlib
+import json
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG_PATH = ROOT / "studyui-deploy.conf"
+DEFAULT_STATE = "~/.local/state/studyui/runtime"
+DEFAULT_TOOLCHAIN = "~/.local/share/studyui/toolchain"
+DEFAULTS = {
+    "state_dir": DEFAULT_STATE,
+    "web_port": "7880",
+    "backend_port": "0",
+    "permission": "project_collaboration",
+    "autostart": "none",
+    "toolchain_dir": DEFAULT_TOOLCHAIN,
+    "npm_registry": "",
+}
+TEMPLATE = """# StudyUI deployment settings.
+# Fill this in, then run ./deploy.sh. API keys are not stored here.
+[studyui]
+# Runtime data (sessions, approvals, workflows, logs); must be outside the repo.
+state_dir = {state_dir}
+# Loopback ports. backend_port=0 asks the launcher for a free port.
+web_port = {web_port}
+backend_port = {backend_port}
+# Permission preset for the StudyUI permission layer.
+permission = {permission}
+# none, cron or systemd-user. StudyUI does not install autostart by default.
+autostart = {autostart}
+# Private Node/Python toolchain downloaded without root.
+toolchain_dir = {toolchain_dir}
+# Optional npm mirror, for example https://registry.npmmirror.com
+npm_registry = {npm_registry}
+"""
+
+
+def expand(value: str) -> Path:
+    return Path(os.path.expandvars(os.path.expanduser(value))).resolve()
+
+
+def ask(question: str, default: str = "") -> str:
+    suffix = f" [{default}]" if default else ""
+    return input(f"{question}{suffix}: ").strip() or default
+
+
+def load_config() -> dict:
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.read_dict({"studyui": DEFAULTS})
+    if CONFIG_PATH.exists():
+        parser.read(CONFIG_PATH, encoding="utf-8")
+    return {key: parser["studyui"].get(key, "").strip() for key in DEFAULTS}
+
+
+def write_config(values: dict) -> None:
+    CONFIG_PATH.write_text(TEMPLATE.format(**{**DEFAULTS, **values}), encoding="utf-8")
+    CONFIG_PATH.chmod(0o600)
+
+
+def init_config(values: dict) -> dict:
+    print("回答几个问题生成 studyui-deploy.conf（直接回车用默认值）。")
+    values = dict(values)
+    values["state_dir"] = ask("数据目录", values["state_dir"])
+    values["web_port"] = ask("Web 端口", values["web_port"])
+    values["backend_port"] = ask("内部后端端口（0 自动）", values["backend_port"])
+    values["permission"] = ask("权限档位", values["permission"])
+    values["autostart"] = ask("开机自启（none/cron/systemd-user）", values["autostart"])
+    values["toolchain_dir"] = ask("工具链目录", values["toolchain_dir"])
+    values["npm_registry"] = ask("npm 镜像（留空用官方）", values["npm_registry"])
+    write_config(values)
+    print(f"已写入 {CONFIG_PATH}（权限 600）。下一步：./deploy.sh")
+    return values
+
+
+def validate(values: dict) -> list[str]:
+    errors = []
+    for key in ("web_port", "backend_port"):
+        if not values[key].isdigit() or (key == "web_port" and not 1024 <= int(values[key]) <= 65535):
+            errors.append(f"{key} 必须是端口号")
+    if values["web_port"] == values["backend_port"] and values["backend_port"] != "0":
+        errors.append("web_port 和 backend_port 不能相同")
+    if values["permission"] not in {
+        "read_only",
+        "project_collaboration",
+        "per_action",
+        "skill_sandbox",
+        "full_access",
+    }:
+        errors.append("permission 档位不合法")
+    state = expand(values["state_dir"])
+    if state == ROOT or ROOT in state.parents:
+        errors.append("state_dir 不能放在程序目录里")
+    return errors
+
+
+def state_dir(values: dict) -> Path:
+    return expand(values["state_dir"])
+
+
+def settings_path(values: dict) -> Path:
+    return state_dir(values) / "studyui-settings.json"
+
+
+def service_dir(values: dict) -> Path:
+    return state_dir(values) / "deploy"
+
+
+def pid_path(values: dict) -> Path:
+    return service_dir(values) / "studyui.pid"
+
+
+def service_log(values: dict) -> Path:
+    return service_dir(values) / "service.log"
+
+
+def setup_log(values: dict) -> Path:
+    return service_dir(values) / "setup.log"
+
+
+def port_free(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("127.0.0.1", port))
+            return True
+        except OSError:
+            return False
+
+
+def tail(path: Path, count: int = 20) -> list[str]:
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    return lines[-count:]
+
+
+def http_ok(url: str, timeout: float = 3) -> bool:
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:
+            return 200 <= response.status < 500
+    except (urllib.error.URLError, OSError):
+        return False
+
+
+def python_ok(path: str) -> bool:
+    try:
+        return (
+            subprocess.run(
+                [path, "-c", "import sys; raise SystemExit(sys.version_info[:2] != (3, 10))"],
+                capture_output=True,
+                timeout=15,
+            ).returncode
+            == 0
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def ensure_python(values: dict) -> str:
+    explicit = os.environ.get("STUDYUI_PYTHON", "").strip()
+    if explicit and python_ok(explicit):
+        return explicit
+    found = shutil.which("python3.10")
+    if found and python_ok(found):
+        return found
+    uv = shutil.which("uv")
+    if uv:
+        print("未找到 Python 3.10，使用 uv 安装到用户目录…", flush=True)
+        subprocess.run([uv, "python", "install", "3.10"], check=True)
+        path = subprocess.run(
+            [uv, "python", "find", "3.10"], check=True, capture_output=True, text=True
+        ).stdout.strip()
+        if path and python_ok(path):
+            return path
+    raise RuntimeError(
+        "需要 Python 3.10。安装 uv 后运行 `uv python install 3.10`，或设置 STUDYUI_PYTHON 指向 3.10 解释器。"
+    )
+
+
+def runtime_env(values: dict, python: str) -> dict:
+    env = os.environ.copy()
+    env["STUDYUI_PYTHON"] = python
+    env["STUDYUI_RUNTIME_ROOT"] = str(state_dir(values))
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if values["npm_registry"]:
+        env["npm_config_registry"] = values["npm_registry"]
+        env["NPM_CONFIG_REGISTRY"] = values["npm_registry"]
+    return env
+
+
+def run_logged(command: list[str], env: dict, log_path: Path, timeout: int = 1800) -> int:
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("w", encoding="utf-8", errors="replace") as log:
+        process = subprocess.Popen(
+            command,
+            cwd=ROOT,
+            env=env,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        started = time.monotonic()
+        last_report = 0.0
+        while process.poll() is None:
+            if time.monotonic() - started > timeout:
+                process.kill()
+                process.wait()
+                print(f"超时：{log_path}", file=sys.stderr)
+                return 124
+            now = time.monotonic()
+            if now - last_report >= 15:
+                last_report = now
+                lines = tail(log_path, 1)
+                elapsed = int(now - started)
+                print(
+                    f"    {elapsed // 60}m{elapsed % 60:02d}s  {lines[-1][:120] if lines else ''}", flush=True
+                )
+            time.sleep(1)
+    return process.returncode
+
+
+def ensure_environment(values: dict, python: str) -> None:
+    print("== 2/4 安装/校验 Python 环境", flush=True)
+    setup_dir = service_dir(values)
+    setup_dir.mkdir(parents=True, exist_ok=True)
+    code = run_logged(
+        ["sh", str(ROOT / "start_demo.sh"), "--setup-only"],
+        runtime_env(values, python),
+        setup_log(values),
+    )
+    if code != 0:
+        print("安装失败，最后几行：", file=sys.stderr)
+        print("\n".join(tail(setup_log(values), 30)), file=sys.stderr)
+        raise RuntimeError(f"环境安装失败（退出码 {code}），完整日志：{setup_log(values)}")
+
+
+def ensure_model(values: dict, python: str) -> None:
+    if settings_path(values).is_file():
+        return
+    if not sys.stdin.isatty():
+        raise RuntimeError(
+            f"缺少模型配置。先运行 `./deploy.sh init` 或在交互终端运行；设置文件：{settings_path(values)}"
+        )
+    print("== 3/4 模型配置（API Key 保存到系统凭据库）", flush=True)
+    result = subprocess.run(
+        ["sh", str(ROOT / "start_demo.sh"), "--init"],
+        cwd=ROOT,
+        env=runtime_env(values, python),
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError("模型配置未完成")
+
+
+def start_service(values: dict, python: str) -> int:
+    port = int(values["web_port"])
+    if not port_free(port):
+        if http_ok(f"http://127.0.0.1:{port}/"):
+            print(f"服务已在运行：http://127.0.0.1:{port}/")
+            return 0
+        raise RuntimeError(f"端口 {port} 已被其他程序占用")
+    service_dir(values).mkdir(parents=True, exist_ok=True)
+    log = service_log(values)
+    env = runtime_env(values, python)
+    argv = [
+        "sh",
+        str(ROOT / "start_demo.sh"),
+        "--port",
+        str(port),
+        "--backend-port",
+        str(values["backend_port"]),
+    ]
+    with log.open("w", encoding="utf-8", errors="replace") as handle:
+        process = subprocess.Popen(
+            argv,
+            cwd=ROOT,
+            env=env,
+            stdout=handle,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    pid_path(values).write_text(str(process.pid), encoding="ascii")
+    print(f"== 4/4 启动服务（日志：{log}）", flush=True)
+    deadline = time.monotonic() + 300
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            print("\n".join(tail(log, 30)), file=sys.stderr)
+            raise RuntimeError(f"服务启动失败（退出码 {process.returncode}）")
+        if http_ok(f"http://127.0.0.1:{port}/"):
+            print(f"✓ StudyUI 已启动：http://127.0.0.1:{port}/")
+            print(f"  数据目录：{state_dir(values)}")
+            print("  常用命令：./deploy.sh status | logs | stop | restart | check")
+            return 0
+        time.sleep(2)
+    raise RuntimeError(f"服务 5 分钟内没有就绪；查看 {log}")
+
+
+def stop_service(values: dict) -> int:
+    path = pid_path(values)
+    try:
+        pid = int(path.read_text(encoding="ascii").strip())
+    except (OSError, ValueError):
+        print("没有记录中的服务进程。")
+        return 0
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(os.getpgid(pid), signal.SIGTERM)
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            path.unlink(missing_ok=True)
+            print("已停止。")
+            return 0
+        time.sleep(0.5)
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(os.getpgid(pid), signal.SIGKILL)
+    path.unlink(missing_ok=True)
+    print("已强制停止。")
+    return 0
+
+
+def status(values: dict) -> int:
+    port = int(values["web_port"])
+    healthy = http_ok(f"http://127.0.0.1:{port}/")
+    try:
+        pid = int(pid_path(values).read_text(encoding="ascii").strip())
+        alive = True
+        os.kill(pid, 0)
+    except (OSError, ValueError):
+        pid, alive = None, False
+    print(f"{'运行中' if alive else '未运行'}{'，健康' if healthy else '，未就绪'}")
+    print(
+        json.dumps(
+            {"pid": pid, "alive": alive, "healthy": healthy, "url": f"http://127.0.0.1:{port}/"},
+            ensure_ascii=False,
+        )
+    )
+    return 0 if healthy else 1
+
+
+def logs(values: dict, lines: int) -> int:
+    for path in (service_log(values), state_dir(values) / "logs" / "dsh-web.log"):
+        print(f"\n--- {path} ---")
+        print("\n".join(tail(path, lines)))
+    return 0
+
+
+def checks(values: dict) -> list[tuple[str, str, str]]:
+    results = []
+
+    def add(code, title, ok, detail):
+        results.append((code, title, f"{'ok' if ok else 'fail'} {detail}"))
+
+    add("C01", "操作系统", sys.platform.startswith("linux"), sys.platform)
+    uv = shutil.which("uv")
+    python = os.environ.get("STUDYUI_PYTHON", "python3.10")
+    has_python = python_ok(python)
+    add("C02", "Python 3.10", has_python or bool(uv), python if has_python else "将使用 uv 准备")
+    port = int(values["web_port"])
+    service_running = http_ok(f"http://127.0.0.1:{port}/")
+    add(
+        "C03",
+        "Web 端口",
+        port_free(port) or service_running,
+        f"{port} 可用"
+        if port_free(port)
+        else f"{port} 由当前服务使用"
+        if service_running
+        else f"{port} 被其他程序占用",
+    )
+    free = shutil.disk_usage(ROOT).free / 1024**3
+    add("C04", "磁盘空间", free >= 4, f"{free:.1f} GiB 可用")
+    add("C05", "uv（缺少 Python 时自动准备）", bool(uv) or has_python, uv or "已有 Python 3.10")
+    node = shutil.which("node")
+    add("C06", "Node.js 24（可自动下载）", True, node or "将下载到 toolchain_dir")
+    add(
+        "C07",
+        "数据目录",
+        not (state_dir(values) == ROOT or ROOT in state_dir(values).parents),
+        str(state_dir(values)),
+    )
+    return results
+
+
+def print_checks(results: list[tuple[str, str, str]]) -> bool:
+    failed = False
+    for code, title, detail in results:
+        if detail.startswith("fail"):
+            failed = True
+        print(f"  [{code}] {title}: {detail}")
+    return not failed
+
+
+def command_deploy(values: dict) -> int:
+    print("== 1/4 系统检查", flush=True)
+    if not print_checks(checks(values)):
+        return 1
+    python = ensure_python(values)
+    ensure_environment(values, python)
+    ensure_model(values, python)
+    return start_service(values, python)
+
+
+def main(argv: list[str] | None = None) -> int:
+    global CONFIG_PATH
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "command",
+        nargs="?",
+        default="deploy",
+        choices=["deploy", "init", "check", "start", "stop", "restart", "status", "logs"],
+    )
+    parser.add_argument("--config", type=Path, default=CONFIG_PATH)
+    parser.add_argument("--yes", "-y", action="store_true")
+    parser.add_argument("--lines", type=int, default=60)
+    args = parser.parse_args(argv)
+    CONFIG_PATH = args.config.resolve()
+    values = load_config()
+    if args.command == "init" or (args.command == "deploy" and not CONFIG_PATH.exists()):
+        if not sys.stdin.isatty():
+            write_config(values)
+            print(f"已生成配置模板 {CONFIG_PATH}，填写后重新运行 ./deploy.sh。")
+            return 0 if args.command == "init" else 1
+        try:
+            values = init_config(values)
+        except EOFError:
+            print("\n输入结束，未写入配置。", file=sys.stderr)
+            return 2
+        if args.command == "init":
+            return 0
+    errors = validate(values)
+    if errors:
+        print("配置有误：", file=sys.stderr)
+        for error in errors:
+            print("  - " + error, file=sys.stderr)
+        return 1
+    if CONFIG_PATH.exists():
+        CONFIG_PATH.chmod(0o600)
+    try:
+        if args.command == "deploy":
+            return command_deploy(values)
+        if args.command == "check":
+            return 0 if print_checks(checks(values)) else 1
+        if args.command == "start":
+            return start_service(values, ensure_python(values))
+        if args.command == "stop":
+            return stop_service(values)
+        if args.command == "restart":
+            stop_service(values)
+            return start_service(values, ensure_python(values))
+        if args.command == "status":
+            return status(values)
+        if args.command == "logs":
+            return logs(values, args.lines)
+    except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        print(f"\n[FAIL] {exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("\n已中断。重新运行 ./deploy.sh 会从断点继续。")
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

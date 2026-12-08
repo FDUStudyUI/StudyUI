@@ -87,3 +87,6 @@ Thumbs.db
 # Local benchmark workspaces (MatTools clone, scoring venv, recon notes)
 /external-bench/
 /.bench-recon/
+
+# Local deployment config (no secrets, but machine-specific)
+/studyui-deploy.conf
