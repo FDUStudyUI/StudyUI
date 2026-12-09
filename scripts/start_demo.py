@@ -1205,18 +1205,24 @@ def start_web(
         if os.name == "nt"
         else {"start_new_session": True}
     )
-    process = subprocess.Popen(
-        argv,
-        cwd=workspace,
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        bufsize=1,
-        **options,
-    )
+    try:
+        process = subprocess.Popen(
+            argv,
+            cwd=workspace,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            **options,
+        )
+    except OSError:
+        if backend is not None:
+            stop_server(backend)
+        (runtime / "logs" / "studyui-backend.pid").unlink(missing_ok=True)
+        raise
     ready = threading.Event()
     ready_url: dict[str, str] = {}
     url_path = logs / "dsh-web.url"
