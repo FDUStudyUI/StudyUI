@@ -25,6 +25,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -433,6 +434,23 @@ def checks(values: dict) -> list[tuple[str, str, str]]:
         True,
         str(state) + ("（在程序目录内，删除目录会丢失）" if state == ROOT or ROOT in state.parents else ""),
     )
+    settings = settings_path(values)
+    if not settings.is_file():
+        add("C08", "DSH Web 模型", True, "尚未配置，部署时会进入引导")
+    else:
+        try:
+            data = json.loads(settings.read_text(encoding="utf-8"))
+            profile = data.get("models", {}).get(data.get("active_model_id"), {})
+            host = urllib.parse.urlsplit(str(profile.get("base_url", ""))).hostname or ""
+            official = host in {"api.deepseek.com", "api.deepseek.cn"}
+            add(
+                "C08",
+                "DSH Web 模型",
+                official,
+                f"{profile.get('model', '?')} @ {host or '?'}",
+            )
+        except (OSError, ValueError, AttributeError):
+            add("C08", "DSH Web 模型", True, "配置无法解析，启动时再校验")
     return results
 
 
