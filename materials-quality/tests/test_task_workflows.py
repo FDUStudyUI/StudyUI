@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sys
 
 import pytest
 
@@ -66,25 +65,6 @@ def test_exec_and_guard_run_in_order(tmp_path):
     assert [event["event"] for event in run["events"]].count("node/end") == 2
 
 
-def test_checked_proposal_creates_a_new_version(tmp_path):
-    store = TaskWorkflowStore(tmp_path / "definitions")
-    first = store.save(_spec({"id": "one", "type": "EXEC", "config": {"code": "print(1)"}}))
-    second = store.propose(
-        first["id"],
-        {
-            "name": "Edited graph",
-            "nodes": [
-                {"id": "one", "type": "EXEC", "config": {"code": "print(1)"}},
-                {"id": "two", "type": "EXEC", "config": {"code": "print(2)"}},
-            ],
-            "edges": [{"source": "one", "target": "two"}],
-        },
-    )
-    assert second["version"] == 2
-    assert store.read(first["id"])["name"] == "Edited graph"
-    assert store.read_version(first["id"], 1)["version"] == 1
-
-
 def test_failed_exec_stops_the_run(tmp_path):
     store = TaskWorkflowStore(tmp_path / "definitions")
     spec = store.save(
@@ -103,60 +83,6 @@ def test_failed_exec_stops_the_run(tmp_path):
         json.loads(next((tmp_path / "runtime" / "task-workflow-runs").glob("*.json")).read_text())["id"]
     )
     assert run["status"] == "failed"
-
-
-def test_subworkflow_map_and_loop_run_child_graphs(tmp_path):
-    store = TaskWorkflowStore(tmp_path / "definitions")
-    child = store.save(_spec({"id": "child", "type": "EXEC", "config": {"code": "print('child')"}}))
-    for node_type, extra in (
-        ("SUBWORKFLOW", {}),
-        ("MAP", {"items": [1, 2]}),
-        ("LOOP", {"max_iterations": 2}),
-    ):
-        config = {"workflow_id": child["id"], **extra}
-        parent = store.save(_spec({"id": "parent", "type": node_type, "config": config}))
-        runner = TaskWorkflowRunner(store, tmp_path / "runtime", tmp_path / "workspace")
-        run = runner.run(parent["id"])
-        assert run["status"] == "succeeded"
-
-
-def test_backend_node_runs_an_external_command(tmp_path):
-    store = TaskWorkflowStore(tmp_path / "definitions")
-    spec = store.save(
-        _spec(
-            {
-                "id": "backend",
-                "type": "BACKEND",
-                "config": {
-                    "command": [
-                        sys.executable,
-                        "-c",
-                        "from pathlib import Path; Path('backend.txt').write_text('ok')",
-                    ]
-                },
-            }
-        )
-    )
-    runner = TaskWorkflowRunner(store, tmp_path / "runtime", tmp_path / "workspace")
-    assert runner.run(spec["id"])["status"] == "succeeded"
-    assert (tmp_path / "workspace" / "backend.txt").read_text() == "ok"
-
-
-def test_dynamic_node_applies_a_checked_graph_edit(tmp_path):
-    store = TaskWorkflowStore(tmp_path / "definitions")
-    spec = store.save(
-        _spec(
-            {
-                "id": "dynamic",
-                "type": "DYNAMIC",
-                "config": {"changes": {"name": "Edited by DYNAMIC"}},
-            }
-        )
-    )
-    runner = TaskWorkflowRunner(store, tmp_path / "runtime", tmp_path / "workspace")
-    assert runner.run(spec["id"])["status"] == "succeeded"
-    assert store.read(spec["id"])["name"] == "Edited by DYNAMIC"
-    assert store.read(spec["id"])["version"] == 2
 
 
 def test_human_node_waits_without_executing_following_nodes(tmp_path):

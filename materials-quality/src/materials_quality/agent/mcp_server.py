@@ -450,17 +450,6 @@ def _task_workflow(arguments: dict) -> dict:
                 ),
                 "steps": len(nodes),
             }
-        if action == "propose":
-            return {
-                "workflow": store.propose(
-                    str(arguments.get("workflow_id") or ""),
-                    {
-                        key: arguments[key]
-                        for key in ("name", "description", "mode", "nodes", "edges")
-                        if key in arguments
-                    },
-                )
-            }
         if action == "create":
             spec = {
                 "name": arguments.get("name"),
@@ -763,15 +752,13 @@ TOOLS = [
     _tool(
         "task_workflow",
         "创建、查看或运行 MatOS 风格的任务工作流。节点类型：AGENT、EXEC、BACKEND、GUARD、"
-        "HUMAN、SUBWORKFLOW、MAP、LOOP、DYNAMIC；当前可执行 EXEC、BACKEND、GUARD、HUMAN、"
-        "SUBWORKFLOW、MAP、LOOP、DYNAMIC，AGENT 尚未接入模型回调。"
-        "create 需要 name、mode、nodes、edges；propose 修改已有图并做版本检查；"
-        "present 把本次会话执行过的科学操作整理成可运行回放；"
+        "HUMAN、SUBWORKFLOW、MAP、LOOP、DYNAMIC；当前可执行 EXEC、GUARD、HUMAN，其他类型会明确拒绝。"
+        "create 需要 name、mode、nodes、edges；present 把本次会话执行过的科学操作整理成可运行回放；"
         "run/status 使用 workflow_id/run_id。",
         {
             "action": {
                 "type": "string",
-                "enum": ["create", "propose", "present", "list", "get", "run", "status"],
+                "enum": ["create", "present", "list", "get", "run", "status"],
             },
             "name": _STRING,
             "description": _STRING,

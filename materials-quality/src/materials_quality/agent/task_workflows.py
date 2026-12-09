@@ -117,12 +117,6 @@ def _nodes(spec: dict) -> list[dict]:
                 raise TaskWorkflowError(f"GUARD node {node_id} requires condition")
         if node_type == "SUBWORKFLOW" and not str(config.get("workflow_id") or "").strip():
             raise TaskWorkflowError(f"SUBWORKFLOW node {node_id} requires workflow_id")
-        if node_type == "BACKEND":
-            command = config.get("command")
-            if not (isinstance(command, list) and command) and not str(command or "").strip():
-                raise TaskWorkflowError(f"BACKEND node {node_id} requires command")
-        if node_type == "DYNAMIC" and not isinstance(config.get("changes"), dict):
-            raise TaskWorkflowError(f"DYNAMIC node {node_id} requires a changes object")
         result.append(item)
     return result
 
@@ -178,63 +172,13 @@ class TaskWorkflowStore:
     def _path(self, workflow_id: str) -> Path:
         return self.root / (_canonical_id(workflow_id) + ".json")
 
-    def _history_path(self, workflow_id: str, version: int) -> Path:
-        directory = self.root / "history" / _canonical_id(workflow_id)
-        directory.mkdir(parents=True, exist_ok=True)
-        return directory / f"v{version}.json"
-
-    def save(
-        self,
-        spec: dict,
-        *,
-        workflow_id: str | None = None,
-        expected_version: int | None = None,
-    ) -> dict:
-        workflow_id = str(workflow_id or spec.get("id") or uuid.uuid4())
-        path = self._path(workflow_id)
-        previous = None
-        if path.is_file():
-            previous = self.read(workflow_id)
-            if expected_version is not None and int(previous.get("version", 1)) != int(expected_version):
-                raise TaskWorkflowError(
-                    f"workflow version changed: expected {expected_version}, "
-                    f"found {previous.get('version', 1)}"
-                )
-            self._history_path(workflow_id, int(previous.get("version", 1))).write_text(
-                json.dumps(previous, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-            )
-        normalized = validate_graph(
-            {
-                **spec,
-                "id": workflow_id,
-                "version": int(previous.get("version", 0)) + 1 if previous else int(spec.get("version") or 1),
-            }
-        )
+    def save(self, spec: dict, *, workflow_id: str | None = None) -> dict:
+        normalized = validate_graph({**spec, "id": workflow_id or spec.get("id") or uuid.uuid4()})
+        path = self._path(normalized["id"])
         temporary = path.with_name(path.name + ".tmp")
         temporary.write_text(json.dumps(normalized, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         os.replace(temporary, path)
         return normalized
-
-    def propose(self, workflow_id: str, changes: dict) -> dict:
-        """Apply a checked edit proposal against the current graph version."""
-        if not isinstance(changes, dict):
-            raise TaskWorkflowError("proposal must be an object")
-        current = self.read(workflow_id)
-        allowed = {
-            key: changes[key] for key in ("name", "description", "mode", "nodes", "edges") if key in changes
-        }
-        return self.save(
-            {**current, **allowed},
-            workflow_id=workflow_id,
-            expected_version=current.get("version", 1),
-        )
-
-    def read_version(self, workflow_id: str, version: int) -> dict:
-        path = self._history_path(workflow_id, int(version))
-        try:
-            return json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            raise TaskWorkflowError(f"task workflow version not found: {workflow_id} v{version}") from exc
 
     def read(self, workflow_id: str) -> dict:
         path = self._path(workflow_id)
@@ -277,8 +221,11 @@ class TaskWorkflowRunner:
             json.dumps(run, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
 
-    def _exec_env(self, node: dict, run: dict) -> dict:
-        return {
+    def _exec_node(self, node: dict, run: dict) -> dict:
+        config = node["config"]
+        code = str(config.get("code") or "")
+        timeout = int(config.get("timeout_seconds", 120))
+        env = {
             "PATH": os.environ.get("PATH", ""),
             "PYTHONPATH": os.environ.get("PYTHONPATH", str(Path(__file__).resolve().parents[2])),
             "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
@@ -294,12 +241,6 @@ class TaskWorkflowRunner:
             "TASK_RUN_ID": run["id"],
             "TASK_WORKSPACE": str(self.workspace),
         }
-
-    def _exec_node(self, node: dict, run: dict) -> dict:
-        config = node["config"]
-        code = str(config.get("code") or "")
-        timeout = int(config.get("timeout_seconds", 120))
-        env = self._exec_env(node, run)
         try:
             result = subprocess.run(
                 [sys.executable, "-B", "-c", code],
@@ -348,9 +289,7 @@ class TaskWorkflowRunner:
             "<": value < expected,
         }[operator]
 
-    def run(self, workflow_id: str, *, depth: int = 0) -> dict:
-        if depth > 8:
-            raise TaskWorkflowError("subworkflow nesting exceeds 8 levels")
+    def run(self, workflow_id: str) -> dict:
         spec = self.store.read(workflow_id)
         if spec.get("mode") != "dag":
             raise TaskWorkflowError("only dag mode is implemented in this slice")
@@ -395,76 +334,6 @@ class TaskWorkflowRunner:
                             run["status"] = "failed"
                             raise TaskWorkflowError(f"GUARD node {node_id} failed")
                         outputs[node_id] = {"node_id": node_id, "returncode": 0}
-                    elif node["type"] == "DYNAMIC":
-                        updated = self.store.propose(run["workflow_id"], node["config"]["changes"])
-                        outputs[node_id] = {
-                            "node_id": node_id,
-                            "returncode": 0,
-                            "version": updated["version"],
-                        }
-                    elif node["type"] == "BACKEND":
-                        import shlex
-
-                        raw = node["config"].get("command")
-                        command = raw if isinstance(raw, list) else shlex.split(str(raw))
-                        timeout = int(node["config"].get("timeout_seconds", 300))
-                        try:
-                            result = subprocess.run(
-                                [str(part) for part in command],
-                                cwd=self.workspace,
-                                env=self._exec_env(node, run),
-                                capture_output=True,
-                                text=True,
-                                encoding="utf-8",
-                                errors="replace",
-                                timeout=timeout,
-                                check=False,
-                            )
-                        except subprocess.TimeoutExpired as exc:
-                            raise TaskWorkflowError(f"BACKEND node {node_id} timed out") from exc
-                        outputs[node_id] = {
-                            "node_id": node_id,
-                            "returncode": result.returncode,
-                            "stdout": (result.stdout or "")[-50_000:],
-                            "stderr": (result.stderr or "")[-50_000:],
-                        }
-                        if result.returncode != 0:
-                            raise TaskWorkflowError(f"BACKEND node {node_id} exited {result.returncode}")
-                    elif node["type"] == "SUBWORKFLOW":
-                        child = self.run(str(node["config"].get("workflow_id") or ""), depth=depth + 1)
-                        if child["status"] != "succeeded":
-                            raise TaskWorkflowError(
-                                f"SUBWORKFLOW node {node_id} ended with {child['status']}"
-                            )
-                        outputs[node_id] = {"node_id": node_id, "returncode": 0, "run_id": child["id"]}
-                    elif node["type"] == "MAP":
-                        child_id = str(node["config"].get("workflow_id") or "")
-                        items = node["config"].get("items")
-                        if not isinstance(items, list):
-                            raise TaskWorkflowError(f"MAP node {node_id} requires an items list")
-                        results = []
-                        for item in items:
-                            child = self.run(child_id, depth=depth + 1)
-                            if child["status"] != "succeeded":
-                                raise TaskWorkflowError(
-                                    f"MAP node {node_id} child ended with {child['status']}"
-                                )
-                            results.append({"item": item, "run_id": child["id"]})
-                        outputs[node_id] = {"node_id": node_id, "returncode": 0, "runs": results}
-                    elif node["type"] == "LOOP":
-                        child_id = str(node["config"].get("workflow_id") or "")
-                        maximum = node["config"].get("max_iterations", 1)
-                        if type(maximum) is not int or not 1 <= maximum <= 100:
-                            raise TaskWorkflowError(f"LOOP node {node_id} max_iterations must be 1..100")
-                        runs = []
-                        for _index in range(maximum):
-                            child = self.run(child_id, depth=depth + 1)
-                            runs.append(child["id"])
-                            if child["status"] != "succeeded":
-                                raise TaskWorkflowError(
-                                    f"LOOP node {node_id} child ended with {child['status']}"
-                                )
-                        outputs[node_id] = {"node_id": node_id, "returncode": 0, "runs": runs}
                     elif node["type"] == "HUMAN":
                         run["status"] = "waiting"
                         run["nodes"][node_id] = {"node_id": node_id, "status": "waiting"}

@@ -47,12 +47,6 @@ StudyUI 由四部分组成。
 
 参考工作流由已登记的导入、分析、绘图和报告节点组成。画布展示真实端口、节点参数和连线；运行结果附带表格、图件和报告。
 
-### 任务工作流
-
-![任务工作流](docs/images/studyui-task-workflows.png)
-
-任务结束后，Agent 可以把本次执行过的科学操作整理成 MatOS 风格的显式执行图。图经过结构和端口检查后保存，可在 Web UI 中查看节点、运行并读取事件记录；当前执行层支持 `EXEC`、`BACKEND`、`GUARD`、`HUMAN`、`SUBWORKFLOW`、`MAP`、`LOOP` 和 `DYNAMIC` 节点；`AGENT` 尚未接入模型回调。
-
 ### 原生节点表单
 
 ![材料科学节点表单](docs/images/studyui-node-form.png)
