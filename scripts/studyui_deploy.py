@@ -312,8 +312,8 @@ def ensure_model(values: dict, python: str) -> None:
 def start_service(values: dict, python: str) -> int:
     port = int(values["web_port"])
     if not port_free(port):
-        if http_ok(f"http://127.0.0.1:{port}/"):
-            print(f"服务已在运行：http://127.0.0.1:{port}/")
+        if http_ok(f"http://127.0.0.1:{port}/") and token_url(values):
+            print(f"服务已在运行：{token_url(values)}")
             return 0
         raise RuntimeError(f"端口 {port} 已被其他程序占用")
     service_dir(values).mkdir(parents=True, exist_ok=True)
