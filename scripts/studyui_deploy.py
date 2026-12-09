@@ -156,6 +156,9 @@ def http_ok(url: str, timeout: float = 3) -> bool:
     try:
         with urllib.request.urlopen(url, timeout=timeout) as response:
             return 200 <= response.status < 500
+    except urllib.error.HTTPError as exc:
+        # DSH Web returns 401 without its launch token; the server is alive.
+        return exc.code < 500
     except (urllib.error.URLError, OSError):
         return False
 
