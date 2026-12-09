@@ -320,6 +320,54 @@ def import_instructions(flow_dir: Path, extra_flow_dir: Path | None = None) -> N
         print("  " + str(path), flush=True)
 
 
+def provision_canvas_frontend(runtime: Path, python: Path) -> None:
+    """Fetch the vendor canvas once, then remove its distribution package.
+
+    langflow-base is intentionally not a runtime dependency; it is only the
+    distribution vehicle for the React assets. A fresh source install has no
+    runtime cache, so install it temporarily, render the StudyUI template, and
+    uninstall it before DSH Web starts.
+    """
+    frontend = runtime / "workbench-ui"
+    if (frontend / "index.html").is_file():
+        return
+    print("Canvas frontend missing; provisioning from langflow-base…", flush=True)
+    probe = subprocess.run(
+        [
+            str(python),
+            "-c",
+            "from importlib.metadata import distribution; "
+            "print(distribution('langflow-base').locate_file('langflow/frontend'))",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=15,
+    )
+    installed_here = probe.returncode != 0
+    if installed_here:
+        subprocess.run(
+            [
+                str(python),
+                "-m",
+                "pip",
+                "install",
+                "--no-deps",
+                "--disable-pip-version-check",
+                "langflow-base==1.13.0",
+            ],
+            check=True,
+        )
+    try:
+        apply_studyui_canvas_theme(python, runtime)
+    finally:
+        if installed_here:
+            subprocess.run(
+                [str(python), "-m", "pip", "uninstall", "-y", "langflow-base"],
+                check=False,
+            )
+
+
 def prepare_runtime(runtime: Path, python: Path | None = None) -> bool:
     for subdirectory in ("config", "components", "logs", "tmp", "pip-cache", "cache"):
         (runtime / subdirectory).mkdir(parents=True, exist_ok=True)
@@ -329,6 +377,8 @@ def prepare_runtime(runtime: Path, python: Path | None = None) -> bool:
         dirs_exist_ok=True,
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
+    if python is not None:
+        provision_canvas_frontend(runtime, python)
     return provision_dsh(runtime, python)
 
 
