@@ -236,6 +236,14 @@ def _strip_model_block(text: str) -> str:
     return text
 
 
+def pi_ai_base_url(profile: dict) -> str:
+    raw = str(profile.get("base_url") or "").rstrip("/")
+    parsed = urlsplit(raw)
+    if (parsed.hostname or "").lower() == "opencode.ai" and parsed.path.rstrip("/") == "/zen/go":
+        return raw + "/v1"
+    return raw
+
+
 def model_patch(profile: dict) -> str:
     """Render one StudyUI model as the DSH Web model row.
 
@@ -255,7 +263,7 @@ def model_patch(profile: dict) -> str:
         f"    reasoningEffort: {_yaml(effort)}",
     ]
     if provider == GENERIC_PROVIDER:
-        base_url = str(profile.get("base_url") or "").rstrip("/")
+        base_url = pi_ai_base_url(profile)
         name = str(profile.get("name") or model)
         context = profile.get("context_window") or 1_000_000
         max_tokens = profile.get("max_output_tokens") or 128_000
@@ -360,6 +368,15 @@ def _drop_empty_yaml_list(text: str) -> str:
     return "\n".join(kept).rstrip("\n") + "\n"
 
 
+def studyui_python() -> str:
+    """The interpreter that can import materials_quality, not the uv bootstrap."""
+    root = Path(__file__).resolve().parents[4]
+    candidate = root / ".demo-venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if candidate.is_file():
+        return str(candidate.resolve())
+    return str(Path(sys.executable).resolve())
+
+
 def install_studyui_plugin(settings_path: Path, *, source: Path | None = None) -> Path:
     """Copy the StudyUI brand plugin into the web profile and enable it once."""
     profile_dir = web_profile_dir(settings_path)
@@ -410,7 +427,7 @@ def install_studyui_plugin(settings_path: Path, *, source: Path | None = None) -
     if "# StudyUI MCP server" in text:
         text = re.sub(
             r"(?m)^        command: .*$",
-            "        command: " + json.dumps(str(Path(sys.executable).resolve())),
+            "        command: " + json.dumps(studyui_python()),
             text,
             count=1,
         )
