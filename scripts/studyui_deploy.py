@@ -341,8 +341,13 @@ def start_service(values: dict, python: str) -> int:
             print("\n".join(tail(log, 30)), file=sys.stderr)
             raise RuntimeError(f"服务启动失败（退出码 {process.returncode}）")
         if http_ok(f"http://127.0.0.1:{port}/"):
-            url = token_url(values) or f"http://127.0.0.1:{port}/"
-            print(f"✓ StudyUI 已启动：{url}")
+            url = None
+            for _ in range(25):
+                url = token_url(values)
+                if url:
+                    break
+                time.sleep(0.2)
+            print(f"✓ StudyUI 已启动：{url or f'http://127.0.0.1:{port}/'}")
             print(f"  数据目录：{state_dir(values)}")
             print("  常用命令：./deploy.sh status | logs | stop | restart | check")
             return 0
@@ -386,9 +391,10 @@ def status(values: dict) -> int:
     except (OSError, ValueError):
         pid, alive = None, False
     print(f"{'运行中' if alive else '未运行'}{'，健康' if healthy else '，未就绪'}")
+    url = token_url(values) or f"http://127.0.0.1:{port}/"
     print(
         json.dumps(
-            {"pid": pid, "alive": alive, "healthy": healthy, "url": f"http://127.0.0.1:{port}/"},
+            {"pid": pid, "alive": alive, "healthy": healthy, "url": url},
             ensure_ascii=False,
         )
     )
