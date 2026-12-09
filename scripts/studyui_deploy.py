@@ -130,8 +130,12 @@ def service_log(values: dict) -> Path:
     return service_dir(values) / "service.log"
 
 
+def token_url_path(values: dict) -> Path:
+    return state_dir(values) / "logs" / "dsh-web.url"
+
+
 def token_url(values: dict) -> str | None:
-    path = state_dir(values) / "logs" / "dsh-web.url"
+    path = token_url_path(values)
     try:
         return path.read_text(encoding="utf-8").strip() or None
     except OSError:
@@ -355,30 +359,43 @@ def start_service(values: dict, python: str) -> int:
     raise RuntimeError(f"服务 5 分钟内没有就绪；查看 {log}")
 
 
-def stop_service(values: dict) -> int:
-    path = pid_path(values)
+def _read_pid(path: Path) -> int | None:
     try:
-        pid = int(path.read_text(encoding="ascii").strip())
+        return int(path.read_text(encoding="ascii").strip())
     except (OSError, ValueError):
+        return None
+
+
+def stop_service(values: dict) -> int:
+    dsh_pid_path = state_dir(values) / "logs" / "dsh-web.pid"
+    pids = {pid for pid in (_read_pid(pid_path(values)), _read_pid(dsh_pid_path)) if pid}
+    if not pids:
         print("没有记录中的服务进程。")
         return 0
-    with contextlib.suppress(ProcessLookupError):
-        os.killpg(os.getpgid(pid), signal.SIGTERM)
+    for pid in pids:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(os.getpgid(pid), signal.SIGTERM)
     deadline = time.monotonic() + 15
-    while time.monotonic() < deadline:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            path.unlink(missing_ok=True)
-            (state_dir(values) / "logs" / "dsh-web.url").unlink(missing_ok=True)
-            print("已停止。")
-            return 0
+    while time.monotonic() < deadline and any(_alive(pid) for pid in pids):
         time.sleep(0.5)
-    with contextlib.suppress(ProcessLookupError):
-        os.killpg(os.getpgid(pid), signal.SIGKILL)
-    path.unlink(missing_ok=True)
-    print("已强制停止。")
+    for pid in list(pids):
+        if _alive(pid):
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(os.getpgid(pid), signal.SIGKILL)
+    for path in (pid_path(values), dsh_pid_path, token_url_path(values)):
+        path.unlink(missing_ok=True)
+    print("已停止。")
     return 0
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
 
 
 def status(values: dict) -> int:

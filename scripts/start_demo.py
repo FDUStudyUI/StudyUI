@@ -1232,6 +1232,8 @@ def start_web(
                     url_path.chmod(0o600)
                     ready.set()
 
+    dsh_pid_path = logs / "dsh-web.pid"
+    dsh_pid_path.write_text(str(process.pid), encoding="ascii")
     reader = threading.Thread(target=pump, name="dsh-web-output", daemon=True)
     reader.start()
     try:
@@ -1255,6 +1257,7 @@ def start_web(
         return 0
     finally:
         stop_web(process)
+        dsh_pid_path.unlink(missing_ok=True)
         if backend is not None:
             stop_server(backend)
 
