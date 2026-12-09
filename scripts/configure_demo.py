@@ -39,7 +39,7 @@ def keyring_available() -> bool:
 
 
 def env_file() -> Path:
-    base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
     return Path(os.environ.get("STUDYUI_ENV_FILE", base / "studyui" / "studyui.env")).expanduser()
 
 
