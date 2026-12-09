@@ -417,7 +417,10 @@ def status(values: dict) -> int:
         os.kill(pid, 0)
     except (OSError, ValueError):
         pid, alive = None, False
-    print(f"{'运行中' if alive else '未运行'}{'，健康' if healthy else '，未就绪'}")
+    if healthy and not alive:
+        print("运行中（pid 文件缺失），健康")
+    else:
+        print(f"{'运行中' if alive else '未运行'}{'，健康' if healthy else '，未就绪'}")
     url = token_url(values) or f"http://127.0.0.1:{port}/"
     print(
         json.dumps(
