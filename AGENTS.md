@@ -93,7 +93,7 @@ targeted test files unless the change is UI-wide.
 - Never commit runtime or user data: `.demo-runtime/`, `runtime/`, `%LOCALAPPDATA%\StudyUI\`,
   `workflows/`, `uploads/`, `workspace.json`, `StudyUI_outputs/`, `artifacts/`, SQLite
   databases, logs, credentials. `.gitignore` already covers these.
-- API keys live in the OS keyring; never write secrets to JSON, workflows or Git.
+- API keys live in the OS keyring; headless Linux without SecretService may use the mode-600 `~/.config/studyui/studyui.env` fallback. Never write secrets to JSON, workflows or Git.
 - The working tree may contain unfinished user work. Do not run `git reset --hard`,
   `git checkout -- .`, `git clean -fd`, or switch branches unless the user explicitly asks.
   Review `git status` before staging.
