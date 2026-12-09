@@ -1190,6 +1190,7 @@ def start_web(
     log_path = logs / "dsh-web.log"
     backend = None
     try:
+        initialize_file_workflows(ROOT)
         prepare_canvas(runtime, python)
         backend = start_studyui_service(python, runtime, backend_port, ready_timeout)
         (runtime / "logs" / "studyui-backend.pid").write_text(str(backend.pid), encoding="ascii")
