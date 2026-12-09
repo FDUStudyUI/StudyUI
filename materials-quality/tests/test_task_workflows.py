@@ -65,6 +65,25 @@ def test_exec_and_guard_run_in_order(tmp_path):
     assert [event["event"] for event in run["events"]].count("node/end") == 2
 
 
+def test_checked_proposal_creates_a_new_version(tmp_path):
+    store = TaskWorkflowStore(tmp_path / "definitions")
+    first = store.save(_spec({"id": "one", "type": "EXEC", "config": {"code": "print(1)"}}))
+    second = store.propose(
+        first["id"],
+        {
+            "name": "Edited graph",
+            "nodes": [
+                {"id": "one", "type": "EXEC", "config": {"code": "print(1)"}},
+                {"id": "two", "type": "EXEC", "config": {"code": "print(2)"}},
+            ],
+            "edges": [{"source": "one", "target": "two"}],
+        },
+    )
+    assert second["version"] == 2
+    assert store.read(first["id"])["name"] == "Edited graph"
+    assert store.read_version(first["id"], 1)["version"] == 1
+
+
 def test_failed_exec_stops_the_run(tmp_path):
     store = TaskWorkflowStore(tmp_path / "definitions")
     spec = store.save(

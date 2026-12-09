@@ -1155,6 +1155,16 @@ def create_app(database, workflows, components, frontend):
         except ValueError as exc:
             raise HTTPException(404, str(exc)) from exc
 
+    @app.post("/api/task-workflows/{workflow_id}/propose")
+    async def propose_task_workflow(workflow_id: str, request: Request):
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise HTTPException(422, "proposal must be an object")
+        try:
+            return task_store.propose(workflow_id, payload)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
     @app.post("/api/task-workflows/{workflow_id}/run")
     async def run_task_workflow(workflow_id: str):
         try:

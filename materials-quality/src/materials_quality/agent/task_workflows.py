@@ -172,13 +172,63 @@ class TaskWorkflowStore:
     def _path(self, workflow_id: str) -> Path:
         return self.root / (_canonical_id(workflow_id) + ".json")
 
-    def save(self, spec: dict, *, workflow_id: str | None = None) -> dict:
-        normalized = validate_graph({**spec, "id": workflow_id or spec.get("id") or uuid.uuid4()})
-        path = self._path(normalized["id"])
+    def _history_path(self, workflow_id: str, version: int) -> Path:
+        directory = self.root / "history" / _canonical_id(workflow_id)
+        directory.mkdir(parents=True, exist_ok=True)
+        return directory / f"v{version}.json"
+
+    def save(
+        self,
+        spec: dict,
+        *,
+        workflow_id: str | None = None,
+        expected_version: int | None = None,
+    ) -> dict:
+        workflow_id = str(workflow_id or spec.get("id") or uuid.uuid4())
+        path = self._path(workflow_id)
+        previous = None
+        if path.is_file():
+            previous = self.read(workflow_id)
+            if expected_version is not None and int(previous.get("version", 1)) != int(expected_version):
+                raise TaskWorkflowError(
+                    f"workflow version changed: expected {expected_version}, "
+                    f"found {previous.get('version', 1)}"
+                )
+            self._history_path(workflow_id, int(previous.get("version", 1))).write_text(
+                json.dumps(previous, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+        normalized = validate_graph(
+            {
+                **spec,
+                "id": workflow_id,
+                "version": int(previous.get("version", 0)) + 1 if previous else int(spec.get("version") or 1),
+            }
+        )
         temporary = path.with_name(path.name + ".tmp")
         temporary.write_text(json.dumps(normalized, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         os.replace(temporary, path)
         return normalized
+
+    def propose(self, workflow_id: str, changes: dict) -> dict:
+        """Apply a checked edit proposal against the current graph version."""
+        if not isinstance(changes, dict):
+            raise TaskWorkflowError("proposal must be an object")
+        current = self.read(workflow_id)
+        allowed = {
+            key: changes[key] for key in ("name", "description", "mode", "nodes", "edges") if key in changes
+        }
+        return self.save(
+            {**current, **allowed},
+            workflow_id=workflow_id,
+            expected_version=current.get("version", 1),
+        )
+
+    def read_version(self, workflow_id: str, version: int) -> dict:
+        path = self._history_path(workflow_id, int(version))
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise TaskWorkflowError(f"task workflow version not found: {workflow_id} v{version}") from exc
 
     def read(self, workflow_id: str) -> dict:
         path = self._path(workflow_id)
