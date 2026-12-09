@@ -117,6 +117,12 @@ def _nodes(spec: dict) -> list[dict]:
                 raise TaskWorkflowError(f"GUARD node {node_id} requires condition")
         if node_type == "SUBWORKFLOW" and not str(config.get("workflow_id") or "").strip():
             raise TaskWorkflowError(f"SUBWORKFLOW node {node_id} requires workflow_id")
+        if node_type == "BACKEND":
+            command = config.get("command")
+            if not (isinstance(command, list) and command) and not str(command or "").strip():
+                raise TaskWorkflowError(f"BACKEND node {node_id} requires command")
+        if node_type == "DYNAMIC" and not isinstance(config.get("changes"), dict):
+            raise TaskWorkflowError(f"DYNAMIC node {node_id} requires a changes object")
         result.append(item)
     return result
 
@@ -271,11 +277,8 @@ class TaskWorkflowRunner:
             json.dumps(run, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
 
-    def _exec_node(self, node: dict, run: dict) -> dict:
-        config = node["config"]
-        code = str(config.get("code") or "")
-        timeout = int(config.get("timeout_seconds", 120))
-        env = {
+    def _exec_env(self, node: dict, run: dict) -> dict:
+        return {
             "PATH": os.environ.get("PATH", ""),
             "PYTHONPATH": os.environ.get("PYTHONPATH", str(Path(__file__).resolve().parents[2])),
             "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
@@ -291,6 +294,12 @@ class TaskWorkflowRunner:
             "TASK_RUN_ID": run["id"],
             "TASK_WORKSPACE": str(self.workspace),
         }
+
+    def _exec_node(self, node: dict, run: dict) -> dict:
+        config = node["config"]
+        code = str(config.get("code") or "")
+        timeout = int(config.get("timeout_seconds", 120))
+        env = self._exec_env(node, run)
         try:
             result = subprocess.run(
                 [sys.executable, "-B", "-c", code],
@@ -386,6 +395,41 @@ class TaskWorkflowRunner:
                             run["status"] = "failed"
                             raise TaskWorkflowError(f"GUARD node {node_id} failed")
                         outputs[node_id] = {"node_id": node_id, "returncode": 0}
+                    elif node["type"] == "DYNAMIC":
+                        updated = self.store.propose(run["workflow_id"], node["config"]["changes"])
+                        outputs[node_id] = {
+                            "node_id": node_id,
+                            "returncode": 0,
+                            "version": updated["version"],
+                        }
+                    elif node["type"] == "BACKEND":
+                        import shlex
+
+                        raw = node["config"].get("command")
+                        command = raw if isinstance(raw, list) else shlex.split(str(raw))
+                        timeout = int(node["config"].get("timeout_seconds", 300))
+                        try:
+                            result = subprocess.run(
+                                [str(part) for part in command],
+                                cwd=self.workspace,
+                                env=self._exec_env(node, run),
+                                capture_output=True,
+                                text=True,
+                                encoding="utf-8",
+                                errors="replace",
+                                timeout=timeout,
+                                check=False,
+                            )
+                        except subprocess.TimeoutExpired as exc:
+                            raise TaskWorkflowError(f"BACKEND node {node_id} timed out") from exc
+                        outputs[node_id] = {
+                            "node_id": node_id,
+                            "returncode": result.returncode,
+                            "stdout": (result.stdout or "")[-50_000:],
+                            "stderr": (result.stderr or "")[-50_000:],
+                        }
+                        if result.returncode != 0:
+                            raise TaskWorkflowError(f"BACKEND node {node_id} exited {result.returncode}")
                     elif node["type"] == "SUBWORKFLOW":
                         child = self.run(str(node["config"].get("workflow_id") or ""), depth=depth + 1)
                         if child["status"] != "succeeded":

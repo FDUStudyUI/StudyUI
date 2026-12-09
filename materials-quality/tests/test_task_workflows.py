@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 
 import pytest
 
@@ -117,6 +118,45 @@ def test_subworkflow_map_and_loop_run_child_graphs(tmp_path):
         runner = TaskWorkflowRunner(store, tmp_path / "runtime", tmp_path / "workspace")
         run = runner.run(parent["id"])
         assert run["status"] == "succeeded"
+
+
+def test_backend_node_runs_an_external_command(tmp_path):
+    store = TaskWorkflowStore(tmp_path / "definitions")
+    spec = store.save(
+        _spec(
+            {
+                "id": "backend",
+                "type": "BACKEND",
+                "config": {
+                    "command": [
+                        sys.executable,
+                        "-c",
+                        "from pathlib import Path; Path('backend.txt').write_text('ok')",
+                    ]
+                },
+            }
+        )
+    )
+    runner = TaskWorkflowRunner(store, tmp_path / "runtime", tmp_path / "workspace")
+    assert runner.run(spec["id"])["status"] == "succeeded"
+    assert (tmp_path / "workspace" / "backend.txt").read_text() == "ok"
+
+
+def test_dynamic_node_applies_a_checked_graph_edit(tmp_path):
+    store = TaskWorkflowStore(tmp_path / "definitions")
+    spec = store.save(
+        _spec(
+            {
+                "id": "dynamic",
+                "type": "DYNAMIC",
+                "config": {"changes": {"name": "Edited by DYNAMIC"}},
+            }
+        )
+    )
+    runner = TaskWorkflowRunner(store, tmp_path / "runtime", tmp_path / "workspace")
+    assert runner.run(spec["id"])["status"] == "succeeded"
+    assert store.read(spec["id"])["name"] == "Edited by DYNAMIC"
+    assert store.read(spec["id"])["version"] == 2
 
 
 def test_human_node_waits_without_executing_following_nodes(tmp_path):
