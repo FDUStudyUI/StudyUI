@@ -72,18 +72,18 @@ sh ./start_demo.sh --setup
 - StudyUI：<http://127.0.0.1:8030>
 - 工作流画布：<http://127.0.0.1:8030/canvas/>
 
-后续启动时省略 `--setup`。检查环境且不启动服务可使用 `--check`；需要更换端口时可使用 `--port 7886`。保持启动终端开启，按 `Ctrl+C` 停止本次启动的服务。
+后续启动时省略 `--setup`。检查环境且不启动服务可使用 `--check`；需要更换端口时可使用 `--port 8036`。保持启动终端开启，按 `Ctrl+C` 停止本次启动的服务。
 
 ```powershell
 .\start_demo.bat
 .\start_demo.bat --check
-.\start_demo.bat --port 7886
+.\start_demo.bat --port 8036
 ```
 
 ```sh
 sh ./start_demo.sh
 sh ./start_demo.sh --check
-sh ./start_demo.sh --port 7886
+sh ./start_demo.sh --port 8036
 ```
 
 更多启动参数、日志位置、数据目录和常见问题见[安装、运行与排障](../../docs/demo-launcher.md)。
