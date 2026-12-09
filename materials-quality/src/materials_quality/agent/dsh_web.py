@@ -373,7 +373,9 @@ def studyui_python() -> str:
     root = Path(__file__).resolve().parents[4]
     candidate = root / ".demo-venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if candidate.is_file():
-        return str(candidate.resolve())
+        # Keep the venv path: resolving bin/python follows the symlink to the
+        # uv base interpreter and loses pyvenv.cfg.
+        return str(candidate.absolute())
     return str(Path(sys.executable).resolve())
 
 
