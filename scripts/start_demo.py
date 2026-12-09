@@ -1120,6 +1120,8 @@ def start_web(
             str(runtime),
             "--backend-port",
             str(backend_port),
+            "--ready-timeout",
+            str(ready_timeout),
         ]
         if check:
             child.append("--check")
