@@ -9,6 +9,7 @@ window.__ModuleLoader__.load({
     const TITLE = 'StudyUI';
     const CANVAS_PANEL_ID = 'studyui-canvas';
     const MATERIALS_PANEL_ID = 'studyui-materials';
+    const TASKS_PANEL_ID = 'studyui-task-workflows';
 
     const Mark = ({ size = 20 }) =>
       h(
@@ -1951,6 +1952,138 @@ window.__ModuleLoader__.load({
         );
       };
 
+      const TaskWorkflowsPanel = () => {
+        const [workflows, setWorkflows] = react.useState([]);
+        const [runs, setRuns] = react.useState({});
+        const [error, setError] = react.useState('');
+        const [busy, setBusy] = react.useState('');
+        const load = () =>
+          fetch('/studyui/api/task-workflows', { headers: { accept: 'application/json' } })
+            .then((response) =>
+              response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)),
+            )
+            .then((data) => {
+              setWorkflows(Array.isArray(data?.workflows) ? data.workflows : []);
+              setError('');
+            })
+            .catch((failure) => setError(String(failure?.message || failure)));
+        react.useEffect(() => {
+          load();
+          const timer = setInterval(load, 5000);
+          return () => clearInterval(timer);
+        }, []);
+        const run = async (workflow) => {
+          setBusy(workflow.id);
+          try {
+            const response = await fetch(`/studyui/api/task-workflows/${workflow.id}/run`, {
+              method: 'POST',
+              headers: { accept: 'application/json' },
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data?.detail || `HTTP ${response.status}`);
+            setRuns((current) => ({ ...current, [workflow.id]: data }));
+          } catch (failure) {
+            setError(String(failure?.message || failure));
+          } finally {
+            setBusy('');
+          }
+        };
+        const nodeLabel = (node) => `${node.type} · ${node.title || node.id}`;
+        return h(
+          'div',
+          { style: panelStyle },
+          h('h2', { style: { margin: '0 0 6px', fontSize: '20px' } }, '任务工作流'),
+          h(
+            'p',
+            { style: { margin: '0 0 18px', color: '#61666b', fontSize: '12px' } },
+            'MatOS 风格的显式执行图。Agent 可通过 task_workflow 工具创建；当前运行器支持 EXEC、GUARD、HUMAN。',
+          ),
+          error ? h('p', { style: { color: '#b42318', fontSize: '12px' } }, error) : null,
+          workflows.length === 0
+            ? h('p', { style: { color: '#81858c', fontSize: '12px' } }, '还没有任务工作流。让 Agent 创建后这里会出现。')
+            : workflows.map((workflow) =>
+                h(
+                  'div',
+                  {
+                    key: workflow.id,
+                    style: {
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '10px',
+                      padding: '12px 14px',
+                      marginBottom: '10px',
+                      background: '#ffffff',
+                    },
+                  },
+                  h(
+                    'div',
+                    { style: { display: 'flex', justifyContent: 'space-between', gap: '12px' } },
+                    h('strong', { style: { fontSize: '13px' } }, workflow.name || workflow.id),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        disabled: Boolean(busy),
+                        onClick: () => run(workflow),
+                        style: {
+                          border: '1px solid #29476f',
+                          borderRadius: '7px',
+                          background: '#29476f',
+                          color: '#fff',
+                          padding: '4px 10px',
+                          fontSize: '11px',
+                          cursor: busy ? 'wait' : 'pointer',
+                        },
+                      },
+                      busy === workflow.id ? '运行中…' : '运行',
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { style: { color: '#81858c', fontSize: '10.5px', marginTop: '4px' } },
+                    `${workflow.mode || 'dag'} · ${(workflow.nodes || []).length} nodes · ${(workflow.edges || []).length} edges`,
+                  ),
+                  h(
+                    'div',
+                    { style: { display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' } },
+                    (workflow.nodes || []).map((node) =>
+                      h(
+                        'span',
+                        {
+                          key: node.id,
+                          style: {
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '6px',
+                            padding: '3px 7px',
+                            fontSize: '10.5px',
+                            background: '#f8fafc',
+                          },
+                        },
+                        nodeLabel(node),
+                      ),
+                    ),
+                  ),
+                  runs[workflow.id]
+                    ? h(
+                        'pre',
+                        {
+                          style: {
+                            margin: '10px 0 0',
+                            padding: '8px',
+                            borderRadius: '6px',
+                            background: '#f8fafc',
+                            fontSize: '10px',
+                            overflow: 'auto',
+                            maxHeight: '160px',
+                          },
+                        },
+                        JSON.stringify(runs[workflow.id], null, 2),
+                      )
+                    : null,
+                ),
+              ),
+        );
+      };
+
       const panelStyle = {
         padding: '24px 28px',
         overflow: 'auto',
@@ -2600,6 +2733,18 @@ window.__ModuleLoader__.load({
         ctx.slots.register(
           { name: `main`, key: MATERIALS_PANEL_ID, inject: () => ({ sendPrompt }) },
           MaterialsPanel,
+        ),
+      );
+      ctx.slots.inject(`sidebar.panellist`, () =>
+        ctx.slots.register(
+          { name: `sidebar.panellist`, id: TASKS_PANEL_ID, order: 7, label: `任务工作流` },
+          CanvasIcon,
+        ),
+      );
+      ctx.slots.inject(`main`, () =>
+        ctx.slots.register(
+          { name: `main`, key: TASKS_PANEL_ID },
+          TaskWorkflowsPanel,
         ),
       );
 

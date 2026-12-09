@@ -1,0 +1,108 @@
+"""Task workflow graph validation and the first MatOS-style runtime slice."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from materials_quality.agent.task_workflows import (
+    TaskWorkflowError,
+    TaskWorkflowRunner,
+    TaskWorkflowStore,
+    validate_graph,
+)
+
+
+def _spec(*nodes, edges=()):
+    return {
+        "name": "Test graph",
+        "mode": "dag",
+        "nodes": list(nodes),
+        "edges": list(edges),
+    }
+
+
+def test_graph_validation_rejects_cycles_and_unknown_nodes():
+    with pytest.raises(TaskWorkflowError, match="cycle"):
+        validate_graph(
+            _spec(
+                {"id": "a", "type": "EXEC", "config": {"code": "print(1)"}},
+                {"id": "b", "type": "EXEC", "config": {"code": "print(2)"}},
+                edges=[{"source": "a", "target": "b"}, {"source": "b", "target": "a"}],
+            )
+        )
+    with pytest.raises(TaskWorkflowError, match="unknown node"):
+        validate_graph(
+            _spec(
+                {"id": "a", "type": "EXEC", "config": {"code": "print(1)"}},
+                edges=[{"source": "a", "target": "missing"}],
+            )
+        )
+
+
+def test_exec_and_guard_run_in_order(tmp_path):
+    store = TaskWorkflowStore(tmp_path / "definitions")
+    spec = store.save(
+        _spec(
+            {
+                "id": "write",
+                "type": "EXEC",
+                "config": {"code": "from pathlib import Path; Path('out.txt').write_text('ok')"},
+            },
+            {
+                "id": "check",
+                "type": "GUARD",
+                "config": {"condition": "write.returncode == 0"},
+            },
+            edges=[{"source": "write", "target": "check"}],
+        )
+    )
+    runner = TaskWorkflowRunner(store, tmp_path / "runtime", tmp_path / "workspace")
+    run = runner.run(spec["id"])
+    assert run["status"] == "succeeded"
+    assert (tmp_path / "workspace" / "out.txt").read_text() == "ok"
+    assert [event["event"] for event in run["events"]].count("node/end") == 2
+
+
+def test_failed_exec_stops_the_run(tmp_path):
+    store = TaskWorkflowStore(tmp_path / "definitions")
+    spec = store.save(
+        _spec(
+            {
+                "id": "fail",
+                "type": "EXEC",
+                "config": {"code": "raise SystemExit(3)"},
+            }
+        )
+    )
+    runner = TaskWorkflowRunner(store, tmp_path / "runtime", tmp_path / "workspace")
+    with pytest.raises(TaskWorkflowError, match="exited 3"):
+        runner.run(spec["id"])
+    run = runner.read_run(
+        json.loads(next((tmp_path / "runtime" / "task-workflow-runs").glob("*.json")).read_text())["id"]
+    )
+    assert run["status"] == "failed"
+
+
+def test_human_node_waits_without_executing_following_nodes(tmp_path):
+    store = TaskWorkflowStore(tmp_path / "definitions")
+    spec = store.save(
+        _spec(
+            {"id": "ask", "type": "HUMAN", "config": {"prompt": "Approve?"}},
+            {"id": "after", "type": "EXEC", "config": {"code": "print('should not run')"}},
+            edges=[{"source": "ask", "target": "after"}],
+        )
+    )
+    runner = TaskWorkflowRunner(store, tmp_path / "runtime", tmp_path / "workspace")
+    run = runner.run(spec["id"])
+    assert run["status"] == "waiting"
+    assert "after" not in run["nodes"]
+
+
+def test_declared_but_unimplemented_types_fail_explicitly(tmp_path):
+    store = TaskWorkflowStore(tmp_path / "definitions")
+    spec = store.save(_spec({"id": "agent", "type": "AGENT", "config": {}}))
+    runner = TaskWorkflowRunner(store, tmp_path / "runtime", tmp_path / "workspace")
+    with pytest.raises(TaskWorkflowError, match="not executable"):
+        runner.run(spec["id"])

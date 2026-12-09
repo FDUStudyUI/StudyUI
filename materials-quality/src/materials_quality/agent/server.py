@@ -37,6 +37,7 @@ from .file_workflow_client import FileWorkflowClient
 from .harness import StudyUIAgent
 from .matos_api import create_matos_router
 from .task_api import task_router
+from .task_workflows import TaskWorkflowRunner, TaskWorkflowStore
 from .tasks import SessionBusy
 from .uploads import save_code_draft, save_upload
 from .workflow_jobs import WorkflowJobQueue
@@ -1128,6 +1129,45 @@ def create_app(database, workflows, components, frontend):
             name=str(payload.get("name") or ""),
             external_data_approved=bool(payload.get("external_data_approved")),
         )
+
+    task_runtime = Path(database).resolve().parent
+    task_store = TaskWorkflowStore(task_runtime / "task-workflows")
+    task_runner = TaskWorkflowRunner(task_store, task_runtime, task_runtime / "workspace")
+
+    @app.get("/api/task-workflows")
+    async def list_task_workflows():
+        return {"workflows": task_store.list()}
+
+    @app.post("/api/task-workflows", status_code=201)
+    async def create_task_workflow(request: Request):
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise HTTPException(422, "task workflow must be an object")
+        try:
+            return task_store.save(payload)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.get("/api/task-workflows/{workflow_id}")
+    async def get_task_workflow(workflow_id: str):
+        try:
+            return task_store.read(workflow_id)
+        except ValueError as exc:
+            raise HTTPException(404, str(exc)) from exc
+
+    @app.post("/api/task-workflows/{workflow_id}/run")
+    async def run_task_workflow(workflow_id: str):
+        try:
+            return await run_in_threadpool(task_runner.run, workflow_id)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.get("/api/task-workflow-runs/{run_id}")
+    async def get_task_workflow_run(run_id: str):
+        try:
+            return task_runner.read_run(run_id)
+        except ValueError as exc:
+            raise HTTPException(404, str(exc)) from exc
 
     @app.get("/api/workflows/jobs")
     async def list_workflow_jobs():

@@ -21,6 +21,31 @@ def test_tool_surface_is_compact_and_named():
     assert "inspect_table" in names
     assert "list_reference_assets" in names
     assert "get_reference_asset" in names
+    assert "task_workflow" in names
+
+
+def test_task_workflow_create_and_run(tmp_path, monkeypatch):
+    monkeypatch.setenv("STUDYUI_RUNTIME_ROOT", str(tmp_path / "runtime"))
+    monkeypatch.chdir(tmp_path)
+    created = mcp_server._task_workflow(
+        {
+            "action": "create",
+            "name": "Exec smoke",
+            "mode": "dag",
+            "nodes": [
+                {
+                    "id": "write",
+                    "type": "EXEC",
+                    "config": {"code": "from pathlib import Path; Path('ran.txt').write_text('ok')"},
+                }
+            ],
+            "edges": [],
+        }
+    )
+    flow_id = created["workflow"]["id"]
+    run = mcp_server._task_workflow({"action": "run", "workflow_id": flow_id})["run"]
+    assert run["status"] == "succeeded"
+    assert (tmp_path / "ran.txt").read_text() == "ok"
 
 
 def test_science_catalog_surface():

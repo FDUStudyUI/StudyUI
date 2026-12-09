@@ -359,6 +359,49 @@ def _inspect_table(arguments: dict) -> dict:
     }
 
 
+def _task_workflow_store():
+    from .task_workflows import TaskWorkflowStore
+
+    root = (runtime_root() or REPO_ROOT / ".demo-runtime") / "task-workflows"
+    return TaskWorkflowStore(root)
+
+
+def _task_workflow_runner():
+    from .task_workflows import TaskWorkflowRunner
+
+    runtime = runtime_root() or REPO_ROOT / ".demo-runtime"
+    return TaskWorkflowRunner(_task_workflow_store(), runtime, Path.cwd())
+
+
+def _task_workflow(arguments: dict) -> dict:
+    from .task_workflows import TaskWorkflowError
+
+    action = str(arguments.get("action") or "").strip().lower()
+    store = _task_workflow_store()
+    try:
+        if action == "create":
+            spec = {
+                "name": arguments.get("name"),
+                "description": arguments.get("description"),
+                "mode": arguments.get("mode") or "dag",
+                "nodes": arguments.get("nodes") or [],
+                "edges": arguments.get("edges") or [],
+            }
+            return {"workflow": store.save(spec)}
+        if action == "list":
+            return {"count": len(store.list()), "workflows": store.list()}
+        if action == "get":
+            return {"workflow": store.read(str(arguments.get("workflow_id") or ""))}
+        if action == "run":
+            run = _task_workflow_runner().run(str(arguments.get("workflow_id") or ""))
+            return {"run": run}
+        if action == "status":
+            return {"run": _task_workflow_runner().read_run(str(arguments.get("run_id") or ""))}
+    except TaskWorkflowError as exc:
+        return {"ok": False, "error": str(exc)}
+    raise StudyUIToolError("action must be create, list, get, run or status")
+
+
 def _studyui_info(_arguments: dict) -> dict:
     from materials_quality.assets.reference_catalog import summary as reference_summary
     from materials_quality.matos import catalog_summary, runtime_status
@@ -635,6 +678,23 @@ TOOLS = [
         "读取表格的列名、类型、行数与前 10 行，用于在运行操作前确认数据结构。",
         {"table_path": _STRING, "table_csv": _STRING},
     ),
+    _tool(
+        "task_workflow",
+        "创建、查看或运行 MatOS 风格的任务工作流。节点类型：AGENT、EXEC、BACKEND、GUARD、"
+        "HUMAN、SUBWORKFLOW、MAP、LOOP、DYNAMIC；当前可执行 EXEC、GUARD、HUMAN，其他类型会明确拒绝。"
+        "create 需要 name、mode、nodes、edges；run/status 使用 workflow_id/run_id。",
+        {
+            "action": {"type": "string", "enum": ["create", "list", "get", "run", "status"]},
+            "name": _STRING,
+            "description": _STRING,
+            "mode": {"type": "string", "enum": ["dag", "state_machine"]},
+            "nodes": {"type": "array", "items": _OBJECT},
+            "edges": {"type": "array", "items": _OBJECT},
+            "workflow_id": _STRING,
+            "run_id": _STRING,
+        },
+        ["action"],
+    ),
     _tool("studyui_info", "返回 StudyUI MCP 服务的运行时路径与目录统计。"),
 ]
 
@@ -660,6 +720,7 @@ _HANDLERS = {
     "list_demo_datasets": _list_demo_datasets,
     "load_demo_dataset": _load_demo_dataset,
     "inspect_table": _inspect_table,
+    "task_workflow": _task_workflow,
     "studyui_info": _studyui_info,
 }
 
