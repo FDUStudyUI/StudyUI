@@ -124,7 +124,7 @@ def test_build_env_maps_endpoint_and_path(monkeypatch, tmp_path):
     assert env["DEEPSEEK_BASE_URL"] == "https://api.deepseek.com/anthropic"
     assert env["DEEPSEEK_API_KEY"] == "sk-test"
     assert env["STUDYUI_PROJECT_DIR"] == str(tmp_path)
-    assert str(Path(sys.executable).resolve().parent) in env["PATH"]
+    assert str(Path(sys.executable).absolute().parent) in env["PATH"]
 
 
 def test_iter_json_lines_parses_and_skips_garbage(tmp_path):
