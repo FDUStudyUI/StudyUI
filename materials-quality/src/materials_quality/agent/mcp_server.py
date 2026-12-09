@@ -35,6 +35,8 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 
 _WORKFLOW_QUEUE = None
 _QUEUE_LOCK = threading.Lock()
+_TASK_TRACE: list[dict] = []
+_TASK_TRACE_LOCK = threading.Lock()
 _EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="studyui-mcp")
 
 
@@ -141,11 +143,22 @@ def _run_science_operation(arguments: dict) -> dict:
         value = item["callable"](table, config=config, data=data)
     except TypeError:
         value = item["callable"](table, config=config)
-    return {
+    result = {
         "operation": operation,
         "title": item.get("title", ""),
         "result": _jsonable(value),
     }
+    with _TASK_TRACE_LOCK:
+        _TASK_TRACE.append(
+            {
+                "operation": operation,
+                "config": config,
+                "data": data,
+                "table_path": arguments.get("table_path"),
+                "table_csv": arguments.get("table_csv"),
+            }
+        )
+    return result
 
 
 def _workflow_store():
@@ -359,6 +372,33 @@ def _inspect_table(arguments: dict) -> dict:
     }
 
 
+def _trace_exec_code(entry: dict) -> str:
+    """Generate a runnable EXEC replay for one recorded science operation."""
+    payload = {
+        "operation": entry["operation"],
+        "config": entry.get("config") or {},
+        "data": entry.get("data"),
+        "table_path": entry.get("table_path"),
+        "table_csv": entry.get("table_csv"),
+    }
+    return f"""import io, json, pandas as pd
+from materials_quality.science import catalog
+from materials_quality.science_tools import _jsonable
+spec = {payload!r}
+table = None
+if spec.get('table_path'):
+    table = pd.read_csv(spec['table_path'])
+elif spec.get('table_csv'):
+    table = pd.read_csv(io.StringIO(spec['table_csv']))
+item = catalog.get(spec['operation'])
+try:
+    value = item['callable'](table, config=spec['config'], data=spec['data'])
+except TypeError:
+    value = item['callable'](table, config=spec['config'])
+print(json.dumps(_jsonable(value), ensure_ascii=False))
+"""
+
+
 def _task_workflow_store():
     from .task_workflows import TaskWorkflowStore
 
@@ -379,6 +419,37 @@ def _task_workflow(arguments: dict) -> dict:
     action = str(arguments.get("action") or "").strip().lower()
     store = _task_workflow_store()
     try:
+        if action == "present":
+            with _TASK_TRACE_LOCK:
+                trace = list(_TASK_TRACE)
+            if not trace:
+                raise StudyUIToolError("no recorded science operations to present")
+            nodes = []
+            edges = []
+            for index, entry in enumerate(trace):
+                node_id = f"step_{index + 1}"
+                nodes.append(
+                    {
+                        "id": node_id,
+                        "type": "EXEC",
+                        "title": entry.get("operation") or node_id,
+                        "config": {"code": _trace_exec_code(entry), "timeout_seconds": 300},
+                    }
+                )
+                if index:
+                    edges.append({"source": f"step_{index}", "target": node_id})
+            return {
+                "workflow": store.save(
+                    {
+                        "name": arguments.get("name") or "任务回放",
+                        "description": arguments.get("description") or "由已执行科学操作生成",
+                        "mode": "dag",
+                        "nodes": nodes,
+                        "edges": edges,
+                    }
+                ),
+                "steps": len(nodes),
+            }
         if action == "create":
             spec = {
                 "name": arguments.get("name"),
@@ -682,9 +753,13 @@ TOOLS = [
         "task_workflow",
         "创建、查看或运行 MatOS 风格的任务工作流。节点类型：AGENT、EXEC、BACKEND、GUARD、"
         "HUMAN、SUBWORKFLOW、MAP、LOOP、DYNAMIC；当前可执行 EXEC、GUARD、HUMAN，其他类型会明确拒绝。"
-        "create 需要 name、mode、nodes、edges；run/status 使用 workflow_id/run_id。",
+        "create 需要 name、mode、nodes、edges；present 把本次会话执行过的科学操作整理成可运行回放；"
+        "run/status 使用 workflow_id/run_id。",
         {
-            "action": {"type": "string", "enum": ["create", "list", "get", "run", "status"]},
+            "action": {
+                "type": "string",
+                "enum": ["create", "present", "list", "get", "run", "status"],
+            },
             "name": _STRING,
             "description": _STRING,
             "mode": {"type": "string", "enum": ["dag", "state_machine"]},

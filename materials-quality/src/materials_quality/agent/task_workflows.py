@@ -227,6 +227,7 @@ class TaskWorkflowRunner:
         timeout = int(config.get("timeout_seconds", 120))
         env = {
             "PATH": os.environ.get("PATH", ""),
+            "PYTHONPATH": os.environ.get("PYTHONPATH", str(Path(__file__).resolve().parents[2])),
             "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
             "WINDIR": os.environ.get("WINDIR", ""),
             "TEMP": os.environ.get("TEMP", ""),
@@ -242,7 +243,7 @@ class TaskWorkflowRunner:
         }
         try:
             result = subprocess.run(
-                [sys.executable, "-I", "-B", "-c", code],
+                [sys.executable, "-B", "-c", code],
                 cwd=self.workspace,
                 env=env,
                 capture_output=True,
