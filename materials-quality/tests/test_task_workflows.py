@@ -104,6 +104,21 @@ def test_failed_exec_stops_the_run(tmp_path):
     assert run["status"] == "failed"
 
 
+def test_subworkflow_map_and_loop_run_child_graphs(tmp_path):
+    store = TaskWorkflowStore(tmp_path / "definitions")
+    child = store.save(_spec({"id": "child", "type": "EXEC", "config": {"code": "print('child')"}}))
+    for node_type, extra in (
+        ("SUBWORKFLOW", {}),
+        ("MAP", {"items": [1, 2]}),
+        ("LOOP", {"max_iterations": 2}),
+    ):
+        config = {"workflow_id": child["id"], **extra}
+        parent = store.save(_spec({"id": "parent", "type": node_type, "config": config}))
+        runner = TaskWorkflowRunner(store, tmp_path / "runtime", tmp_path / "workspace")
+        run = runner.run(parent["id"])
+        assert run["status"] == "succeeded"
+
+
 def test_human_node_waits_without_executing_following_nodes(tmp_path):
     store = TaskWorkflowStore(tmp_path / "definitions")
     spec = store.save(

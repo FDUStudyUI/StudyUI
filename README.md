@@ -51,7 +51,7 @@ StudyUI 由四部分组成。
 
 ![任务工作流](docs/images/studyui-task-workflows.png)
 
-任务结束后，Agent 可以把本次执行过的科学操作整理成 MatOS 风格的显式执行图。图经过结构和端口检查后保存，可在 Web UI 中查看节点、运行并读取事件记录；当前执行层支持 `EXEC`、`GUARD` 和 `HUMAN` 节点。
+任务结束后，Agent 可以把本次执行过的科学操作整理成 MatOS 风格的显式执行图。图经过结构和端口检查后保存，可在 Web UI 中查看节点、运行并读取事件记录；当前执行层支持 `EXEC`、`GUARD`、`HUMAN`、`SUBWORKFLOW`、`MAP` 和 `LOOP` 节点。
 
 ### 原生节点表单
 

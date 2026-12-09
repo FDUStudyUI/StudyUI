@@ -339,7 +339,9 @@ class TaskWorkflowRunner:
             "<": value < expected,
         }[operator]
 
-    def run(self, workflow_id: str) -> dict:
+    def run(self, workflow_id: str, *, depth: int = 0) -> dict:
+        if depth > 8:
+            raise TaskWorkflowError("subworkflow nesting exceeds 8 levels")
         spec = self.store.read(workflow_id)
         if spec.get("mode") != "dag":
             raise TaskWorkflowError("only dag mode is implemented in this slice")
@@ -384,6 +386,41 @@ class TaskWorkflowRunner:
                             run["status"] = "failed"
                             raise TaskWorkflowError(f"GUARD node {node_id} failed")
                         outputs[node_id] = {"node_id": node_id, "returncode": 0}
+                    elif node["type"] == "SUBWORKFLOW":
+                        child = self.run(str(node["config"].get("workflow_id") or ""), depth=depth + 1)
+                        if child["status"] != "succeeded":
+                            raise TaskWorkflowError(
+                                f"SUBWORKFLOW node {node_id} ended with {child['status']}"
+                            )
+                        outputs[node_id] = {"node_id": node_id, "returncode": 0, "run_id": child["id"]}
+                    elif node["type"] == "MAP":
+                        child_id = str(node["config"].get("workflow_id") or "")
+                        items = node["config"].get("items")
+                        if not isinstance(items, list):
+                            raise TaskWorkflowError(f"MAP node {node_id} requires an items list")
+                        results = []
+                        for item in items:
+                            child = self.run(child_id, depth=depth + 1)
+                            if child["status"] != "succeeded":
+                                raise TaskWorkflowError(
+                                    f"MAP node {node_id} child ended with {child['status']}"
+                                )
+                            results.append({"item": item, "run_id": child["id"]})
+                        outputs[node_id] = {"node_id": node_id, "returncode": 0, "runs": results}
+                    elif node["type"] == "LOOP":
+                        child_id = str(node["config"].get("workflow_id") or "")
+                        maximum = node["config"].get("max_iterations", 1)
+                        if type(maximum) is not int or not 1 <= maximum <= 100:
+                            raise TaskWorkflowError(f"LOOP node {node_id} max_iterations must be 1..100")
+                        runs = []
+                        for _index in range(maximum):
+                            child = self.run(child_id, depth=depth + 1)
+                            runs.append(child["id"])
+                            if child["status"] != "succeeded":
+                                raise TaskWorkflowError(
+                                    f"LOOP node {node_id} child ended with {child['status']}"
+                                )
+                        outputs[node_id] = {"node_id": node_id, "returncode": 0, "runs": runs}
                     elif node["type"] == "HUMAN":
                         run["status"] = "waiting"
                         run["nodes"][node_id] = {"node_id": node_id, "status": "waiting"}

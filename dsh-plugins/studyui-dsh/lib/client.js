@@ -1996,7 +1996,7 @@ window.__ModuleLoader__.load({
           h(
             'p',
             { style: { margin: '0 0 18px', color: '#61666b', fontSize: '12px' } },
-            'MatOS 风格的显式执行图。Agent 可通过 task_workflow 工具创建；当前运行器支持 EXEC、GUARD、HUMAN。',
+            'MatOS 风格的显式执行图。Agent 可通过 task_workflow 工具创建；当前运行器支持 EXEC、GUARD、HUMAN、SUBWORKFLOW、MAP、LOOP。',
           ),
           error ? h('p', { style: { color: '#b42318', fontSize: '12px' } }, error) : null,
           workflows.length === 0
