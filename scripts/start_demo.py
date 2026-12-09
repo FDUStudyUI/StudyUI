@@ -359,6 +359,7 @@ def provision_canvas_frontend(runtime: Path, python: Path) -> None:
             check=True,
         )
     try:
+        shutil.rmtree(runtime / "backup", ignore_errors=True)
         apply_studyui_canvas_theme(python, runtime)
     finally:
         if installed_here:
