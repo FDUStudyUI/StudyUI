@@ -52,7 +52,7 @@ def test_build_web_environment_accepts_official_and_scrubs(tmp_path, monkeypatch
     assert not dsh_web._is_within(Path(env["TEMP"]), Path(env["STUDYUI_WEB_WORKSPACE"]))
 
 
-def test_build_web_environment_falls_back_to_the_only_official_profile(tmp_path, monkeypatch):
+def test_build_web_environment_routes_non_official_profile(tmp_path, monkeypatch):
     _home(tmp_path, monkeypatch)
     settings = _settings(tmp_path, base_url="https://gateway.example/v1")
     data = json.loads(settings.read_text(encoding="utf-8"))
@@ -68,17 +68,26 @@ def test_build_web_environment_falls_back_to_the_only_official_profile(tmp_path,
 
     env = dsh_web.build_web_environment(settings)
 
-    assert env["DEEPSEEK_BASE_URL"] == "https://api.deepseek.com/anthropic"
-    assert "STUDYUI_WEB_MODEL_NOTICE" in env
-    assert env["DEEPSEEK_BASE_URL"].startswith("https://api.deepseek.com")
+    assert env["STUDYUI_MODEL_API_KEY"] == "sk-env"
+    patch = (tmp_path / "dsh-home" / "profiles" / "studyui-web" / "cordis.patch.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "llm-pi-ai" in patch
+    assert "api: openai-completions" in patch
+    assert 'baseURL: "https://gateway.example/v1"' in patch
 
 
-def test_build_web_environment_rejects_non_official_gateway(tmp_path, monkeypatch):
+def test_build_web_environment_accepts_non_official_gateway(tmp_path, monkeypatch):
     _home(tmp_path, monkeypatch)
     settings = _settings(tmp_path, base_url="https://gateway.example/v1")
 
-    with pytest.raises(dsh_web.DshWebError, match="只支持 DeepSeek 官方端点"):
-        dsh_web.build_web_environment(settings, api_key="sk-test")
+    env = dsh_web.build_web_environment(settings, api_key="sk-test")
+    assert env["STUDYUI_MODEL_API_KEY"] == "sk-test"
+    patch = (tmp_path / "dsh-home" / "profiles" / "studyui-web" / "cordis.patch.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "provider: studyui" in patch
+    assert "llm-pi-ai" in patch
 
 
 def test_build_web_environment_requires_api_key(tmp_path, monkeypatch):
@@ -87,7 +96,7 @@ def test_build_web_environment_requires_api_key(tmp_path, monkeypatch):
     monkeypatch.delenv("STUDYUI_MODEL_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
-    with pytest.raises(dsh_web.DshWebError, match="未找到 DeepSeek API key"):
+    with pytest.raises(dsh_web.DshWebError, match="模型 API key"):
         dsh_web.build_web_environment(settings)
 
 

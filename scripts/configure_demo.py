@@ -17,7 +17,6 @@ import socket
 import sys
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from materials_quality.agent.model_profiles import ModelProfiles
@@ -128,13 +127,6 @@ def main(argv: list[str] | None = None) -> int:
     print()
     name = ask("模型配置名称", str(active.get("name") or "DeepSeek 官方"))
     base_url = ask("API 地址（远程必须 HTTPS）", str(active.get("base_url") or DEFAULT_BASE_URL))
-    if urlsplit(base_url).hostname not in {"api.deepseek.com", "api.deepseek.cn"}:
-        print(
-            "DSH Web 只支持 DeepSeek 官方端点 api.deepseek.com / api.deepseek.cn；"
-            "请在 StudyUI 中切换到官方模型后再启动。",
-            file=sys.stderr,
-        )
-        return 2
     model = ask("模型名", str(active.get("model") or DEFAULT_MODEL))
     if env_backend:
         print("系统凭据库不可用；API Key 将写入权限 600 的 StudyUI 环境文件。")

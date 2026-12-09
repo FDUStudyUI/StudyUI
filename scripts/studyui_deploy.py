@@ -442,11 +442,11 @@ def checks(values: dict) -> list[tuple[str, str, str]]:
             data = json.loads(settings.read_text(encoding="utf-8"))
             profile = data.get("models", {}).get(data.get("active_model_id"), {})
             host = urllib.parse.urlsplit(str(profile.get("base_url", ""))).hostname or ""
-            official = host in {"api.deepseek.com", "api.deepseek.cn"}
+            configured = bool(profile.get("base_url") and profile.get("model"))
             add(
                 "C08",
                 "DSH Web 模型",
-                official,
+                configured,
                 f"{profile.get('model', '?')} @ {host or '?'}",
             )
         except (OSError, ValueError, AttributeError):

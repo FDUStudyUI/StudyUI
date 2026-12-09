@@ -50,6 +50,9 @@ autoInstallPeers: false
 
 _PATCH_TEMPLATE = """# StudyUI DSH Web profile patch layer. Created once by scripts/setup_dsh.py;
 # later edits (including values saved by the DSH Models page) are preserved.
+#
+# The model/provider block is managed by StudyUI so any OpenAI-compatible
+# StudyUI profile can become a DSH pi-ai route without per-provider code.
 - id: agent-default-model
   config:
     provider: deepseek-official
@@ -140,7 +143,7 @@ def resolve_model(
         return profile, None
     active_id = str(data.get("active_model_id") or "")
     active = models.get(active_id)
-    if isinstance(active, dict) and is_official_model(active):
+    if isinstance(active, dict) and active:
         return active, None
     official = official_profiles(settings_path)
     if allow_official_fallback and len(official) == 1:
@@ -176,9 +179,10 @@ def resolve_api_key(profile: dict) -> str:
     except ImportError:
         return ""
     try:
-        return keyring.get_password(KEYRING_SERVICE, ref) or ""
+        key = keyring.get_password(KEYRING_SERVICE, ref) or ""
     except Exception:
-        return ""
+        key = ""
+    return key or os.environ.get("STUDYUI_MODEL_API_KEY", "") or os.environ.get("OPENAI_API_KEY", "")
 
 
 def _is_within(path: Path, parent: Path) -> bool:
@@ -208,6 +212,79 @@ def stale_credentials_warning(dsh_home: Path) -> str | None:
     if "DEEPSEEK_API_KEY" in text:
         return f"{path} 中的 DEEPSEEK_API_KEY 会覆盖启动环境注入的密钥；若模型鉴权失败，请更新或删除该条目。"
     return None
+
+
+GENERIC_PROVIDER = "studyui"
+GENERIC_KEY_ENV = "STUDYUI_MODEL_API_KEY"
+_MODEL_START = "# BEGIN studyui-model"
+_MODEL_END = "# END studyui-model"
+
+
+def _yaml(value) -> str:
+    return json.dumps(str(value), ensure_ascii=False)
+
+
+def _strip_model_block(text: str) -> str:
+    text = re.sub(r"(?ms)^# BEGIN studyui-model.*?^# END studyui-model\s*", "", text)
+    for block_id in ("agent-default-model", "llm-pi-ai"):
+        text = re.sub(
+            rf"(?ms)^- id: {re.escape(block_id)}\n(?:  .*\n|\n)*?(?=^- |\Z)",
+            "",
+            text,
+        )
+    return text
+
+
+def model_patch(profile: dict) -> str:
+    """Render one StudyUI model as the DSH Web model row.
+
+    Official DeepSeek keeps the native adapter; every other OpenAI-compatible
+    profile becomes a single generic llm-pi-ai route. No host-specific code is
+    needed when a new gateway is added.
+    """
+    model = str(profile.get("model") or DEFAULT_MODEL)
+    effort = str(profile.get("reasoning_effort") or "max")
+    provider = "deepseek-official" if is_official_model(profile) else GENERIC_PROVIDER
+    lines = [
+        _MODEL_START,
+        "- id: agent-default-model",
+        "  config:",
+        f"    provider: {provider}",
+        f"    model: {_yaml(model)}",
+        f"    reasoningEffort: {_yaml(effort)}",
+    ]
+    if provider == GENERIC_PROVIDER:
+        base_url = str(profile.get("base_url") or "").rstrip("/")
+        name = str(profile.get("name") or model)
+        context = profile.get("context_window") or 1_000_000
+        max_tokens = profile.get("max_output_tokens") or 128_000
+        lines += [
+            "- id: llm-pi-ai",
+            "  config:",
+            "    providers:",
+            f"      {GENERIC_PROVIDER}:",
+            "        api: openai-completions",
+            f"        baseURL: {_yaml(base_url)}",
+            f"        apiKeyEnv: {GENERIC_KEY_ENV}",
+            f"        displayName: {_yaml(name)}",
+            "        models:",
+            f"          - id: {_yaml(model)}",
+            f"            name: {_yaml(model)}",
+            f"            contextWindow: {int(context)}",
+            f"            maxTokens: {int(max_tokens)}",
+        ]
+    lines.append(_MODEL_END)
+    return "\n".join(lines) + "\n"
+
+
+def configure_web_model(settings_path: Path, profile: dict) -> Path:
+    """Write the managed model/provider block into the StudyUI Web profile."""
+    profile_dir = ensure_web_profile(settings_path)
+    patch = profile_dir / "cordis.patch.yml"
+    text = patch.read_text(encoding="utf-8") if patch.is_file() else ""
+    text = _strip_model_block(text)
+    patch.write_text(text.rstrip("\n") + "\n\n" + model_patch(profile), encoding="utf-8")
+    return profile_dir
 
 
 def ensure_web_profile(settings_path: Path, *, model: str = DEFAULT_MODEL) -> Path:
@@ -342,12 +419,10 @@ def build_web_environment(
 ) -> dict:
     """Build the child-process environment for `dsh --profile studyui-web`."""
     profile, notice = resolve_model(settings_path, profile_id)
-    validate_official_model(profile, available=official_models(settings_path))
+    configure_web_model(settings_path, profile)
     selected_key = api_key if api_key is not None else resolve_api_key(profile)
     if not selected_key:
-        raise DshWebError(
-            "未找到 DeepSeek API key。请在 StudyUI 模型设置中保存密钥，或设置 DEEPSEEK_API_KEY 环境变量。"
-        )
+        raise DshWebError("未找到模型 API key。请在 StudyUI 模型设置中保存密钥。")
     dsh_home = dsh_engine.resolve_dsh_home(settings_path)
     workspace = Path(workspace_root) if workspace_root is not None else default_workspace_root(settings_path)
     assert_isolated(dsh_home, workspace)
@@ -362,6 +437,7 @@ def build_web_environment(
     # DSH ignores StudyUI's launcher-side endpoint override; drop it so a stale
     # value cannot confuse debugging.
     env.pop("STUDYUI_DSH_BASE_URL", None)
+    env[GENERIC_KEY_ENV] = selected_key
     if notice:
         env["STUDYUI_WEB_MODEL_NOTICE"] = notice
     env["STUDYUI_WEB_SETTINGS"] = str(Path(settings_path).resolve())
