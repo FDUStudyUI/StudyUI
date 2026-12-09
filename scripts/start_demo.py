@@ -289,6 +289,7 @@ def setup_environment(venv: Path, package: Path, env: dict[str, str]) -> None:
 
 def port_available(port: int) -> bool:
     with socket.socket() as candidate:
+        candidate.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             candidate.bind(("127.0.0.1", port))
         except OSError:
