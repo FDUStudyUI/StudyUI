@@ -317,6 +317,13 @@ def start_service(values: dict, python: str) -> int:
             return 0
         raise RuntimeError(f"端口 {port} 已被其他程序占用")
     service_dir(values).mkdir(parents=True, exist_ok=True)
+    logs_dir = state_dir(values) / "logs"
+    for stale in (
+        logs_dir / "dsh-web.url",
+        logs_dir / "dsh-web.pid",
+        logs_dir / "studyui-backend.pid",
+    ):
+        stale.unlink(missing_ok=True)
     log = service_log(values)
     env = runtime_env(values, python)
     argv = [
