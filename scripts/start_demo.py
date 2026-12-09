@@ -1187,6 +1187,7 @@ def start_web(
     try:
         prepare_canvas(runtime, python)
         backend = start_studyui_service(python, runtime, backend_port, ready_timeout)
+        (runtime / "logs" / "studyui-backend.pid").write_text(str(backend.pid), encoding="ascii")
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"StudyUI canvas backend failed to start: {exc}", file=sys.stderr, flush=True)
         if backend is not None:
@@ -1260,6 +1261,7 @@ def start_web(
         dsh_pid_path.unlink(missing_ok=True)
         if backend is not None:
             stop_server(backend)
+        (runtime / "logs" / "studyui-backend.pid").unlink(missing_ok=True)
 
 
 def valid_port(value: str) -> int:

@@ -367,8 +367,18 @@ def _read_pid(path: Path) -> int | None:
 
 
 def stop_service(values: dict) -> int:
-    dsh_pid_path = state_dir(values) / "logs" / "dsh-web.pid"
-    pids = {pid for pid in (_read_pid(pid_path(values)), _read_pid(dsh_pid_path)) if pid}
+    logs = state_dir(values) / "logs"
+    dsh_pid_path = logs / "dsh-web.pid"
+    backend_pid_path = logs / "studyui-backend.pid"
+    pids = {
+        pid
+        for pid in (
+            _read_pid(pid_path(values)),
+            _read_pid(dsh_pid_path),
+            _read_pid(backend_pid_path),
+        )
+        if pid
+    }
     if not pids:
         print("没有记录中的服务进程。")
         return 0
@@ -382,7 +392,7 @@ def stop_service(values: dict) -> int:
         if _alive(pid):
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(os.getpgid(pid), signal.SIGKILL)
-    for path in (pid_path(values), dsh_pid_path, token_url_path(values)):
+    for path in (pid_path(values), dsh_pid_path, backend_pid_path, token_url_path(values)):
         path.unlink(missing_ok=True)
     print("已停止。")
     return 0
