@@ -1108,7 +1108,7 @@ def start_web(
             flush=True,
         )
         return 2
-    if Path(sys.executable).resolve() != python.resolve():
+    if Path(sys.executable).absolute() != python.absolute():
         child = [
             str(python),
             "-B",

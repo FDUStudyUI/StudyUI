@@ -383,7 +383,7 @@ def studyui_python() -> str:
         # Keep the venv path: resolving bin/python follows the symlink to the
         # uv base interpreter and loses pyvenv.cfg.
         return str(candidate.absolute())
-    return str(Path(sys.executable).resolve())
+    return str(Path(sys.executable).absolute())
 
 
 def install_studyui_plugin(settings_path: Path, *, source: Path | None = None) -> Path:
@@ -422,7 +422,7 @@ def install_studyui_plugin(settings_path: Path, *, source: Path | None = None) -
             "      config:\n"
             "        serverName: studyui\n"
             "        transport: stdio\n"
-            f"        command: {json.dumps(str(Path(sys.executable).resolve()))}\n"
+            f"        command: {json.dumps(studyui_python())}\n"
             "        args:\n"
             "          - -m\n"
             "          - materials_quality.agent.mcp_server\n"

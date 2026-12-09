@@ -52,7 +52,7 @@ def studyui_patch(
         Path(components_root).resolve() if components_root else (source.parent / "components").resolve()
     )
     workflows = Path(workflow_root).resolve() if workflow_root else (workspace / "workflows").resolve()
-    python = str(Path(sys.executable).resolve())
+    python = str(Path(sys.executable).absolute())
     persona = textwrap.dedent(persona_suffix or DEFAULT_PERSONA).strip()
     persona_block = textwrap.indent(persona, "      ")
     return f"""# StudyUI on DSH: native execution plus the StudyUI MCP tool surface.
