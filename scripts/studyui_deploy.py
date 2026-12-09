@@ -108,6 +108,11 @@ def state_dir(values: dict) -> Path:
     return expand(values["state_dir"])
 
 
+def venv_python() -> Path:
+    suffix = "Scripts/python.exe" if sys.platform.startswith("win") else "bin/python"
+    return ROOT / ".demo-venv" / suffix
+
+
 def settings_path(values: dict) -> Path:
     return state_dir(values) / "studyui-settings.json"
 
@@ -251,7 +256,7 @@ def run_logged(command: list[str], env: dict, log_path: Path, timeout: int = 180
     return process.returncode
 
 
-def ensure_environment(values: dict, python: str) -> None:
+def ensure_environment(values: dict, python: str) -> str:
     print("== 2/4 安装/校验 Python 环境", flush=True)
     setup_dir = service_dir(values)
     setup_dir.mkdir(parents=True, exist_ok=True)
@@ -450,7 +455,7 @@ def command_deploy(values: dict) -> int:
     if not print_checks(checks(values)):
         return 1
     python = ensure_python(values)
-    ensure_environment(values, python)
+    python = ensure_environment(values, python)
     ensure_model(values, python)
     return start_service(values, python)
 
@@ -498,12 +503,16 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "check":
             return 0 if print_checks(checks(values)) else 1
         if args.command == "start":
-            return start_service(values, ensure_python(values))
+            return start_service(
+                values, str(venv_python()) if venv_python().is_file() else ensure_python(values)
+            )
         if args.command == "stop":
             return stop_service(values)
         if args.command == "restart":
             stop_service(values)
-            return start_service(values, ensure_python(values))
+            return start_service(
+                values, str(venv_python()) if venv_python().is_file() else ensure_python(values)
+            )
         if args.command == "status":
             return status(values)
         if args.command == "logs":
