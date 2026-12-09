@@ -26,7 +26,7 @@
 原有三份材料力学质检工作流也再次通过网页验收：正常 0 项问题、异常 8 项、人工修订后 0 项，
 共享规则、来源哈希及错误规则恢复测试均正常。
 
-![力学与热分析实际运行画布](science-mechanics-canvas.png)
+![当前工作流画布](../../docs/images/studyui-canvas.png)
 
 [机器可读验收记录](full-suite-acceptance.json)保留每张图的节点数、连线数与操作覆盖。
 完整本机运行日志和截图在组件包的 `artifacts/`，GitHub Actions 同样上传界面验证产物。

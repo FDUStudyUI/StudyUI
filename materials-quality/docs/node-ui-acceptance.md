@@ -32,9 +32,9 @@
 4. 缺失处理方法切换为 `linear`，排序列与连续变量确认控件出现。
    此项验证动态显示；插值数值行为由领域自动测试覆盖。
 
-![力学表单](node-ui-mechanics-form.png)
+![节点参数表单](../../docs/images/studyui-node-form.png)
 
-![共享规则表编辑器](node-ui-shared-rule-table.png)
+![材料质量工作流](../../docs/images/studyui-quality.png)
 
 ## 最后复核修正
 
