@@ -269,6 +269,10 @@ def ensure_environment(values: dict, python: str) -> str:
         print("安装失败，最后几行：", file=sys.stderr)
         print("\n".join(tail(setup_log(values), 30)), file=sys.stderr)
         raise RuntimeError(f"环境安装失败（退出码 {code}），完整日志：{setup_log(values)}")
+    venv = venv_python()
+    if not venv.is_file():
+        raise RuntimeError(f"安装后没有找到 .demo-venv 解释器：{venv}")
+    return str(venv)
 
 
 def ensure_model(values: dict, python: str) -> None:
