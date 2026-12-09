@@ -280,7 +280,7 @@ def model_patch(profile: dict) -> str:
         if (urlsplit(base_url).hostname or "").lower() == "opencode.ai":
             lines += [
                 "        headers:",
-                f"          x-opencode-session: {_yaml('studyui-' + str(profile.get('id') or 'dsh'))}",
+                f"          x-opencode-session: {_yaml(str(profile.get('id') or 'studyui'))}",
             ]
         lines += [
             "        models:",
