@@ -1265,6 +1265,7 @@ def start_web(
     finally:
         stop_web(process)
         dsh_pid_path.unlink(missing_ok=True)
+        url_path.unlink(missing_ok=True)
         if backend is not None:
             stop_server(backend)
         (runtime / "logs" / "studyui-backend.pid").unlink(missing_ok=True)
