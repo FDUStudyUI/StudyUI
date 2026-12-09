@@ -276,6 +276,13 @@ def model_patch(profile: dict) -> str:
             f"        baseURL: {_yaml(base_url)}",
             f"        apiKeyEnv: {GENERIC_KEY_ENV}",
             f"        displayName: {_yaml(name)}",
+        ]
+        if (urlsplit(base_url).hostname or "").lower() == "opencode.ai":
+            lines += [
+                "        headers:",
+                f"          x-opencode-session: {_yaml('studyui-' + str(profile.get('id') or 'dsh'))}",
+            ]
+        lines += [
             "        models:",
             f"          - id: {_yaml(model)}",
             f"            name: {_yaml(model)}",
