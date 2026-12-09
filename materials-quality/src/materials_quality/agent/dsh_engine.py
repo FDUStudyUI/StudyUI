@@ -278,7 +278,9 @@ def build_env(
         env["TMPDIR"] = str(dsh_tmp)
     # Make the StudyUI Python (with materials_quality installed) the default
     # `python` for the agent's Bash/exec tools.
-    python_dir = str(Path(sys.executable).resolve().parent)
+    # Do not resolve the venv launcher: following bin/python to the uv base
+    # interpreter removes the venv from PATH and breaks agent python calls.
+    python_dir = str(Path(sys.executable).absolute().parent)
     env["PATH"] = python_dir + os.pathsep + env.get("PATH", "")
     env["STUDYUI_PROJECT_DIR"] = str(working_directory)
     return env
