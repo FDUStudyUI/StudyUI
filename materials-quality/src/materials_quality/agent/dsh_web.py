@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -395,7 +396,7 @@ def install_studyui_plugin(settings_path: Path, *, source: Path | None = None) -
             "      config:\n"
             "        serverName: studyui\n"
             "        transport: stdio\n"
-            "        command: python\n"
+            f"        command: {json.dumps(str(Path(sys.executable).resolve()))}\n"
             "        args:\n"
             "          - -m\n"
             "          - materials_quality.agent.mcp_server\n"
@@ -406,6 +407,13 @@ def install_studyui_plugin(settings_path: Path, *, source: Path | None = None) -
             "        toolCallTimeoutMs: 120000\n"
         )
         text = text.rstrip("\n") + "\n" + block
+    if "# StudyUI MCP server" in text:
+        text = re.sub(
+            r"(?m)^        command: .*$",
+            "        command: " + json.dumps(str(Path(sys.executable).resolve())),
+            text,
+            count=1,
+        )
     patch.write_text(text, encoding="utf-8")
     return target
 
