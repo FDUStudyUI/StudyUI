@@ -130,6 +130,14 @@ def service_log(values: dict) -> Path:
     return service_dir(values) / "service.log"
 
 
+def token_url(values: dict) -> str | None:
+    path = state_dir(values) / "logs" / "dsh-web.url"
+    try:
+        return path.read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
+
+
 def setup_log(values: dict) -> Path:
     return service_dir(values) / "setup.log"
 
@@ -333,7 +341,8 @@ def start_service(values: dict, python: str) -> int:
             print("\n".join(tail(log, 30)), file=sys.stderr)
             raise RuntimeError(f"服务启动失败（退出码 {process.returncode}）")
         if http_ok(f"http://127.0.0.1:{port}/"):
-            print(f"✓ StudyUI 已启动：http://127.0.0.1:{port}/")
+            url = token_url(values) or f"http://127.0.0.1:{port}/"
+            print(f"✓ StudyUI 已启动：{url}")
             print(f"  数据目录：{state_dir(values)}")
             print("  常用命令：./deploy.sh status | logs | stop | restart | check")
             return 0
@@ -356,6 +365,7 @@ def stop_service(values: dict) -> int:
             os.kill(pid, 0)
         except ProcessLookupError:
             path.unlink(missing_ok=True)
+            (state_dir(values) / "logs" / "dsh-web.url").unlink(missing_ok=True)
             print("已停止。")
             return 0
         time.sleep(0.5)

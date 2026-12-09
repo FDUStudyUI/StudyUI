@@ -1218,6 +1218,7 @@ def start_web(
     )
     ready = threading.Event()
     ready_url: dict[str, str] = {}
+    url_path = logs / "dsh-web.url"
 
     def pump() -> None:
         with log_path.open("a", encoding="utf-8") as log:
@@ -1227,6 +1228,8 @@ def start_web(
                 url = dsh_web.parse_ready_url(line.rstrip("\n"))
                 if url and not ready.is_set():
                     ready_url["url"] = url
+                    url_path.write_text(url + "\n", encoding="utf-8")
+                    url_path.chmod(0o600)
                     ready.set()
 
     reader = threading.Thread(target=pump, name="dsh-web-output", daemon=True)
