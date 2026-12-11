@@ -93,3 +93,6 @@ Thumbs.db
 
 # Local portable toolchain
 /.toolchain/
+
+# Local archival docs (kept on disk, not published)
+/docs/history/

@@ -364,6 +364,23 @@ XRD、光谱、热分析、力学、SEM/EDS、显微结构和电学。
 - 上传文件、生成报告和导出结果位于 `uploads/`、项目目录或 `StudyUI_outputs/`。分享便携目录前应删除这些本机数据。
 - 发布到 Git 的内容只包含源代码、测试、文档和经确认的演示数据；虚拟环境、运行数据库、工作流、密钥、日志和本机输出不纳入提交。
 
+## 基准评测
+
+在 49 道 MatTools 真实工具使用题上，用同一模型（OpenCode Go `deepseek-v4.1-flash`）和同一份技能包对比：
+
+![MatTools 49 题基准](docs/images/bench-mattools49.png)
+
+| Harness | 任务成功率 |
+|---|---:|
+| StudyUI | 87.8% |
+| MatOS | 81.6% |
+| Claude Code | 72.3% |
+| Codex | 71.4% |
+| DeepSeek Harness | 49.0% |
+| Antigravity | 48.0% |
+
+完整方法、评分口径、子任务正确率与逐题结果见[基准评测结果](materials-quality/docs/matos-alignment-benchmark-results.md)。
+
 ## 参考的其他项目
 
 ### 上游与同类项目

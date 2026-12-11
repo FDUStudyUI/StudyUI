@@ -49,7 +49,7 @@ StudyUI 将方法检索、条件核对、确定性计算和结果追溯连接起
 
 ## 复现与评测
 
-验收范围、公开数据对照及本机环境限制见 [验证记录](evidence-guided-validation.md)。
+验收范围、公开数据对照及本机环境限制见历史验证记录（本地归档）。
 
 在 `materials-quality` 中安装 `.[canvas,science,dev]` 后运行：
 
