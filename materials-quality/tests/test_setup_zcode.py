@@ -3,8 +3,10 @@
 import hashlib
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -19,6 +21,27 @@ def load_setup():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_workspace_install_child_has_one_cpu_and_parent_affinity_is_restored(tmp_path, fail):
+    setup = load_setup()
+    before = os.sched_getaffinity(0)
+    script = tmp_path / "install.py"
+    observed = tmp_path / "affinity.json"
+    script.write_text(
+        "import os, json, pathlib\n"
+        f"pathlib.Path({str(observed)!r}).write_text(json.dumps(sorted(os.sched_getaffinity(0))))\n"
+        f"raise SystemExit({1 if fail else 0})\n",
+        encoding="utf-8",
+    )
+    if fail:
+        with pytest.raises(subprocess.CalledProcessError):
+            setup.install_workspace([sys.executable, str(script)], tmp_path, dict(os.environ))
+    else:
+        setup.install_workspace([sys.executable, str(script)], tmp_path, dict(os.environ))
+    assert json.loads(observed.read_text()) == [min(before)]
+    assert os.sched_getaffinity(0) == before
 
 
 def installed_kernel(tmp_path, setup):

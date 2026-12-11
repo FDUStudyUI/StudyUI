@@ -213,6 +213,22 @@ def prepare_source(source: Path) -> None:
         raise RuntimeError(f"Source revision mismatch: expected {ZCODE_REVISION}, found {actual}")
 
 
+def install_workspace(command: list[str], source: Path, env: dict) -> None:
+    # pnpm's hoisted linker races while renaming patched package directories.
+    # Restrict only installation; native compilation and runtime keep all CPUs.
+    # https://github.com/pnpm/pnpm/issues/12880
+    affinity = os.sched_getaffinity(0)
+    try:
+        os.sched_setaffinity(0, {min(affinity)})
+        run(
+            [*command, "--filter", "@zcode/bootstrap...", "install", "--frozen-lockfile", "--ignore-scripts"],
+            cwd=source,
+            env=env,
+        )
+    finally:
+        os.sched_setaffinity(0, affinity)
+
+
 def install(runtime_root: Path, *, node: str | None = None, toolchain: Path | None = None) -> Path:
     toolchain = (
         toolchain
@@ -233,18 +249,7 @@ def install(runtime_root: Path, *, node: str | None = None, toolchain: Path | No
     source = runtime_root / "zcode" / "source"
     prepare_source(source)
     command = [node, str(pnpm)]
-    run(
-        [
-            *command,
-            "--filter",
-            "@zcode/bootstrap...",
-            "install",
-            "--frozen-lockfile",
-            "--ignore-scripts",
-        ],
-        cwd=source,
-        env=env,
-    )
+    install_workspace(command, source, env)
     run(
         [*command, "--filter", "@zcode/bootstrap...", "-r", "run", "build"],
         cwd=source,

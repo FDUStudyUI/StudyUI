@@ -57,6 +57,8 @@ python3 scripts/setup_zcode.py --runtime-root "$HOME/studyui-data" --check
 
 `--check` 验证 manifest、固定版本与内核文件哈希，不下载、不写文件。运行入口记录在 `zcode/kernel-manifest.json`；安装器完成实际 Node 导入、必要接口与 StudyUI 适配版本检查后才写入该文件。宿主启动时也核对适配版本，避免旧内核文件被当作新版使用。上游许可证与第三方声明随构建结果保留。
 
+pnpm 依赖安装阶段限定为一个可用 CPU，以避开 hoisted linker 的[临时目录重命名竞争](https://github.com/pnpm/pnpm/issues/12880)。安装结束后立即恢复原 CPU 范围；后续编译和应用运行保持正常并行能力。
+
 ## 更新与停止
 
 先停止当前项目启动的服务，再更新源码并部署：
