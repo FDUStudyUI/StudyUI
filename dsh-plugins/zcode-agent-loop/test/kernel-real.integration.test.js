@@ -7,6 +7,7 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { createKernelManager } from '../lib/kernel-manager.js';
 import { KernelUiProjection } from '../lib/ui-projection.js';
+import { createUiJobs } from '../lib/ui-jobs.js';
 
 function projected(events, inherited = []) {
   const records = [];
@@ -457,7 +458,7 @@ test(
                 function: {
                   name: 'Bash',
                   arguments: JSON.stringify({
-                    command: "printf 'kernel-job-output'; sleep 30",
+                    command: "sleep 0.2; printf 'kernel-job-output'; sleep 30",
                     run_in_background: true,
                   }),
                 },
@@ -478,9 +479,17 @@ test(
     const jobs = await manager.listJobs('job-case');
     assert.equal(jobs.length, 1);
     const id = jobs[0].taskId;
-    const output = await manager.readJob('job-case', id);
-    assert.equal(output.kind, 'output');
-    assert.match(output.output, /kernel-job-output/);
+    // Admission finishes before background stdout necessarily arrives. Exercise
+    // the same follow stream as the WebUI, including a deliberately delayed write.
+    let output = '';
+    for await (const event of createUiJobs(manager).follow(
+      { sessionId: 'job-case', jobId: id },
+      AbortSignal.timeout(10000),
+    )) {
+      if (event.type === 'output') output += event.chunks.map((chunk) => chunk.text).join('');
+      if (output.includes('kernel-job-output')) break;
+    }
+    assert.match(output, /kernel-job-output/);
     const finished = Promise.withResolvers();
     const unsubscribe = manager.events('job-case', (event) => {
       if (event.type === 'background_task_completed' && event.payload.taskId === id) finished.resolve(event);
