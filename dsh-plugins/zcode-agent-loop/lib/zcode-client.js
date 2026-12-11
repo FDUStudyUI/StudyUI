@@ -30,6 +30,17 @@ export function parseZcodePayload(stdout) {
   return {};
 }
 
+/** Extract the text blocks from a DSH user message. */
+export function userText(data) {
+  const blocks = data?.content;
+  if (!Array.isArray(blocks)) return '';
+  return blocks
+    .filter((block) => block && block.type === 'text' && typeof block.text === 'string')
+    .map((block) => block.text)
+    .join('\n')
+    .trim();
+}
+
 /**
  * Run one non-interactive ZCode turn.
  *
@@ -73,7 +84,7 @@ export function runZcode(input = {}) {
   return new Promise((resolve, reject) => {
     let child;
     try {
-      child = spawn(bin, argv, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+      child = spawn(bin, argv, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (error) {
       reject(error);
       return;

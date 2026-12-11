@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { parseZcodePayload, runZcode } from '../lib/zcode-client.js';
+import { parseZcodePayload, runZcode, userText } from '../lib/zcode-client.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = join(here, 'fixtures', 'fake-zcode.mjs');
@@ -23,6 +23,23 @@ test('parses JSON after progress lines', () => {
 
 test('returns an empty payload for non-JSON output', () => {
   assert.deepEqual(parseZcodePayload('not json at all'), {});
+});
+
+test('extracts text blocks from a user message', () => {
+  const text = userText({
+    content: [
+      { type: 'text', text: 'first' },
+      { type: 'image', data: 'x' },
+      { type: 'text', text: 'second' },
+    ],
+  });
+  assert.equal(text, 'first\nsecond');
+});
+
+test('ignores empty or malformed user messages', () => {
+  assert.equal(userText(undefined), '');
+  assert.equal(userText({ content: 'not an array' }), '');
+  assert.equal(userText({ content: [] }), '');
 });
 
 test('runs the fake CLI and returns text and usage', async () => {

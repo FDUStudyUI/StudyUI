@@ -36,8 +36,8 @@ UI 依赖这些事件渲染消息、工具行和状态。替换插件必须按�
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
-| 1 | 插件骨架：服务注册、注入、ZCode CLI 客户端、单元测试 | 本次 PR |
-| 2 | 单会话 MVP：`turn` 读用户消息，调 ZCode，写 `assistant/message` 与 `turn/end` | 待做 |
+| 1 | 插件骨架：服务注册、注入、ZCode CLI 客户端、单元测试 | 已完成 |
+| 2 | 单会话 MVP：`createAgent` 准备会话并注册 agent；`user/message` 调 ZCode，写 `assistant/message` 与 `turn/end` | 本 PR |
 | 3 | 事件映射：用 ZCode `app-server` 协议映射工具调用、流式增量；定义审批策略 | 待做 |
 | 4 | 删除旧内核与旧 UI 入口：先移除运行时 fallback，再处理测试依赖 | 待做 |
 
