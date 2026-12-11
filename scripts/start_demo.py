@@ -405,7 +405,7 @@ def provision_dsh(runtime: Path, python: Path | None = None) -> bool:
         if result.returncode != 0:
             print(
                 f"DSH provisioning exited with code {result.returncode}; "
-                "the agent will fall back to the legacy harness until it succeeds.",
+                "the DSH Web UI stays unavailable until provisioning succeeds.",
                 flush=True,
             )
             return False
@@ -421,7 +421,7 @@ def provision_dsh(runtime: Path, python: Path | None = None) -> bool:
         print(
             "DSH provisioning skipped:",
             str(exc)[:200],
-            "— the agent falls back to the legacy harness.",
+            "— the DSH Web UI stays unavailable.",
             flush=True,
         )
         return False
@@ -939,34 +939,6 @@ def stop_studyui_service(process: subprocess.Popen) -> None:
         process.wait(timeout=10)
 
 
-def start_system(python: Path, runtime: Path, port: int, ready_timeout: float) -> int:
-    url = f"http://127.0.0.1:{port}"
-    log_path = runtime / "logs" / "studyui-server.log"
-    print(
-        f"Starting StudyUI: {url}\nWorkflow canvas: {url}/canvas/\n"
-        f"Logs: {log_path}\nPress Ctrl+C here to stop this demo.",
-        flush=True,
-    )
-    process = None
-    try:
-        process = start_studyui_service(python, runtime, port, ready_timeout)
-        print(f"StudyUI and workflow canvas ready: {url}", flush=True)
-        while process.poll() is None:
-            time.sleep(0.5)
-        if process.returncode:
-            print(
-                "StudyUI stopped unexpectedly; check logs/studyui-server.log",
-                flush=True,
-            )
-        return process.returncode or 0
-    except KeyboardInterrupt:
-        print("Stopping this demo...", flush=True)
-        return 0
-    finally:
-        if process is not None:
-            stop_server(process)
-
-
 def stop_server(process: subprocess.Popen) -> None:
     if process.poll() is not None:
         return
@@ -1385,7 +1357,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--web",
         action="store_true",
-        help="Start the DSH Web UI instead of the legacy StudyUI page",
+        help="Start the DSH Web UI (default; kept for compatibility)",
     )
     parser.add_argument(
         "--no-open",
@@ -1436,21 +1408,6 @@ def main(argv: list[str] | None = None) -> int:
         args.port = int(config["web_port"])
     if args.backend_port == 0 and str(config.get("backend_port", "")).isdigit():
         args.backend_port = int(config["backend_port"])
-    if args.web and not args.setup:
-        return start_web(
-            runtime,
-            python,
-            args.port,
-            args.ready_timeout,
-            backend_port=args.backend_port,
-            check=args.check,
-            open_browser=not args.no_open,
-            workspace_root=Path(config["workspace"]).expanduser() if config.get("workspace") else None,
-        )
-    if args.web:
-        # --setup installs the Python environment first; start the legacy surface
-        # for this run, then the next launch uses DSH Web.
-        args.web = False
     print(
         f"Python: {python}\nRuntime: {runtime}\nStudyUI URL: http://127.0.0.1:{args.port}",
         flush=True,
@@ -1521,7 +1478,16 @@ def main(argv: list[str] | None = None) -> int:
             prepare_runtime(runtime, python)
         initialize_file_workflows(ROOT)
         apply_studyui_canvas_theme(python, runtime)
-        return start_system(python, runtime, args.port, args.ready_timeout)
+        return start_web(
+            runtime,
+            python,
+            args.port,
+            args.ready_timeout,
+            backend_port=args.backend_port,
+            check=False,
+            open_browser=not args.no_open,
+            workspace_root=Path(config["workspace"]).expanduser() if config.get("workspace") else None,
+        )
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         print(f"Demo launcher failed: {exc}")
         return 2

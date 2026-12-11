@@ -34,7 +34,6 @@ def harness(monkeypatch):
         "apply_studyui_canvas_theme",
     ):
         monkeypatch.setattr(demo, name, lambda *a, **k: None)
-    monkeypatch.setattr(demo, "start_system", lambda *a, **k: 0)
     return demo, ports
 
 

@@ -225,6 +225,27 @@ def test_optional_instrument_dependencies_do_not_block_core_demo_check(tmp_path,
     assert not runtime.exists()
 
 
+def test_launcher_boots_dsh_web_by_default(tmp_path, monkeypatch):
+    demo = load_launcher()
+    monkeypatch.setattr(demo, "ROOT", tmp_path)
+    python = demo.venv_python(tmp_path / ".demo-venv")
+    python.parent.mkdir(parents=True)
+    python.touch()
+    monkeypatch.setattr(
+        demo,
+        "probe_environment",
+        lambda *a: {"required_missing": [], "optional_missing": [], "python": "3.10.11"},
+    )
+    monkeypatch.setattr(demo, "prepare_runtime", lambda *a: True)
+    monkeypatch.setattr(demo, "port_available", lambda port: True)
+    monkeypatch.setattr(demo, "initialize_file_workflows", lambda *a: None)
+    monkeypatch.setattr(demo, "apply_studyui_canvas_theme", lambda *a: None)
+    calls = []
+    monkeypatch.setattr(demo, "start_web", lambda *a, **k: calls.append((a, k)) or 0)
+    assert demo.main(["--runtime", str(tmp_path / "runtime")]) == 0
+    assert calls
+
+
 def test_setup_reuses_complete_managed_environment_without_network(tmp_path, monkeypatch):
     demo = load_launcher()
     monkeypatch.setattr(demo, "ROOT", tmp_path)
@@ -241,41 +262,8 @@ def test_setup_reuses_complete_managed_environment_without_network(tmp_path, mon
     monkeypatch.setattr(demo, "port_available", lambda port: True)
     monkeypatch.setattr(demo, "initialize_file_workflows", lambda *a: None)
     monkeypatch.setattr(demo, "apply_studyui_canvas_theme", lambda *a: None)
-    monkeypatch.setattr(demo, "start_system", lambda *a: 0)
+    monkeypatch.setattr(demo, "start_web", lambda *a, **k: 0)
     assert demo.main(["--setup", "--runtime", str(tmp_path / "runtime")]) == 0
-
-
-def test_running_server_wait_remains_interruptible(tmp_path, monkeypatch):
-    demo = load_launcher()
-    (tmp_path / "logs").mkdir()
-
-    class Process:
-        stopped = False
-
-        def poll(self):
-            return 0 if self.stopped else None
-
-        def wait(self, timeout=None):
-            assert self.stopped, "must poll rather than block indefinitely before handling Ctrl+C"
-            return 0
-
-        def send_signal(self, value):
-            self.stopped = True
-
-        def kill(self):
-            self.stopped = True
-
-        def terminate(self):
-            self.stopped = True
-
-    process = Process()
-    monkeypatch.setattr(demo, "start_studyui_service", lambda *a: process)
-    monkeypatch.setattr(demo.time, "sleep", lambda *a: (_ for _ in ()).throw(KeyboardInterrupt()))
-    if os.name != "nt":
-        process.pid = 12345
-        monkeypatch.setattr(demo.os, "killpg", lambda *a: process.kill())
-    assert demo.start_system(Path(sys.executable), tmp_path, 8030, 10) == 0
-    assert process.stopped
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows process-tree shutdown contract")
