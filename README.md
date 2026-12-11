@@ -1,6 +1,6 @@
 # StudyUI
 
-**面向材料科学研究的本地 Agent 工作台、可视化工作流环境和可追溯科研节点库。**
+材料科学研究用的本地 Agent 工作台。
 
 StudyUI 让研究者用自然语言描述研究目标、检查本地数据、检索学术元数据，并在明确授权后让 Agent 规划、创建、修改和运行科研工作流。对话、工作流画布、科研组件、权限审批和运行审计都在同一个本地服务中完成；模型密钥存入系统凭据库，项目数据保留在本机。
 
@@ -14,24 +14,24 @@ StudyUI 让研究者用自然语言描述研究目标、检查本地数据、检
 
 StudyUI 由四部分组成。
 
-界面是 DSH Web 对话和工作流画布。画布展示节点的真实端口和连线，工作流保存为可恢复的 JSON。
+界面是 DSH Web 对话和工作流画布。画布展示节点端口和连线，工作流保存为可恢复的 JSON。
 
-主体是一个只监听回环地址的本地 Python 服务。它负责 Agent 会话、任务、权限档位、一次性审批、调用审计、MCP 工具，以及工作流的存储和版本管理。
+主体是本地 Python 服务，只监听回环地址，负责 Agent 会话、任务、权限档位、一次性审批、调用审计、MCP 工具，以及工作流的存储和版本管理。
 
 执行分两路。Agent 循环默认由 DeepSeek Harness（DSH）官方 Python SDK 执行，DSH 不可用时回退到内置 harness，也可以换成其他循环；同一份技能包已经实测驱动过 DSH、Claude Code、Codex 和 ZCode。工作流由 lfx 运行时执行，节点代码来自仓库登记的 StudyUI 组件。
 
-科研资产包括 70 个登记的材料科学节点、45 条参考资产和按任务自动选择的科研技能包。
+资产包括 70 个登记的材料科学节点、45 条参考资产和按任务自动选择的科研技能包。
 
-它面向“从原始数据到可复核结果”的完整链路：导入数据，检查单位、缺失值、重复和异常，执行确定性科学计算，生成图件与报告，并保留来源、哈希、参数和运行记录。
+数据处理覆盖从导入到报告的完整流程：导入数据，检查单位、缺失值、重复和异常，执行确定性科学计算，生成图件与报告，并保留来源、哈希、参数和运行记录。
 
 ### 核心能力
 
-- **本地优先**：只监听回环地址；工作流、会话、审批和审计数据保存在项目目录，模型密钥不写入 Git 或工作流 JSON。
-- **Agent 可操作画布**：Agent 只能使用组件目录中登记的节点、端口和配置；未知组件或自定义代码不会执行。
-- **可追溯运行**：每个节点保留配置、输入来源、警告、结果和附件；工作流修改有历史版本，删除进入可恢复目录。
-- **科学计算与语言模型分离**：统计和数值计算由确定性节点完成；AI 分析节点只综合获批的上游数据，不自行联网、读文件或执行代码。
-- **无模型也能使用**：工作流画布内置演示数据和参考流程，可在表单中调整参数并直接运行，不需要模型密钥。
-- **可审计的权限**：默认“项目协作”，可切换只读、逐项审批和审核后沙箱 Skill；跨项目、删除、权限提升和模型数据外发需要审批。
+- 服务只监听本机回环地址；工作流、会话、审批和审计数据保存在项目目录，模型密钥不写入 Git 或工作流 JSON。
+- Agent 只能使用组件目录中登记的节点、端口和配置；未知组件和自定义代码不会执行。
+- 每个节点保留配置、输入来源、警告、结果和附件；工作流修改有历史版本，删除项进入可恢复目录。
+- 统计和数值计算由确定性节点完成；AI 分析节点只综合获批的上游数据，不自行联网、读文件或执行代码。
+- 画布内置演示数据和参考流程，可在表单中调整参数并直接运行，不需要模型密钥。
+- 默认权限档位是“项目协作”，可切换只读、逐项审批和审核后沙箱 Skill；跨项目、删除、权限提升和模型数据外发需要审批。
 
 ## 功能展示
 
@@ -45,13 +45,13 @@ StudyUI 由四部分组成。
 
 ![StudyUI 工作流画布](docs/images/studyui-canvas.png)
 
-参考工作流由已登记的导入、分析、绘图和报告节点组成。画布展示真实端口、节点参数和连线；运行结果附带表格、图件和报告。
+参考工作流由导入、分析、绘图和报告节点组成。画布展示端口、节点参数和连线；运行结果附带表格、图件和报告。
 
 ### 原生节点表单
 
 ![材料科学节点表单](docs/images/studyui-node-form.png)
 
-科学节点以原生表单暴露列映射、单位、拟合区间、分组、阈值和输出格式等参数。高级 JSON 仍然可用，但普通使用不要求手写 JSON。
+科学节点用原生表单配置列映射、单位、拟合区间、分组、阈值和输出格式。高级 JSON 仍然可用，普通使用不要求手写 JSON。
 
 ### 质量规则与证据
 
@@ -77,7 +77,11 @@ StudyUI 由四部分组成。
 
 启动器只会在便携目录内创建 `.demo-runtime/` 和 `workflows/`。首次启动不需要联网安装依赖；配置远端模型、在线学术检索或 AI 分析节点调用模型时需要网络。默认端口 `8030`，如被占用可使用 `--port 8036`。
 
-当前免安装包仅提供 **Windows x64**。Linux/macOS 推荐直接从源码一键部署：
+当前免安装包仅提供 **Windows x64**。
+
+### Linux 与 macOS 一键部署
+
+首次安装依赖需要联网：
 
 ```sh
 git clone https://github.com/FDUStudyUI/StudyUI.git
@@ -86,9 +90,9 @@ chmod +x deploy.sh
 ./deploy.sh
 ```
 
-`deploy.sh` 会检查系统；缺少 Python 3.10 时可以用 uv 自动准备到用户目录，然后安装依赖、运行配置引导并启动。Linux x64 预构建包仍由 GitHub Actions 工作流 **Build Linux portable** 生成，但不是必需路径。
+`deploy.sh` 会检查系统，缺少 Python 3.10 时用 uv 自动准备到用户目录，然后安装依赖、运行配置引导并启动。`./deploy.sh init` 只写配置，`./deploy.sh check` 做只读检查；脚本不使用 sudo，配置文件和运行时数据都不进入 Git。
 
-首次运行会生成 `studyui-deploy.conf`（端口、数据目录、镜像等，不含密钥）。默认数据目录是 `~/studyui-data`，工具链是 `~/.local/share/studyui/toolchain`，升级或重装程序不会碰它们；要自包含时把 `state_dir` 改成 `./runtime`。常用命令：
+首次运行会生成 `studyui-deploy.conf`（端口、数据目录、镜像等，不含密钥）。默认数据目录是 `~/studyui-data`，工具链是 `~/.local/share/studyui/toolchain`，升级或重装程序不会改动它们；要自包含时把 `state_dir` 改成 `./runtime`。常用命令：
 
 ```sh
 ./deploy.sh check      # 只检查
@@ -98,20 +102,9 @@ chmod +x deploy.sh
 ./deploy.sh restart    # 重启
 ```
 
-### 从源码运行
+### 从源码手动运行
 
-Linux/macOS 推荐一键部署；首次安装依赖需要联网：
-
-```sh
-git clone https://github.com/FDUStudyUI/StudyUI.git
-cd StudyUI
-chmod +x deploy.sh
-./deploy.sh
-```
-
-`./deploy.sh init` 只写配置，`./deploy.sh check` 做只读检查。没有 Python 3.10 时脚本会自动用 uv 准备；不会使用 sudo。配置文件和运行时数据都不进入 Git。
-
-手动方式（需要 Python 3.10）：
+需要 Python 3.10。
 
 ```powershell
 git clone https://github.com/FDUStudyUI/StudyUI.git
@@ -127,7 +120,7 @@ cd StudyUI
 sh ./start_demo.sh --setup
 ```
 
-Linux 需要 Python 3.10；Ubuntu 22.04 可 `sudo apt install python3.10 python3.10-venv`，24.04+ 可用 `uv python install 3.10` 并设置 `STUDYUI_PYTHON`。不要用 `sudo` 运行启动器，`.demo-venv` 应属于运行 StudyUI 的用户。详见[安装、运行与排障](docs/demo-launcher.md)。
+Ubuntu 22.04 可 `sudo apt install python3.10 python3.10-venv`，24.04+ 可用 `uv python install 3.10` 并设置 `STUDYUI_PYTHON`。不要用 `sudo` 运行启动器，`.demo-venv` 应属于运行 StudyUI 的用户。详见[安装、运行与排障](docs/demo-launcher.md)。
 
 后续启动省略 `--setup`。首次运行建议先执行交互式配置，选择模型、端口、工作区和权限档位；API Key 优先保存到系统凭据库；无桌面 WSL 没有 SecretService 时写入权限 600 的 `~/.config/studyui/studyui.env`：
 
@@ -166,13 +159,13 @@ Agent 在创建或修改工作流前会检查组件目录、端口、数据类�
 
 ## 与 Skills 和 Harness 插件的差别
 
-给 agent 装一套 Skills，或者写一个 Harness 插件，是两种常见的做法。StudyUI 和它们的差别如下。
+给 agent 安装 Skills，或者写 Harness 插件，是两种常见做法。StudyUI 与两者的差别如下。
 
-Skills 是提示词，告诉 agent 该怎么做。它没有执行体，也不留下可复核的记录，一切取决于宿主 agent 和它的环境。
+Skills 是提示词，告诉 agent 该怎么做。它没有执行体，也不留下可复核的记录，结果取决于宿主 agent 及其环境。
 
-Harness 插件把技能和工具接到一个外部 agent 上，比如 Claude Code、Codex 或 ZCode。agent 获得了领域能力，但权限和数据边界按宿主的规则来，也没有本地运行时和产品界面。基准评测里的 studyui_zcode 就是这一类，用来在相同技能包下比较不同循环的能力。
+Harness 插件把技能和工具接到外部 agent 上，例如 Claude Code、Codex 或 ZCode。agent 获得领域能力，但权限和数据边界按宿主的规则执行，也没有本地运行时和产品界面。基准评测中带 ZCode 循环的 StudyUI 变体属于这一类。
 
-StudyUI 同样有技能包和可替换的 agent 循环，但多出四样东西：登记节点之外的代码不会执行；权限档位和一次性审批；每个节点保留来源、参数和运行记录；科学计算由确定性节点完成，不依赖 agent。更换 agent 循环不影响这四样。
+StudyUI 同样有技能包和可替换的 agent 循环，另外还有四项约束：登记节点之外的代码不会执行；权限档位和一次性审批；每个节点保留来源、参数和运行记录；科学计算由确定性节点完成，不依赖 agent。更换 agent 循环不影响这四项。
 
 ## 节点类型与完整清单
 
@@ -346,11 +339,11 @@ XRD、光谱、热分析、力学、SEM/EDS、显微结构和电学。
 | 3YSZ XRD | 仪器头文本导入和候选峰提取 | 无参考谱库时不鉴定物相 |
 | 锂电池循环 | 充/放电分支、SOC—电压图和容量核对 | 单循环不能推断寿命或容量保持率 |
 
-完整参数、预期输出和警告见[五个案例操作说明](docs/demo-five-cases.md)。案例输入位于 `demo_datasets/`，包内 `materials_quality/demos/data/` 是逐字节副本；每次读取都校验 SHA-256。
+完整参数、预期输出和警告见[五个案例操作说明](docs/demo-five-cases.md)。案例输入位于 `demo_datasets/`；包内 `materials_quality/demos/data/` 是逐字节副本，每次读取都会校验 SHA-256。
 
 ## 配置 AI 模型
 
-在 StudyUI 右上角打开设置，进入模型管理，填写配置名称、API 地址、模型名和密钥，保存后可测试连接并切换多个配置。DeepSeek 默认地址为 `https://api.deepseek.com`，模型名可填写 `deepseek-flash`。
+在 StudyUI 右上角打开设置，进入模型管理，填写配置名称、API 地址、模型名和密钥；保存后可测试连接，也可以切换多个配置。DeepSeek 默认地址为 `https://api.deepseek.com`，模型名可填写 `deepseek-flash`。
 
 密钥保存在 Windows Credential Manager 或系统凭据库，不进入工作流 JSON、会话数据库或 Git。远端 API 必须使用 HTTPS；HTTP 仅允许本机回环服务。主 Agent 需要兼容 OpenAI Chat Completions 工具调用接口。思考等级可选跟随服务默认、关闭、低、高、最高；更高等级可能增加耗时和费用。
 
@@ -387,8 +380,8 @@ XRD、光谱、热分析、力学、SEM/EDS、显微结构和电学。
 
 | 项目 | 关系 |
 |---|---|
-| [LFX](https://pypi.org/project/lfx/) | 工作流画布和组件运行时；StudyUI 复用其原生表单、端口和执行模型。 |
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 对话呈现参考：紧凑工具行、逐轮 token 用量、上下文占用和增量渲染；许可见第三方说明。 |
+| [LFX](https://pypi.org/project/lfx/) | 工作流画布和组件运行时；StudyUI 使用其原生表单、端口和执行模型。 |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 对话界面参考：工具行、逐轮 token 用量、上下文占用和增量渲染；许可见第三方说明。 |
 
 ### 核心依赖
 
@@ -430,7 +423,7 @@ StudyUI/
 ├─ start_demo.bat / start_demo.sh       # 启动器
 ├─ scripts/                             # 启动器、便携包构建和 DSH 配置
 ├─ docs/                                # 产品、Harness、安全和演示文档
-│  ├─ history/                          # 历史计划与修复日志
+│  ├─ history/                          # 本地归档，不随仓库发布
 │  └─ spikes/                           # 技术预研
 ├─ demo_datasets/                       # 五个演示的原始数据
 ├─ materials-quality/
