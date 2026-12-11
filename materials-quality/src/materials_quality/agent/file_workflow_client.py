@@ -81,7 +81,10 @@ class FileWorkflowClient:
             raise ValueError("Read the workflow before updating it")
         if str(flow.get("id")) != str(flow_id):
             raise ValueError("Workflow ID cannot be changed")
-        flow = self._validate_flow(flow)
+        from .protocol_state import invalidate_changed_protocol
+
+        previous, _ = self.store.read(str(flow_id))
+        flow = invalidate_changed_protocol(previous, self._validate_flow(flow))
         revisions.pop(str(flow_id), None)
         self.store.save(flow, expected_revision=revision)
         return flow

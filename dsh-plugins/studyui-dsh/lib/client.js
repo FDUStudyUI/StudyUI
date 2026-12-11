@@ -86,19 +86,74 @@ window.__ModuleLoader__.load({
           const current = ctx.uiSession?.adapter?.current?.value?.key;
           if (current) return current;
         } catch (_) {
-          /* fall through to the session list */
-        }
-        try {
-          const byId = ctx.sessions.list.getSnapshot().byId || {};
-          const entries = Object.values(byId).sort((left, right) =>
-            String(right.updatedAt || right.createdAt || '').localeCompare(
-              String(left.updatedAt || left.createdAt || ''),
-            ),
-          );
-          return entries[0]?.id;
-        } catch (_) {
           return undefined;
         }
+        return undefined;
+      };
+
+      // Share the existing native approval object with non-chat views. Navigating
+      // away to the chat would unmount the canvas and cancel its HTTP request.
+      const NativeApproval = ({ sessionId = currentSessionId() }) => {
+        const status = react.useSyncExternalStore(
+          ctx.uiSession.sessionStatus.subscribe,
+          ctx.uiSession.sessionStatus.getSnapshot,
+        );
+        const [submitted, setSubmitted] = react.useState('');
+        const [failure, setFailure] = react.useState('');
+        const approval = status.get(sessionId)?.pendingInteraction;
+        if (approval?.kind !== 'approval') return null;
+        const answer = async (decision) => {
+          if (!approval.answerable || submitted === approval.key) return;
+          setSubmitted(approval.key);
+          setFailure('');
+          try {
+            await approval.answer(decision);
+          } catch (error) {
+            setSubmitted('');
+            setFailure(error.message);
+          }
+        };
+        return h(
+          'section',
+          {
+            role: 'region',
+            'aria-label': '当前操作审批',
+            style: {
+              padding: '10px 14px',
+              border: '1px solid #b88b32',
+              borderRadius: 8,
+              margin: '8px 12px',
+              flexShrink: 0,
+              maxHeight: 200,
+              overflow: 'auto',
+            },
+          },
+          h('strong', null, '等待审批'),
+          h('p', { style: { margin: '6px 0', fontSize: 13 } }, approval.reason || approval.toolName),
+          failure ? h('p', { role: 'alert' }, failure) : null,
+          ...[
+            ['rejected', '拒绝'],
+            ['allowed-once', '允许一次'],
+          ].map(([decision, label]) =>
+            h(
+              'button',
+              {
+                key: decision,
+                type: 'button',
+                disabled: !approval.answerable || submitted === approval.key,
+                onClick: () => void answer(decision),
+                style: {
+                  marginRight: 10,
+                  padding: '5px 12px',
+                  border: '1px solid currentColor',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                },
+              },
+              label,
+            ),
+          ),
+        );
       };
 
       const sendPrompt = async (text, frame) => {
@@ -107,7 +162,7 @@ window.__ModuleLoader__.load({
         }
         const sessionId = currentSessionId();
         if (!sessionId) {
-          const message = '请先创建一个 DSH 会话，然后再执行。';
+          const message = '请先创建一个 会话，然后再执行。';
           notifyCanvas(frame, message);
           return { ok: false, message };
         }
@@ -119,11 +174,11 @@ window.__ModuleLoader__.load({
           face = undefined;
         }
         if (!face) {
-          const message = '当前 DSH 会话尚未就绪，请打开该会话后再试。';
+          const message = '当前 会话尚未就绪，请打开该会话后再试。';
           notifyCanvas(frame, message);
           return { ok: false, message };
         }
-        const message = '已发送到 DSH 会话，请在对话中确认审批并查看结果。';
+        const message = '已发送到 会话，请在对话中确认审批并查看结果。';
         notifyCanvas(frame, message);
         try {
           const result = await face.prompt([{ type: 'text', text }], 'queue');
@@ -145,8 +200,13 @@ window.__ModuleLoader__.load({
         return sendPrompt(`请运行我的工作流${label}，完成后把结果和产物告诉我。`, frame);
       };
 
-      const MATERIAL_PROJECT_KEY = 'studyui.material.project_id';
-      const MATERIAL_SESSION_KEY = 'studyui.material.session_id';
+      // Material requests share the active kernel session; no shadow Python chat.
+      const fetch = (url, options = {}) => {
+        const headers = new Headers(options.headers);
+        const sessionId = currentSessionId();
+        if (sessionId) headers.set('X-StudyUI-Session', sessionId);
+        return window.fetch(url, { ...options, headers });
+      };
 
       const parseJsonBody = async (response) => {
         const text = await response.text();
@@ -175,54 +235,9 @@ window.__ModuleLoader__.load({
         }).then(parseJsonBody);
 
       const ensureMaterialSession = async () => {
-        const load = async () => {
-          let projectId = localStorage.getItem(MATERIAL_PROJECT_KEY) || '';
-          let sessionId = localStorage.getItem(MATERIAL_SESSION_KEY) || '';
-          const [projects, sessions] = await Promise.all([
-            requestJson('/studyui/api/projects'),
-            requestJson('/studyui/api/sessions'),
-          ]);
-          const projectList = Array.isArray(projects) ? projects : projects?.projects || [];
-          const sessionList = Array.isArray(sessions) ? sessions : sessions?.sessions || [];
-          if (sessionId) {
-            const existing = sessionList.find((row) => row.id === sessionId);
-            if (existing) {
-              if (existing.project_id) {
-                projectId = existing.project_id;
-                localStorage.setItem(MATERIAL_PROJECT_KEY, projectId);
-              }
-              return sessionId;
-            }
-          }
-          if (!projectId || !projectList.some((row) => row.id === projectId)) {
-            const project = await requestJson('/studyui/api/projects', {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ title: '材料分析', description: '材料任务与方法协议' }),
-            });
-            projectId = project.id;
-            localStorage.setItem(MATERIAL_PROJECT_KEY, projectId);
-          }
-          const session = await requestJson('/studyui/api/sessions', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ title: '材料工作流', project_id: projectId, workspace_id: null }),
-          });
-          sessionId = session.id;
-          localStorage.setItem(MATERIAL_SESSION_KEY, sessionId);
-          return sessionId;
-        };
-        try {
-          return await load();
-        } catch (error) {
-          localStorage.removeItem(MATERIAL_PROJECT_KEY);
-          localStorage.removeItem(MATERIAL_SESSION_KEY);
-          try {
-            return await load();
-          } catch (_) {
-            throw error;
-          }
-        }
+        const sessionId = currentSessionId();
+        if (!sessionId) throw new Error('请先创建或打开一个会话，再选择材料任务。');
+        return sessionId;
       };
 
       const MODAL_STYLE = {
@@ -453,6 +468,7 @@ window.__ModuleLoader__.load({
         const jobLabels = {
           queued: '排队中',
           running: '运行中',
+          cancelling: '取消中',
           completed: '已完成',
           failed: '失败',
           cancelled: '已取消',
@@ -554,7 +570,7 @@ window.__ModuleLoader__.load({
           if (!selected) return;
           beginLoad();
           if (frame.current)
-            frame.current.src = `/studyui/canvas/flow/${selected}?studyui_host=dsh&reload=${Date.now()}`;
+            frame.current.src = `/studyui/canvas/flow/${selected}?studyui_host=studyui&studyui_session_id=${encodeURIComponent(currentSessionId() || '')}&reload=${Date.now()}`;
         };
         const onFrameLoad = () => {
           const check = () => {
@@ -625,7 +641,7 @@ window.__ModuleLoader__.load({
         const startDirectRun = async () => {
           if (!selected || directBusy) return;
           setDirectBusy(true);
-          setStatus('');
+          setStatus('正在请求运行权限；请在当前页面的审批卡片确认，确认后自动入队。');
           setShowDetails(false);
           try {
             const response = await fetch(`/studyui/api/workflows/${selected}/run`, {
@@ -633,7 +649,6 @@ window.__ModuleLoader__.load({
               headers: { 'content-type': 'application/json', accept: 'application/json' },
               body: JSON.stringify({
                 name: selectedFlow?.name || '',
-                external_data_approved: true,
               }),
             });
             const data = await response.json().catch(() => null);
@@ -835,6 +850,7 @@ window.__ModuleLoader__.load({
                 '交给 Agent',
               ),
             ),
+            h(NativeApproval),
             terminal
               ? h(
                   'div',
@@ -888,7 +904,7 @@ window.__ModuleLoader__.load({
               { style: { flex: '1 1 auto', minHeight: 0 } },
               h('iframe', {
                 ref: frame,
-                src: `/studyui/canvas/flow/${selected}?studyui_host=dsh`,
+                src: `/studyui/canvas/flow/${selected}?studyui_host=studyui&studyui_session_id=${encodeURIComponent(currentSessionId() || '')}`,
                 title: '工作流画布',
                 onLoad: onFrameLoad,
                 style: { border: 0, width: '100%', height: '100%', display: 'block' },
@@ -899,6 +915,7 @@ window.__ModuleLoader__.load({
         return h(
           'div',
           { style: pageStyle },
+          h(NativeApproval),
           h(
             'div',
             { style: headerRow },
@@ -957,7 +974,7 @@ window.__ModuleLoader__.load({
                   'span',
                   { style: { fontSize: '12px', color: colors.muted, marginTop: '2px' } },
                   `${projectName(flow.folder_id)}${
-                    flow.updated_at ? ' · ' + flow.updated_at.slice(0, 16).replace('T', ' ') : ''
+                    flow.updated_at ? ' · ' + new Date(flow.updated_at).toLocaleString() : ''
                   }`,
                 ),
               ),
@@ -1352,6 +1369,7 @@ window.__ModuleLoader__.load({
           h(
             'form',
             { onSubmit: runCheck },
+            h(NativeApproval, { sessionId }),
             h(
               'p',
               { style: { ...MODAL_STYLE.note, margin: '0 0 12px' } },
@@ -2051,7 +2069,7 @@ window.__ModuleLoader__.load({
             : date.toLocaleString([], { hour: '2-digit', minute: '2-digit' });
         };
         const sanitizeFilename = (value) =>
-          String(value || 'DSH 会话')
+          String(value || '会话')
             .replace(/[/\\?%*:|"<>]/g, '_')
             .slice(0, 80);
         const downloadMarkdown = (name, text) => {
@@ -2071,7 +2089,7 @@ window.__ModuleLoader__.load({
           try {
             const sessionId = currentSessionId();
             if (!sessionId) {
-              setStatus({ text: '请先打开一个 DSH 会话后再导出简报。', ok: false });
+              setStatus({ text: '请先打开一个 会话后再导出简报。', ok: false });
               return;
             }
             let row;
@@ -2080,7 +2098,7 @@ window.__ModuleLoader__.load({
             } catch (_) {
               row = undefined;
             }
-            const title = row?.title || row?.displayTitle || 'DSH 会话';
+            const title = row?.title || row?.displayTitle || '会话';
             const now = new Date().toLocaleString('zh-CN');
             let binding;
             try {
@@ -2131,7 +2149,7 @@ window.__ModuleLoader__.load({
                     )
                     .join('\n')
                 : '暂无已加载的对话消息。\n';
-              const markdown = `# StudyUI 材料科研简报 · ${title}\n\n> **DSH 会话**: ${sessionId}  \n> **生成时间**: ${now}  \n> **消息范围**: ${messages.length} 条已加载消息${partial}\n\n---\n\n## 核心研究对话\n\n${body}\n---\n*由 StudyUI · DSH 插件生成*\n`;
+              const markdown = `# StudyUI 材料科研简报 · ${title}\n\n> **会话**: ${sessionId}  \n> **生成时间**: ${now}  \n> **消息范围**: ${messages.length} 条已加载消息${partial}\n\n---\n\n## 核心研究对话\n\n${body}\n---\n*由 StudyUI · DSH 插件生成*\n`;
               downloadMarkdown(`StudyUI_简报_${sanitizeFilename(title)}.md`, markdown);
               setStatus({ text: `简报已导出（${messages.length} 条已加载消息）。`, ok: true });
               return;
@@ -2160,10 +2178,10 @@ window.__ModuleLoader__.load({
                   .map((flow) => `- ${flow.name || flow.id}${flow.updated_at ? ' · ' + flow.updated_at : ''}`)
                   .join('\n')
               : '暂无工作流。';
-            const markdown = `# StudyUI 材料科研简报 · ${title}\n\n> **DSH 会话**: ${sessionId}  \n> **生成时间**: ${now}  \n> **说明**: 当前 DSH 客户端尚未加载该会话历史，以下内容来自侧车材料流程与运行记录。\n\n---\n\n## 运行记录\n\n${jobLines}\n\n## 工作流\n\n${flowLines}\n\n---\n*由 StudyUI · DSH 插件生成*\n`;
+            const markdown = `# StudyUI 材料科研简报 · ${title}\n\n> **会话**: ${sessionId}  \n> **生成时间**: ${now}  \n> **说明**: 当前 DSH 客户端尚未加载该会话历史，以下内容来自侧车材料流程与运行记录。\n\n---\n\n## 运行记录\n\n${jobLines}\n\n## 工作流\n\n${flowLines}\n\n---\n*由 StudyUI · DSH 插件生成*\n`;
             downloadMarkdown(`StudyUI_简报_${sanitizeFilename(title)}.md`, markdown);
             setStatus({
-              text: '当前 DSH 会话历史尚未在客户端加载，已改用侧车材料流程与运行记录生成简报。打开该会话后再导出可包含完整对话。',
+              text: '当前 会话历史尚未在客户端加载，已改用侧车材料流程与运行记录生成简报。打开该会话后再导出可包含完整对话。',
               ok: false,
             });
           } catch (failure) {
@@ -2360,7 +2378,7 @@ window.__ModuleLoader__.load({
                 h(
                   'p',
                   { style: subtitleStyle },
-                  '确定性材料分析任务与五个示例数据集；点击后交给当前 DSH 会话，由 Agent 补齐输入并调用 MCP 执行。',
+                  '确定性材料分析任务与五个示例数据集；点击后交给当前 会话，由 Agent 补齐输入并调用 MCP 执行。',
                 ),
               ),
               h(
@@ -2467,7 +2485,7 @@ window.__ModuleLoader__.load({
                             onClick: () => void handoff(task, card),
                             style: { ...runButton, opacity: busy ? 0.5 : 1 },
                           },
-                          busy === card.id ? '发送中…' : '交给 DSH',
+                          busy === card.id ? '发送中…' : '开始分析',
                         ),
                       ),
                       h('div', { style: objectiveStyle }, card.objective),
@@ -2558,7 +2576,7 @@ window.__ModuleLoader__.load({
             h(
               'p',
               { style: footerNote },
-              '点击任务或示例后，Agent 会在当前 DSH 会话中补齐输入、调用 MCP 工具并返回结果。需要选列、填单位、检查方法或生成流程时，使用上方“材料参数表单”；人工确认在 DSH 原生审批界面完成。',
+              '点击任务或示例后，Agent 会在当前 会话中补齐输入、调用 MCP 工具并返回结果。需要选列、填单位、检查方法或生成流程时，使用上方“材料参数表单”；人工确认在 DSH 原生审批界面完成。',
             ),
           ),
           h(MaterialTaskDialog, {
@@ -2571,6 +2589,144 @@ window.__ModuleLoader__.load({
           }),
         );
       };
+
+      const KernelModelsPanel = () => {
+        const [models, setModels] = react.useState([]);
+        const [status, setStatus] = react.useState('正在读取模型设置…');
+        const [busy, setBusy] = react.useState(false);
+        const [loaded, setLoaded] = react.useState(false);
+        react.useEffect(() => {
+          requestJson('/studyui/kernel/models')
+            .then((data) => {
+              setModels(data.models);
+              setStatus('');
+              setLoaded(true);
+            })
+            .catch((error) => setStatus(error.message));
+        }, []);
+        const update = (index, key, value) =>
+          setModels((rows) => rows.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
+        const field = (row, index, key, label, type = 'text', placeholder = '') =>
+          h(
+            'label',
+            { key, style: { display: 'grid', gap: 6, marginBottom: 12 } },
+            label,
+            h('input', {
+              type,
+              value: row[key] || '',
+              placeholder,
+              autoComplete: key === 'apiKey' ? 'new-password' : 'off',
+              onChange: (event) => update(index, key, event.target.value),
+              style: {
+                padding: '9px 12px',
+                border: '1px solid #8886',
+                borderRadius: 7,
+                background: 'transparent',
+                color: 'inherit',
+              },
+            }),
+          );
+        const save = async () => {
+          setBusy(true);
+          setStatus('正在保存…');
+          try {
+            await requestJson('/studyui/kernel/models', {
+              method: 'PUT',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ models }),
+            });
+            const data = await requestJson('/studyui/kernel/models');
+            setModels(data.models);
+            setStatus('已保存。在对话输入框旁选择模型即可使用。');
+          } catch (error) {
+            setStatus(error.message);
+          } finally {
+            setBusy(false);
+          }
+        };
+        return h(
+          'section',
+          { style: { maxWidth: 760, padding: 24, margin: '0 auto' } },
+          h('h2', null, '模型设置'),
+          h('p', null, '添加模型服务地址和密钥。现有会话、工作流与材料数据会保留。'),
+          ...models.map((row, index) =>
+            h(
+              'fieldset',
+              {
+                key: index,
+                style: { padding: 18, border: '1px solid #8886', borderRadius: 10, marginBottom: 16 },
+              },
+              h('legend', null, row.name || `模型 ${index + 1}`),
+              field(row, index, 'name', '显示名称', 'text', '如：DeepSeek'),
+              field(row, index, 'providerId', '服务名称', 'text', '如：deepseek'),
+              field(row, index, 'modelId', '模型 ID', 'text', '如：deepseek-chat'),
+              field(row, index, 'baseUrl', 'API 地址', 'url', 'https://api.deepseek.com'),
+              field(
+                row,
+                index,
+                'apiKey',
+                'API 密钥',
+                'password',
+                row.hasApiKey ? '已保存；留空保持原密钥' : '输入服务商提供的密钥',
+              ),
+              h(
+                'label',
+                null,
+                '接口格式 ',
+                h(
+                  'select',
+                  {
+                    value: row.apiFormat || 'openai-chat-completions',
+                    onChange: (e) => update(index, 'apiFormat', e.target.value),
+                  },
+                  h('option', { value: 'openai-chat-completions' }, 'OpenAI 兼容接口'),
+                  h('option', { value: 'anthropic-messages' }, 'Anthropic Messages'),
+                ),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  onClick: () => setModels((rows) => rows.filter((_, i) => i !== index)),
+                  style: { marginLeft: 18 },
+                },
+                '移除',
+              ),
+            ),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              disabled: !loaded || busy,
+              onClick: () =>
+                setModels((rows) => [
+                  ...rows,
+                  { providerId: '', modelId: '', baseUrl: '', apiFormat: 'openai-chat-completions' },
+                ]),
+            },
+            '添加模型',
+          ),
+          h(
+            'button',
+            { type: 'button', disabled: busy || !loaded, onClick: save, style: { marginLeft: 12 } },
+            busy ? '保存中…' : '保存设置',
+          ),
+          h('p', { role: 'status', 'aria-live': 'polite' }, status),
+        );
+      };
+      ctx.slots.inject('settings.section', () =>
+        ctx.slots.register(
+          { name: 'settings.section', id: 'models', order: 10, label: () => '模型' },
+          KernelModelsPanel,
+        ),
+      );
+      import('/studyui/modules/kernel-mcp-panel.js')
+        .then(({ registerKernelMcpPanel }) => registerKernelMcpPanel({ ctx, react, h, requestJson }))
+        .catch((error) => console.error('MCP settings failed to load', error));
+      import('/studyui/modules/kernel-runtime-panel.js')
+        .then(({ registerKernelRuntimePanel }) => registerKernelRuntimePanel({ ctx, react, h, requestJson }))
+        .catch((error) => console.error('Execution settings failed to load', error));
 
       ctx.slots.inject(`sidebar.brand.mark`, () =>
         ctx.slots.register({ name: `sidebar.brand.mark`, id: `studyui-brand-mark` }, Mark),

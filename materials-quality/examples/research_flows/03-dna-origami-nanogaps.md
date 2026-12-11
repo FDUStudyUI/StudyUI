@@ -33,17 +33,18 @@ Each source file contains 1,600 wavelength rows. The workflow clips the spectra 
 6. Run `SeriesDynamics` on the four condition-level time series.
 7. Generate spectral-band, primary-area box, and time-scatter figures, plus feature CSV files and an HTML report.
 
-The workflow deliberately leaves bootstrap and inferential significance testing disabled. The source package provides six analyzed curves per condition, but the package does not establish that these are independent biological replicates for a significance claim.
+The workflow deliberately leaves bootstrap and inferential significance testing disabled. The source package provides six analyzed curves per condition, but the package does not establish that these are independent experimental units for a significance claim.
 
 ## Run
 
-From the repository root on Windows:
+From the repository root inside Linux / WSL 2:
 
-```powershell
-.\start_demo.bat --setup
-.\start_demo.bat
+```sh
+./deploy.sh
 ```
 
-The launcher preloads this flow together with the existing demo flows. Open the printed local URL, select **DNA origami scaffolded single dyes in nanogaps**, and run the graph from the final report node.
+Open the printed local URL in the browser. On Windows, use WSL mirrored networking; no manual IP or port mapping is needed. See the [deployment guide](../../../docs/linux-deployment.md).
 
-The run produces an HTML report, spectral and temporal feature CSV files, and publication-style PNG/PDF/SVG/TIFF figures in the runtime temporary output directory.
+Select **DNA origami scaffolded single dyes in nanogaps** in the workflow panel, or import [the workflow JSON](03-dna-origami-nanogaps.json) into the canvas. Run the graph from its final report node. This deterministic workflow does not require an external model or separately installed Agent skills.
+
+The run produces an HTML report, spectral and temporal feature CSV files, and publication-style PNG/PDF/SVG/TIFF figures. Direct canvas execution exposes the node output paths. Runs submitted through the material service retain declared artifacts and provide session-scoped download links; see [material-service storage](../../../docs/material-service.md).

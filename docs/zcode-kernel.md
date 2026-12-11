@@ -1,84 +1,62 @@
-# ZCode 内核替换：进度、问题与目标
+# ZCode 内核与 WebUI
 
-## 目标
+StudyUI 使用 ZCode 原生内核运行 Agent，保留 DSH 的浏览器界面和 Cordis 插件宿主。材料计算由 Python 和 lfx 执行。ZCode 直接在 Node 进程内运行，不需要它的客户端，也不作为模型 provider。
 
-把 StudyUI 的 agent 循环（`dsh-agent-loop` 提供的 `agentLoop` 服务）替换为 ZCode 驱动的循环。DSH 只保留前端、cordis 插件系统、会话记录、工作区、审批和事件流；ZCode 负责执行。
+## 职责与数据
 
-明确不采用"LLM provider 借壳"路线：把 ZCode 注册成模型 provider 会让每轮对话启动一个 ZCode 进程，概念错位，工具执行与审批仍不在 DSH 的治理范围内。
-
-## 当前进度
-
-### 已完成
-
-| 阶段 | 内容 | 验证 |
-|---|---|---|
-| 1 | 插件骨架：注册 `agentLoop` 服务、ZCode CLI 客户端（解析回复/会话/token 用量、超时终止）、单元测试 | `node --test` 9/9 |
-| 2 | 单会话 MVP：`createAgent`/`resume` 准备并发布会话与 agent；`user/message` 事件驱动 ZCode turn，写 `assistant/message` 和 `turn/end` | DSH headless：`turn_start → text "ZCODE_OK" → turn_end completed` |
-| 调研 | ZCode `app-server` 协议确认可用：`session/create`、`session/resume`、`session/send`、`session/events`、`session/stop`、`session/setModel`、`session/setThoughtLevel` 等方法齐全，可做事件流映射 | 协议探测 |
-
-### 已否决
-
-- **LLM provider 借壳**（曾尝试 `zcode-llm-adapter`）：官方运行时完整、WebUI 功能正常，但把 ZCode 当模型使用，概念错位；实测还出现 405（旧网关路由）与 `UNSUPPORTED_REASONING_EFFORT` 等适配问题。不作为方向，代码未提交。
-
-## 当前问题（WebUI 功能瘫痪的根因）
-
-在 WSL 实测中，禁用官方 `agent-loop` 并启用 ZCode 插件后，新建工作区等功能失效。逐项原因：
-
-1. **会话投影缺失**：官方循环在 `Service.init` 注册 `modelSelection` 与 `inbox` 投影，插件未注册，模型选择/待处理消息面板无数据。
-2. **Agent 对象不完整**：目前只有 `id`、`session`、`followup`、`whenIdle`；官方 Agent 还带 `options`、活动状态、dispatch 等，工作区/会话状态/权限 UI 依赖这些属性。
-3. **会话活动标记缺失**：workspace 的会话活动（`turn` 类型）由官方循环在 turn 期间维护，插件未标记。
-4. **工作区集成缺失**：workspace 服务依赖 agent/session 生命周期事件，插件只发了最小事件。
-5. **审批/权限缺失**：ZCode 以 yolo 模式运行，没有 DSH 的一次性审批卡片与拒绝路径。
-6. **工具行与流式输出缺失**：ZCode 内部工具不可见；需要 `app-server` 协议映射为 DSH 的 `tool/call`、`tool/result`、`assistant-stream` 事件。
-7. **持久化与恢复**：`resume` 未回放已持久化的历史。
-8. **依赖解析**：插件 `import '@deepseek-ai/dsh-*'` 需要 profile 提供合并的依赖树（运行时 `cordis` 在顶层，`dsh-llm` 等在 `dsh-base` 嵌套，当前需手工链接）。
-
-## 目标与验收
-
-ZCode 内核要"彻底可用"，验收标准是 DSH Web 的现有功能逐项恢复：
-
-- 新建工作区、会话列表、模型选择、任务、审批、画布入口正常
-- 对话由 ZCode 执行，回复写入会话事件
-- 工具调用以 DSH 事件呈现（阶段 3b）
-- 未实现项在 UI/文档中明确说明，不假装完成
-
-## 阶段计划
-
-| 阶段 | 内容 |
+| 内容 | 权威来源 |
 |---|---|
-| 3a | 补齐运行时契约：注册 `modelSelection`/`inbox` 投影；补 `agent.options`、活动标记、dispatch；接入 workspace 生命周期 |
-| 3b | 用 ZCode `app-server` 协议映射工具调用、流式增量、会话事件 |
-| 3c | 定义审批语义（DSH 审批卡片或明确记录为不支持） |
-| 4 | 清理旧 Python 内核的运行时 fallback 与旧 UI 入口 |
+| 会话、消息、模型轮次、工具执行 | 原生 ZCodeApp 与 SQLite 存储 |
+| 权限、审批、中断、上下文压缩 | 原生内核和 permission broker |
+| 消息卡片、模型菜单、工具行、用量 | 原生事件的 WebUI 投影 |
+| 文件变化、终端、后台任务、定时任务 | 原生服务与 UI 适配层 |
+| 材料方法、工作流、科学节点 | Python 材料服务与 lfx |
+| 模型配置 | 原生 registry，运行目录 zcode/models.json（权限 600） |
 
-## 启用方式（profile）
+`zcode/storage/` 保存原生会话、事件与附件；`webui-home/` 保存界面配置和展示缓存。科研工作区与运行状态分开。Python 通过内部鉴权接口读取原生会话与项目归属，不再维护聊天循环或独立审批队列。
 
-```yaml
-- id: agent-loop
-  disabled: true
-- insert:
-    - id: zcode-agent-loop
-      name: zcode-agent-loop
-      config:
-        bin: <node>
-        binArgs: [<zcode.cjs>]
-        env: { ... ZCode provider 环境 ... }
-        timeoutMs: 300000
-        model: deepseek-v4.1-flash
+## 代码入口
+
+- `dsh-plugins/zcode-agent-loop/lib/kernel-manager.js`：原生应用、会话、事件与工具入口。
+- `ui-agent.js`、`ui-projection.js`、`ui-persistence.js`：消息、流式显示、历史和恢复。
+- `ui-controls.js`、`ui-user-questions.js`：模型、模式、审批、用户问题与上下文控制。
+- `ui-terminal.js`、`ui-jobs.js`、`ui-schedule.js`：终端、后台和定时任务。
+- `ui-workspace.js`、`ui-mcp.js`：工作目录、文件变化和 MCP 管理。
+- `host-api.js`：健康检查、模型配置、内部会话接口。
+- `materials-quality/src/materials_quality/agent/dsh_web.py`：装配 UI 插件及原生内核。
+- `materials_service.py`、`mcp_server.py`：材料业务与科学工具。
+
+文件名中的 dsh 表示界面集成。运行配置不加载旧 DSH Agent 循环、工具执行器、权限执行器或 Python Harness。
+
+## 部署
+
+支持 Linux / WSL 2。Windows 浏览器通过 WSL 镜像网络访问 localhost，无需手工映射。见 [部署说明](linux-deployment.md)。
+
+```sh
+./deploy.sh
+./deploy.sh check
 ```
 
-回退：删除补丁块，重新启用 `agent-loop`。
+安装固定 ZCode 源码 revision 和 Node 工具链，构建可导入模块。`kernel-manifest.json` 记录源码 SHA、模块 SHA-256 和工具链版本。正常启动复用健康的安装。
 
-## 如何判断当前内核
+WebUI 固定版本由 `scripts/patch_webui_async.mjs` 精确适配异步控制器；版本或目标片段不匹配时安装失败，升级时重新检查接口。
 
-| 方法 | DSH 内核 | ZCode 内核 |
-|---|---|---|
-| profile 配置 | 无 `zcode-agent-loop` | 有 `agent-loop disabled` + `zcode-agent-loop` |
-| 进程 | 无 `zcode.cjs` | turn 期间有 `zcode.cjs` 子进程 |
-| 界面 | 有工具行/审批/流式 | 当前只有最终回复（阶段 3b 前） |
+## 验证方法
 
-## 风险
+1. 材料计算测试检查数值、方法约束、单位、来源和工作流结果，不代表 Agent 建流成功率。
+2. 原生内核集成测试加载真实 ZCode 模块，通过可控 HTTP 模型响应检查工具、审批、取消、恢复及 UI 契约。
+3. 真实模型和浏览器验收实际点击控件、执行材料任务，记录模型、输入与结果；模拟响应不能替代这层验证。
 
-- 契约与 DSH 版本绑定，需要跟随升级。
-- ZCode `app-server` 协议没有正式文档，事件 schema 需要逆向与实测。
-- 工作量按周计，3a 是恢复 WebUI 功能的必要前提。
+内核测试需设置 `STUDYUI_ZCODE_MANIFEST`、`STUDYUI_UI_MODULE_ROOT`，定时测试另需 `STUDYUI_ZCODE_ROOT`。没有提供真实内核而跳过的测试不能计为通过。
+
+```sh
+node --test --test-concurrency=2 dsh-plugins/zcode-agent-loop/test/*.test.js
+cd materials-quality
+python -m pytest -q
+```
+
+## 兼容性
+
+升级不要求删除旧工作流和运行目录。原 Python Harness 聊天数据库保留原样；新会话使用原生 ZCode 存储，不把旧聊天伪装成原生历史。工作流作为独立资产继续使用。
+
+材料工作流只能执行登记节点；原生 Agent 另有文件与终端能力，受 ZCode 权限模式控制。适配层仅提供原生内核支持的模式和操作。历史评测成绩不能作为迁移后的成绩。

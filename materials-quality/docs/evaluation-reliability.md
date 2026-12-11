@@ -1,6 +1,6 @@
 # 独立解析光谱与试验设计评测
 
-适用版本：0.7.0。评测直接执行科学函数，真值来自独立生成参数或闭式统计公式。使用方法见[科研可靠性说明](research-reliability.md)，界面演示见[可靠性流程](../examples/reliability_flows/README.md)。
+本文保存 0.7.0 的科学数值评测定义与历史运行。当前版本继续复用这些独立科学参照；聊天与建流的原生 ZCode 评测另见[执行评测](harness-evaluation.md)。评测直接执行科学函数，真值来自独立生成参数或闭式统计公式。使用方法见[科研可靠性说明](research-reliability.md)，界面演示见[可靠性流程](../examples/reliability_flows/README.md)。
 
 ## 解析光谱：冻结任务、规则与分母
 
@@ -60,7 +60,7 @@
 
 在组件包根目录及其已配置环境运行，输出目录必须尚不存在：
 
-```powershell
+```bash
 python -m scripts.evaluate_reliability --output artifacts/analytic-001
 python -m scripts.evaluate_reliability --split holdout --output artifacts/analytic-holdout-001
 python -m scripts.evaluate_design --output artifacts/design-001

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import inspect
 import io
 import json
 import math
@@ -14,6 +15,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Header, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
+from .http_execution import run_with_browser_lifetime
 from .node_layout import compact_flow_templates
 from .workflow_executor import FileWorkflowExecutor
 from .workflow_files import WorkflowConflictError, WorkflowFileStore
@@ -134,11 +136,15 @@ def create_workflow_router(
 
     executor = FileWorkflowExecutor(store, validator=validate)
 
-    def authorize(project_id, action, *, task_authorized=True):
+    async def authorize(request, project_id, action, *, task_authorized=True):
         if permission_store is None:
             return
-        decision = permission_store.authorize(
-            project_id=project_id, action=action, task_authorized=task_authorized
+        decision = await run_with_browser_lifetime(
+            request,
+            permission_store.authorize,
+            project_id=project_id,
+            action=action,
+            task_authorized=task_authorized,
         )
         if not decision["allowed"]:
             detail = decision.get("reason") or (
@@ -148,6 +154,10 @@ def create_workflow_router(
             )
             raise HTTPException(status_code=403, detail=detail)
 
+    async def checked_project(project_id):
+        checker = getattr(permission_store, "check_project", None)
+        return await run_in_threadpool(checker, project_id) if checker else project_id
+
     async def existing_flow(flow_id):
         try:
             return (await run_in_threadpool(store.read, str(flow_id)))[0]
@@ -155,6 +165,7 @@ def create_workflow_router(
             raise HTTPException(status_code=404, detail="Workflow not found") from None
 
     def public(flow, revision):
+        flow = copy.deepcopy(flow)
         compact_flow_templates(flow)
         return {**_canvas_visible_flow(flow), "version_token": revision, "user_id": None}
 
@@ -195,7 +206,7 @@ def create_workflow_router(
     async def upload_flows(request: Request, folder_id: str | None = None):
         form = await request.form()
         folder_id = folder_id or form.get("folder_id")
-        authorize(folder_id, "workflow.create")
+        folder_id = await checked_project(folder_id)
         # Parse and validate every candidate before the first write: a rejected
         # member of a multi-flow upload must not leave earlier flows behind.
         prepared = []
@@ -223,6 +234,7 @@ def create_workflow_router(
                 prepared.append(candidate)
         if not prepared:
             raise HTTPException(422, "No workflow file supplied")
+        await authorize(request, folder_id, "workflow.create")
         uploaded = []
         saved_ids = []
         try:
@@ -244,11 +256,14 @@ def create_workflow_router(
             raise HTTPException(422, "Workflow IDs are required")
         try:
             ids = list(dict.fromkeys(str(uuid.UUID(str(value))) for value in ids))
+            revisions = {}
             for flow_id in ids:
-                flow = await existing_flow(flow_id)
-                authorize(flow.get("folder_id"), "workflow.edit")
+                flow, revisions[flow_id] = await run_in_threadpool(store.read, flow_id)
+                await authorize(request, flow.get("folder_id"), "workflow.delete")
             for flow_id in ids:
-                await run_in_threadpool(store.delete, flow_id)
+                await run_in_threadpool(store.delete, flow_id, expected_revision=revisions[flow_id])
+        except WorkflowConflictError:
+            raise HTTPException(409, "Workflow was changed by another editor") from None
         except (ValueError, TypeError):
             raise HTTPException(422, "Invalid workflow ID") from None
         except FileNotFoundError:
@@ -313,10 +328,24 @@ def create_workflow_router(
         body = await request.json()
         revision = body.get("revision") if isinstance(body, dict) else None
         try:
-            flow, _ = await run_in_threadpool(store.read, str(flow_id))
-            authorize(flow.get("folder_id"), "workflow.edit")
-            flow = await run_in_threadpool(store.restore, str(flow_id), revision, validator=validate)
+            flow, current_revision = await run_in_threadpool(store.read, str(flow_id))
+            await authorize(request, flow.get("folder_id"), "workflow.edit")
+
+            def validate_restore(candidate):
+                if candidate.get("folder_id") != flow.get("folder_id"):
+                    raise PermissionError("历史版本不属于当前会话的项目。")
+                validate(candidate)
+
+            flow = await run_in_threadpool(
+                store.restore,
+                str(flow_id),
+                revision,
+                validator=validate_restore,
+                expected_revision=current_revision,
+            )
             return {**flow, "version_token": (await run_in_threadpool(store.read, str(flow_id)))[1]}
+        except WorkflowConflictError:
+            raise HTTPException(409, "Workflow was changed by another editor") from None
         except FileNotFoundError:
             raise HTTPException(status_code=404, detail="Workflow revision not found") from None
         except ValueError as exc:
@@ -336,8 +365,11 @@ def create_workflow_router(
         flow.setdefault("is_component", False)
         flow.setdefault("created_at", datetime.now(timezone.utc).isoformat())
         flow.setdefault("updated_at", flow["created_at"])
-        authorize(flow.get("folder_id"), "workflow.create")
+        project_id = await checked_project(flow.get("folder_id"))
+        if project_id:
+            flow["folder_id"] = project_id
         validate(flow)
+        await authorize(request, project_id, "workflow.create")
         try:
             revision = await run_in_threadpool(store.save, flow, create_only=True)
         except (TypeError, ValueError) as exc:
@@ -366,7 +398,7 @@ def create_workflow_router(
         duplicate["updated_at"] = now
         duplicate.pop("version_token", None)
         duplicate.pop("user_id", None)
-        authorize(duplicate.get("folder_id"), "workflow.create")
+        await authorize(request, duplicate.get("folder_id"), "workflow.create")
         try:
             revision = await run_in_threadpool(store.save, duplicate, create_only=True)
         except (TypeError, ValueError) as exc:
@@ -382,15 +414,33 @@ def create_workflow_router(
             raise HTTPException(status_code=422, detail="Invalid workflow update")
         try:
             flow, current_revision = await run_in_threadpool(store.read, str(flow_id))
-            authorize(flow.get("folder_id"), "workflow.edit")
+            await checked_project(flow.get("folder_id"))
+            if "folder_id" in patch and patch["folder_id"] != flow.get("folder_id"):
+                await checked_project(patch["folder_id"])
+                raise HTTPException(422, "Move workflows using the workspace management interface")
             requested_revision = patch.pop("version_token", None)
             patch.pop("user_id", None)
+            patch.pop("updated_at", None)
+            expected = if_match.strip('"') if if_match else requested_revision or current_revision
+            if expected != current_revision:
+                raise WorkflowConflictError("Workflow was changed by another editor")
+            visible = public(flow, current_revision)
+            defaults = {"description": "", "endpoint_name": None}
+            if all(
+                (key in visible or key in defaults) and value == visible.get(key, defaults.get(key))
+                for key, value in patch.items()
+            ):
+                return visible
+            previous = copy.deepcopy(flow)
             flow.update(patch)
             flow.pop("user_id", None)
             flow.pop("version_token", None)
             flow["updated_at"] = datetime.now(timezone.utc).isoformat()
             validate(flow)
-            expected = if_match.strip('"') if if_match else requested_revision or current_revision
+            from .protocol_state import invalidate_changed_protocol
+
+            invalidate_changed_protocol(previous, flow)
+            await authorize(request, flow.get("folder_id"), "workflow.edit")
             revision = await run_in_threadpool(store.save, flow, expected_revision=expected)
             return public(flow, revision)
         except FileNotFoundError:
@@ -401,17 +451,15 @@ def create_workflow_router(
             raise HTTPException(status_code=422, detail=str(exc)) from None
 
     @router.delete("/flows/{flow_id}")
-    async def delete_flow(flow_id: uuid.UUID):
+    async def delete_flow(flow_id: uuid.UUID, request: Request):
+        await request.body()
         try:
-            flow = await existing_flow(str(flow_id))
-            # This route only serves the canvas UI, where the human has already
-            # confirmed the deletion in a native dialog. Model-initiated deletes
-            # never call it: they go through the harness delete_workflow tool,
-            # which enforces the one-shot approval card. Gate the human action
-            # like other canvas writes instead of the model-grade approval set.
-            authorize(flow.get("folder_id"), "workflow.edit")
-            await run_in_threadpool(store.delete, str(flow_id))
+            flow, revision = await run_in_threadpool(store.read, str(flow_id))
+            await authorize(request, flow.get("folder_id"), "workflow.delete")
+            await run_in_threadpool(store.delete, str(flow_id), expected_revision=revision)
             return {"message": "Workflow moved to recovery folder"}
+        except WorkflowConflictError:
+            raise HTTPException(409, "Workflow was changed by another editor") from None
         except FileNotFoundError:
             raise HTTPException(status_code=404, detail="Workflow not found") from None
 
@@ -422,14 +470,17 @@ def create_workflow_router(
             raise HTTPException(status_code=422, detail="Run request must be an object")
         try:
             if run_handler is not None:
-                result = await run_in_threadpool(run_handler, str(flow_id), payload)
+                if inspect.iscoroutinefunction(run_handler):
+                    result = await run_handler(str(flow_id), payload, request)
+                else:
+                    result = await run_in_threadpool(run_handler, str(flow_id), payload)
                 if not isinstance(result, dict):
                     raise HTTPException(
-                        status_code=502, detail="StudyUI Agent returned an invalid run result"
+                        status_code=502, detail="Materials service returned an invalid run result"
                     )
                 return result
             flow = await existing_flow(str(flow_id))
-            authorize(flow.get("folder_id"), "workflow.run")
+            await authorize(request, flow.get("folder_id"), "workflow.run")
             if any(
                 node.get("data", {}).get("type") == "StudyUIAIAnalysis"
                 for node in flow.get("data", {}).get("nodes", [])

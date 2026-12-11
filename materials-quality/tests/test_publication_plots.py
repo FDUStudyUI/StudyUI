@@ -238,7 +238,16 @@ def test_cjk_titles_and_labels_render_when_a_cjk_font_is_installed(tmp_path):
     from matplotlib import font_manager
 
     names = {font.name for font in font_manager.fontManager.ttflist}
-    if not names.intersection({"Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "WenQuanYi Zen Hei"}):
+    if not names.intersection(
+        {
+            "Microsoft YaHei",
+            "Noto Sans CJK SC",
+            "Noto Sans CJK JP",
+            "Noto Sans CJK TC",
+            "SimHei",
+            "WenQuanYi Zen Hei",
+        }
+    ):
         pytest.skip("requires an installed CJK font")
     result = viz.performance(
         pd.DataFrame({"组别": ["对照组"] * 3 + ["处理组"] * 3, "强度": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}),

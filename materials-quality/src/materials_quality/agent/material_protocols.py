@@ -377,6 +377,7 @@ def _compile_material_protocol(spec, input_bundle):
             "method": "line",
             "x": plot_x,
             "columns": [plot_y],
+            "labels": {plot_x: "Strain", plot_y: "Stress"} if task == "mechanics" else {plot_y: "Intensity"},
             "units": {
                 plot_x: "1" if task == "mechanics" else spec["x_unit"],
                 plot_y: "MPa" if task == "mechanics" else spec["y_unit"],

@@ -1,5 +1,3 @@
-import json
-
 import numpy as np
 import pandas as pd
 import pytest
@@ -13,8 +11,17 @@ from materials_quality.science.catalog import component_class
 def workbench(tmp_path):
     (tmp_path / "front" / "assets").mkdir(parents=True)
     (tmp_path / "components").mkdir()
-    app = create_app(tmp_path / "agent.db", tmp_path / "flows", tmp_path / "components", tmp_path / "front")
-    harness = app.state.harness
+    session, project = "ses_material", "project-material"
+    app = create_app(
+        tmp_path / "unused.db",
+        tmp_path / "flows",
+        tmp_path / "components",
+        tmp_path / "front",
+        context_resolver=lambda sid: {"session_id": sid, "project_id": project, "cwd": str(tmp_path)},
+        authorizer=lambda **kw: {"decision": "allow"},
+        internal_token="internal-test",
+    )
+    harness = app.state.materials
     keys = [
         "io.table_import",
         "io.instrument_import",
@@ -32,10 +39,9 @@ def workbench(tmp_path):
         }
     }
     harness.canvas._catalog = None
-    project = harness.store.create_project("Materials")
-    session = harness.new_session(project_id=project)
-    harness.permissions.set_preset(project, "project_collaboration")
-    with TestClient(app, base_url="http://127.0.0.1:8030") as client:
+    with TestClient(
+        app, base_url="http://127.0.0.1:8030", headers={"Authorization": "Bearer internal-test"}
+    ) as client:
         x = np.linspace(0, 0.02, 401)
         raw = (
             pd.DataFrame({"strain": x, "stress": np.where(x <= 0.001, 200000 * x, 199 + 1000 * x)})
@@ -50,11 +56,9 @@ def workbench(tmp_path):
 
 def test_upload_preview_check_and_build_work_without_model(workbench, monkeypatch):
     app, client, session, _, path = workbench
-    monkeypatch.setattr(
-        app.state.harness.model, "complete", lambda *a, **k: pytest.fail("Wizard invoked a model")
-    )
+    assert not hasattr(app.state.materials, "model")
     catalog = client.get("/api/material-tasks").json()
-    assert len(catalog["tasks"]) == 3
+    assert len(catalog["tasks"]) >= 3
     preview = client.post("/api/material-tasks/preview", json={"session_id": session, "path": path})
     assert preview.status_code == 200, preview.text
     assert preview.json()["row_count"] == 401
@@ -74,9 +78,9 @@ def test_upload_preview_check_and_build_work_without_model(workbench, monkeypatc
     assert checked.json()["status"] == "ready", checked.text
     created = client.post("/api/material-tasks/build", json={"session_id": session, "protocol": spec})
     assert created.status_code == 201, created.text
-    flow = app.state.harness.canvas.get_flow(created.json()["flow_id"])
+    flow = app.state.materials.canvas.get_flow(created.json()["flow_id"])
     assert flow["studyui_protocol"]["assessment"]["status"] == "ready"
-    assert created.json()["url"].startswith("/canvas/flow/")
+    assert created.json()["url"].startswith("/studyui/canvas/flow/")
 
 
 def test_method_information_is_collected_before_build(workbench):
@@ -101,14 +105,14 @@ def test_method_information_is_collected_before_build(workbench):
 
 
 def test_wizard_preserves_project_permission(workbench):
-    app, client, session, project, path = workbench
-    app.state.harness.permissions.set_preset(project, "read_only")
+    app, client, session, _project, path = workbench
+    app.state.materials.authorizer = lambda **kw: {"decision": "deny", "reason": "read only"}
     result = client.post(
         "/api/material-tasks/build",
         json={"session_id": session, "protocol": {"task": "mechanics", "path": path}},
     )
     assert result.status_code == 403, result.text
-    assert app.state.harness.canvas.list_flows() == []
+    assert app.state.materials.canvas.list_flows() == []
 
 
 def test_public_instrument_flow_reuses_completed_science_after_client_restart(workbench):
@@ -122,7 +126,7 @@ def test_public_instrument_flow_reuses_completed_science_after_client_restart(wo
     result = client.post("/api/material-tasks/example", json={"session_id": session, "id": "xrd_graphite"})
     assert result.status_code == 201, result.text
     flow_id = result.json()["flow_id"]
-    original = app.state.harness.canvas
+    original = app.state.materials.canvas
     first = original.executor.run(flow_id)
     assert any(
         r["operation"] == "materials.xrd" and r["status"] == "computed" for r in first["checkpoints"]
@@ -151,74 +155,91 @@ def test_public_instrument_flow_reuses_completed_science_after_client_restart(wo
 
 
 def test_instrument_example_requires_project_write_permission(workbench):
-    app, client, session, project, _ = workbench
-    app.state.harness.permissions.set_preset(project, "read_only")
+    app, client, session, _project, _ = workbench
+    app.state.materials.authorizer = lambda **kw: {"decision": "deny", "reason": "read only"}
     result = client.post("/api/material-tasks/example", json={"session_id": session, "id": "xrd_graphite"})
     assert result.status_code == 403
-    assert app.state.harness.canvas.list_flows() == []
+    assert app.state.materials.canvas.list_flows() == []
 
 
 def test_material_canvas_run_does_not_call_a_model(workbench, monkeypatch):
+    import hashlib
+    from pathlib import Path
+
     app, client, session, _, _ = workbench
     result = client.post("/api/material-tasks/example", json={"session_id": session, "id": "xrd_calcite"})
     assert result.status_code == 201, result.text
-    monkeypatch.setattr(
-        app.state.harness.model, "complete", lambda *a, **k: pytest.fail("Canvas invoked a model")
-    )
-    # Exercise the same harness entry used by the canvas task API.
-    run = app.state.harness.run_canvas_workflow(result.json()["flow_id"], session_id=session)
+    assert not hasattr(app.state.materials, "model")
+    # Exercise the same deterministic service entry used by the canvas API.
+    run = app.state.materials.run(result.json()["flow_id"], session_id=session)
     assert run["task_status"] == "completed"
     assert any(a["name"].endswith(".zip") for a in run["artifacts"])
+    assert any(a["media_type"] == "image/png" for a in run["artifacts"])
+    for artifact in run["artifacts"]:
+        assert Path(artifact["path"]).is_relative_to(app.state.materials.canvas.store.root / ".runs")
+        downloaded = client.get(artifact["url"].removeprefix("/studyui"))
+        assert downloaded.status_code == 200, downloaded.text
+        assert hashlib.sha256(downloaded.content).hexdigest() == artifact["sha256"]
 
 
-def test_chat_material_tool_compiles_same_native_protocol(workbench):
-    app, _, session, _, path = workbench
-    harness = app.state.harness
+def test_mcp_build_edit_invalidates_old_method_contract(workbench, monkeypatch):
+    import asyncio
+    import json
 
-    class Model:
-        calls = 0
+    from materials_quality.agent import mcp_server
+    from materials_quality.agent.kernel_gateway import KernelGateway
 
-        def complete(self, messages, tools, **kwargs):
-            self.calls += 1
-            if self.calls > 1:
-                return {"content": "材料流程已保存，尚未运行。"}
-            tool = next(t["function"] for t in tools if t["function"]["name"] == "build_material_workflow")
-            assert "protocol" in tool["parameters"]["required"]
-            assert "actions" not in tool["parameters"]["properties"]
-            return {
-                "tool_calls": [
-                    {
-                        "id": "material",
-                        "function": {
-                            "name": "build_material_workflow",
-                            "arguments": json.dumps(
-                                {
-                                    "name": "拉伸",
-                                    "rationale": "采用已确认参数",
-                                    "protocol": {
-                                        "task": "mechanics",
-                                        "path": path,
-                                        "x": "strain",
-                                        "y": "stress",
-                                        "x_unit": "fraction",
-                                        "y_unit": "MPa",
-                                        "fit_range": [0, 0.0008],
-                                        "yield_offset": 0.002,
-                                    },
-                                }
-                            ),
-                        },
-                    }
-                ]
-            }
-
-    harness.model = Model()
-    harness._custom_model = True
-    result = harness.run_turn(session, "请创建拉伸分析工作流，先保存。")
-    assert result["task_status"] == "completed"
-    flows = harness.canvas.list_flows()
-    assert len(flows) == 1
-    assert harness.canvas.get_flow(flows[0]["id"])["studyui_protocol"]["id"] == "materials.mechanics"
-    harness.permissions.set_preset(harness.store.session_context(session)["project_id"], "read_only")
-    harness._turn_state.value = {"skill_preflight_complete": True}
-    assert not harness._authorize_tool(session, "build_material_workflow", {}, "请创建流程")["allowed"]
+    app, _client, session, _project, path = workbench
+    service = app.state.materials
+    monkeypatch.setenv("STUDYUI_KERNEL_SESSION_ID", session)
+    monkeypatch.setattr(mcp_server, "_workflow_client", lambda *args: service.canvas)
+    monkeypatch.setattr(KernelGateway, "get_context", lambda self, sid: service.context(sid))
+    monkeypatch.setattr(KernelGateway, "authorize", lambda self, **kw: {"decision": "allow"})
+    spec = {
+        "task": "mechanics",
+        "path": path,
+        "x": "strain",
+        "y": "stress",
+        "x_unit": "fraction",
+        "y_unit": "MPa",
+        "fit_range": [0, 0.0008],
+        "yield_offset": 0.002,
+    }
+    built = json.loads(
+        asyncio.run(mcp_server.call_tool("build_material_workflow", {"protocol": spec}))[0].text
+    )
+    assert built["status"] == "created", built
+    flow_id = built["flow_id"]
+    before = service.canvas.get_flow(flow_id)
+    target = next(n for n in before["data"]["nodes"] if n["data"]["type"] == "ScienceMaterialsMechanics")
+    # Moving a card does not change its scientific method.
+    before["data"]["nodes"][0]["position"] = {"x": 999, "y": 999}
+    service.canvas.update_flow(flow_id, before)
+    assert service.canvas.get_flow(flow_id)["studyui_protocol"] == before["studyui_protocol"]
+    edited = json.loads(
+        asyncio.run(
+            mcp_server.call_tool(
+                "edit_workflow",
+                {
+                    "flow_id": flow_id,
+                    "actions": [
+                        {
+                            "op": "set_node_config",
+                            "node_id": target["id"],
+                            "config": {"cfg_yield_offset": 0.003},
+                        }
+                    ],
+                },
+            )
+        )[0].text
+    )
+    assert edited["status"] == "updated", edited
+    current = service.canvas.get_flow(flow_id)
+    assert current["studyui_protocol"]["status"] == "invalidated"
+    assert current["studyui_protocol"]["previous"]["parameters"]["yield_offset"] == 0.002
+    monkeypatch.setattr(
+        "materials_quality.agent.material_workbench.evaluate_spec_guards",
+        lambda *a: pytest.fail("Stale method parameters were used"),
+    )
+    with pytest.raises(ValueError, match="重新生成"):
+        service.run(flow_id, session_id=session)

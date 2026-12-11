@@ -2,36 +2,31 @@
 
 材料科学研究用的本地 Agent 工作台。
 
-StudyUI 让研究者用自然语言描述研究目标、检查本地数据、检索学术元数据，并在明确授权后让 Agent 规划、创建、修改和运行科研工作流。对话、工作流画布、科研组件、权限审批和运行审计都在同一个本地服务中完成；模型密钥存入系统凭据库，项目数据保留在本机。
+StudyUI 让研究者用自然语言描述研究目标、检查本地数据、检索学术元数据，并在明确授权后让 Agent 规划、创建、修改和运行科研工作流。对话、工作流画布、科研组件、权限审批和运行审计都在同一个本地服务中完成；模型密钥保存在受限的本地配置文件，项目数据保留在本机。
 
 当前发布版：**`beta-demo`**
 
-[下载 Windows x64 免安装便携版](https://github.com/FDUStudyUI/StudyUI/releases/download/beta-demo/StudyUI-beta-demo-windows-x64-portable.zip) · [Release 说明](https://github.com/FDUStudyUI/StudyUI/releases/tag/beta-demo) · [SHA-256](https://github.com/FDUStudyUI/StudyUI/releases/download/beta-demo/StudyUI-beta-demo-windows-x64-portable.zip.sha256)
+[Linux / WSL 部署](docs/linux-deployment.md) · [安装、运行与排障](docs/demo-launcher.md)
 
 > **研究结果需要研究者复核。**节点会报告方法、参数、输入来源、警告和适用范围，但不会自动确认样品身份、实验设计、仪器校准或物相。演示数据不能替代真实实验记录。
 
 ## 项目简介
 
-StudyUI 由四部分组成。
+StudyUI 由 Web 界面、ZCode 内核、材料计算服务和科研资产组成。
 
-界面是 DSH Web 对话和工作流画布。画布展示节点端口和连线，工作流保存为可恢复的 JSON。
+Web 界面沿用 DSH 的对话、工作区和控制面板，并集成工作流画布。ZCode 内核直接在 Node 进程内运行，负责模型调用、会话历史、工具、权限审批、中断、上下文压缩和持久化。ZCode 不是模型 provider，也不需要安装它的桌面客户端。
 
-主体是本地 Python 服务，只监听回环地址，负责 Agent 会话、任务、权限档位、一次性审批、调用审计、MCP 工具，以及工作流的存储和版本管理。
+Python 服务负责材料数据、方法协议、MCP 工具、工作流存储和 lfx 科学计算，不再运行另一套 Agent 循环。画布工作流保留为可检查、可恢复的 JSON；科学节点输出来源、参数、结果和警告。
 
-执行分两路。Agent 循环默认由 DeepSeek Harness（DSH）官方 Python SDK 执行，DSH 不可用时回退到内置 harness，也可以换成其他循环；同一份技能包已经实测驱动过 DSH、Claude Code、Codex 和 ZCode。工作流由 lfx 运行时执行，节点代码来自仓库登记的 StudyUI 组件。
-
-资产包括 70 个登记的材料科学节点、45 条参考资产和按任务自动选择的科研技能包。
-
-数据处理覆盖从导入到报告的完整流程：导入数据，检查单位、缺失值、重复和异常，执行确定性科学计算，生成图件与报告，并保留来源、哈希、参数和运行记录。
+资产包括 70 个登记的材料科学节点、45 条参考资产和科研技能包。材料数据可经过导入、质量检查、科学计算、绘图和报告形成完整流程。
 
 ### 核心能力
 
-- 服务只监听本机回环地址；工作流、会话、审批和审计数据保存在项目目录，模型密钥不写入 Git 或工作流 JSON。
-- Agent 只能使用组件目录中登记的节点、端口和配置；未知组件和自定义代码不会执行。
-- 每个节点保留配置、输入来源、警告、结果和附件；工作流修改有历史版本，删除项进入可恢复目录。
-- 统计和数值计算由确定性节点完成；AI 分析节点只综合获批的上游数据，不自行联网、读文件或执行代码。
-- 画布内置演示数据和参考流程，可在表单中调整参数并直接运行，不需要模型密钥。
-- 默认权限档位是“项目协作”，可切换只读、逐项审批和审核后沙箱 Skill；跨项目、删除、权限提升和模型数据外发需要审批。
+- 模型、执行模式、审批和中断操作连接到原生 ZCode 会话；WebUI 的事件记录用于展示和恢复界面。
+- 工作流只执行目录中登记的科学节点；ZCode 的文件和终端工具按原生权限规则执行。
+- 科学计算由确定性节点完成；方法是否适用与计算是否可重复分别验证。
+- 画布内置演示数据和表单参数，运行已保存的确定性工作流不需要模型密钥。
+- 服务在 Linux / WSL 2 中运行；Windows 浏览器通过 localhost 使用界面。
 
 ## 功能展示
 
@@ -61,111 +56,52 @@ StudyUI 由四部分组成。
 
 ## 快速开始
 
-### Windows x64 免安装便携版
-
-便携包已内置 Python 3.10.22、全部运行依赖、科研组件、演示数据、示例流程和文档。解压后直接启动，不需要安装 Python、pip 或任何依赖，也不需要执行 `--setup`。
-
-1. 下载 `StudyUI-beta-demo-windows-x64-portable.zip`。
-2. 解压到可写目录，进入 `StudyUI-beta-demo/`。
-3. 双击 `start_demo.bat`，或在终端运行：
-
-   ```powershell
-   .\start_demo.bat
-   ```
-
-4. 打开 <http://127.0.0.1:8030>；工作流画布位于 <http://127.0.0.1:8030/canvas/>。
-
-启动器只会在便携目录内创建 `.demo-runtime/` 和 `workflows/`。首次启动不需要联网安装依赖；配置远端模型、在线学术检索或 AI 分析节点调用模型时需要网络。默认端口 `8030`，如被占用可使用 `--port 8036`。
-
-当前免安装包仅提供 **Windows x64**。
-
-### Linux 与 macOS 一键部署
-
-首次安装依赖需要联网：
+当前版本在 **Linux / WSL 2** 运行；Windows 浏览器使用镜像网络访问本机页面，不需要手工 IP 或端口映射。
 
 ```sh
 git clone https://github.com/FDUStudyUI/StudyUI.git
 cd StudyUI
-chmod +x deploy.sh
+chmod +x deploy.sh start_demo.sh
 ./deploy.sh
 ```
 
-`deploy.sh` 会检查系统，缺少 Python 3.10 时用 uv 自动准备到用户目录，然后安装依赖、运行配置引导并启动。`./deploy.sh init` 只写配置，`./deploy.sh check` 做只读检查；脚本不使用 sudo，配置文件和运行时数据都不进入 Git。
-
-首次运行会生成 `studyui-deploy.conf`（端口、数据目录、镜像等，不含密钥）。默认数据目录是 `~/studyui-data`，工具链是 `~/.local/share/studyui/toolchain`，升级或重装程序不会改动它们；要自包含时把 `state_dir` 改成 `./runtime`。常用命令：
+首次安装需要联网。部署会准备 Python 3.10 环境、固定版本的 ZCode 内核与 Node 工具链，然后启动并检查健康状态。无模型配置时也可运行已保存的材料工作流；在 Web 设置中添加模型后可使用 Agent 对话。
 
 ```sh
-./deploy.sh check      # 只检查
+./deploy.sh check      # 只读检查
 ./deploy.sh status     # 查看服务
 ./deploy.sh logs       # 查看日志
-./deploy.sh stop       # 停止
+./deploy.sh stop       # 停止本项目启动的服务
 ./deploy.sh restart    # 重启
 ```
 
-### 从源码手动运行
+部署配置是 `studyui-deploy.conf`；默认运行目录 `~/studyui-data`，私有工具链目录 `~/.local/share/studyui/toolchain`。模型密钥单独保存在系统凭据库或权限为 600 的用户配置文件中。
 
-需要 Python 3.10。
-
-```powershell
-git clone https://github.com/FDUStudyUI/StudyUI.git
-cd StudyUI
-.\start_demo.bat --setup
-```
-
-macOS/Linux：
-
-```sh
-git clone https://github.com/FDUStudyUI/StudyUI.git
-cd StudyUI
-sh ./start_demo.sh --setup
-```
-
-Ubuntu 22.04 可 `sudo apt install python3.10 python3.10-venv`，24.04+ 可用 `uv python install 3.10` 并设置 `STUDYUI_PYTHON`。不要用 `sudo` 运行启动器，`.demo-venv` 应属于运行 StudyUI 的用户。详见[安装、运行与排障](docs/demo-launcher.md)。
-
-后续启动省略 `--setup`。首次运行建议先执行交互式配置，选择模型、端口、工作区和权限档位；API Key 优先保存到系统凭据库；无桌面 WSL 没有 SecretService 时写入权限 600 的 `~/.config/studyui/studyui.env`：
-
-```powershell
-.\start_demo.bat --init
-```
-
-macOS/Linux 使用 `sh ./start_demo.sh --init`。配置写入 `.demo-runtime/studyui-settings.json` 和 `.demo-runtime/studyui-demo.json`，后者不含密钥。
-
-环境检查可使用 `--check`，不会安装、启动或修改数据：
-
-```powershell
-.\start_demo.bat --check
-```
-
-更详细的启动参数、日志位置和故障排除见[安装、运行与排障](docs/demo-launcher.md)。
+[Linux 与 WSL 部署](docs/linux-deployment.md) 包含镜像网络、数据保留、源码发布包和升级步骤；[安装、运行与排障](docs/demo-launcher.md) 包含启动参数与常见问题。
 
 ## 整体架构
 
 ```mermaid
 flowchart LR
-  U[研究者] --> UI[DSH Web 对话与画布]
-  UI --> API[本地 Python 服务]
-  API --> H[Agent Harness]
-  API --> M[StudyUI MCP 工具]
+  U[研究者] --> UI[Web 对话与工作流画布]
+  UI --> K[原生 ZCode 内核]
+  K --> M[StudyUI MCP 工具]
+  K --> S[(原生会话与事件存储)]
+  UI --> API[Python 材料服务]
+  M --> API
   API --> WF[工作流存储与版本]
-  API --> C[lfx 画布执行器]
-  H --> C
-  H --> S[科研技能包]
-  C --> N[70 个登记节点]
-  API --> D[(SQLite / JSON / 审计)]
+  API --> C[lfx 科学计算]
+  C --> N[登记的材料节点]
   N --> O[表格 / 图件 / 报告 / 证据]
 ```
 
-Agent 在创建或修改工作流前会检查组件目录、端口、数据类型、项目归属和权限。工作流执行时，节点代码重新绑定到已安装版本，用户参数保留；未知节点、自定义代码和未登记操作不会执行。
+创建或修改工作流时，材料服务检查组件、端口、数据类型和项目归属；执行时重新绑定已安装的节点实现。会话权限和工具审批由 ZCode 处理，Python 通过内部鉴权接口取得当前会话上下文。
 
-## 与 Skills 和 Harness 插件的差别
+## 科研技能、内核与计算节点
 
-给 agent 安装 Skills，或者写 Harness 插件，是两种常见做法。StudyUI 与两者的差别如下。
+科研技能提供任务步骤、方法选择和结果解释指引。ZCode 执行对话和工具调用，材料节点执行确定性计算。三者分别更新：调整技能无需重写计算节点，更换绘图参数无需更换内核。
 
-Skills 是提示词，告诉 agent 该怎么做。它没有执行体，也不留下可复核的记录，结果取决于宿主 agent 及其环境。
-
-Harness 插件把技能和工具接到外部 agent 上，例如 Claude Code、Codex 或 ZCode。agent 获得领域能力，但权限和数据边界按宿主的规则执行，也没有本地运行时和产品界面。基准评测中带 ZCode 循环的 StudyUI 变体属于这一类。
-
-StudyUI 同样有技能包和可替换的 agent 循环，另外还有四项约束：登记节点之外的代码不会执行；权限档位和一次性审批；每个节点保留来源、参数和运行记录；科学计算由确定性节点完成，不依赖 agent。更换 agent 循环不影响这四项。
+源代码和测试入口见 [ZCode 内核架构](docs/zcode-kernel.md)；材料服务边界见 [材料服务](docs/material-service.md)。
 
 ## 节点类型与完整清单
 
@@ -343,23 +279,23 @@ XRD、光谱、热分析、力学、SEM/EDS、显微结构和电学。
 
 ## 配置 AI 模型
 
-在 StudyUI 右上角打开设置，进入模型管理，填写配置名称、API 地址、模型名和密钥；保存后可测试连接，也可以切换多个配置。DeepSeek 默认地址为 `https://api.deepseek.com`，模型名可填写 `deepseek-flash`。
+打开“设置 → 模型管理”，填写配置名称、provider、API 地址、模型名、协议和密钥。保存后从会话模型菜单选择模型。API 地址和模型名以服务商提供的配置为准。
 
-密钥保存在 Windows Credential Manager 或系统凭据库，不进入工作流 JSON、会话数据库或 Git。远端 API 必须使用 HTTPS；HTTP 仅允许本机回环服务。主 Agent 需要兼容 OpenAI Chat Completions 工具调用接口。思考等级可选跟随服务默认、关闭、低、高、最高；更高等级可能增加耗时和费用。
+主 Agent 的模型配置保存在运行目录 `zcode/models.json`，文件权限为 600。界面读取配置时不返回密钥；编辑现有模型并留空密钥会保留原值。材料 AI 分析节点的配置与主 Agent 配置分别管理。
 
-模型配置中的“最大输出 token”控制单次回答的生成上限，默认 32,768，不是上下文窗口。不同服务商和模型的实际输出上限不同；设置过高会被服务端拒绝，应先查阅模型说明。
+## 数据与存储
 
-## 数据与安全
-
-- 服务只监听本机回环地址，不是公网服务；画布与 Agent 共用同一端口。
-- 会话、任务、审批和调用审计保存在 `.demo-runtime/agent.sqlite3`；非密钥设置和权限在 `.demo-runtime/studyui-settings.json`；Skills 在 `.demo-runtime/skills/`。
-- 用户授权后，Agent 可检查明确给出的本地数据路径。连接外部模型时，相关对话上下文会发送到模型服务；经审批的 AI 分析节点还可能发送上游数据。
-- 上传文件、生成报告和导出结果位于 `uploads/`、项目目录或 `StudyUI_outputs/`。分享便携目录前应删除这些本机数据。
-- 发布到 Git 的内容只包含源代码、测试、文档和经确认的演示数据；虚拟环境、运行数据库、工作流、密钥、日志和本机输出不纳入提交。
+- Web 服务只监听本机回环地址；画布与对话共用浏览器入口。
+- `zcode/storage/` 保存原生会话、事件和工具附件；`webui-home/` 保存界面设置及可重建的展示记录。
+- 科研工作区与运行状态目录分开。材料工作流、版本和导出文件由 Python 材料服务管理。
+- 连接外部模型时，对话及工具返回的上下文会发送到模型服务。原生权限模式控制文件、命令与工具操作。
+- Git 只提交源码、测试、文档和演示数据；不提交密钥、运行数据库、用户工作流或本机日志。
 
 ## 基准评测
 
-在 49 道 MatTools 真实工具使用题上，用同一模型（OpenCode Go `deepseek-v4.1-flash`）和同一份技能包对比：
+以下是内核迁移前的历史评测，不能代表当前 ZCode 内核的成功率。当前内核需独立实测。
+
+历史版本在 49 道 MatTools 真实工具使用题上，用同一模型（OpenCode Go `deepseek-v4.1-flash`）和同一份技能包对比：
 
 ![MatTools 49 题基准](docs/images/bench-mattools49.png)
 
@@ -381,7 +317,8 @@ XRD、光谱、热分析、力学、SEM/EDS、显微结构和电学。
 | 项目 | 关系 |
 |---|---|
 | [LFX](https://pypi.org/project/lfx/) | 工作流画布和组件运行时；StudyUI 使用其原生表单、端口和执行模型。 |
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | 对话界面参考：工具行、逐轮 token 用量、上下文占用和增量渲染；许可见第三方说明。 |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | WebUI 及插件宿主；不加载其 Agent 执行内核。 |
+| [ZCode](https://github.com/zai-org/ZCode) | 原生 Agent 内核；固定源码版本构建，保留上游许可。 |
 
 ### 核心依赖
 
@@ -399,29 +336,29 @@ XRD、光谱、热分析、力学、SEM/EDS、显微结构和电学。
 
 代码格式、检查命令和生成文件约定见[代码风格指南](docs/code-style.md)。
 
-```powershell
+```sh
 cd materials-quality
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[canvas,science,instruments,dev]"
-.\.venv\Scripts\python.exe -m pytest -q
+python3.10 -m venv .venv
+.venv/bin/python -m pip install -e ".[canvas,science,instruments,dev]"
+.venv/bin/python -m pytest -q
 ```
 
-Linux/macOS 将最后两行替换为 `.venv/bin/python -m pip ...` 和 `.venv/bin/python -m pytest -q`。浏览器回归测试还需要安装 `ui-test` extra 和 Chromium。
+浏览器回归还需要安装 `ui-test` extra 和 Chromium。
 
-重建免安装便携包（Windows，需要本机已验收的 `.demo-venv`）：
+构建 Linux 源码发布包：
 
-```powershell
-python scripts/build_portable.py
+```sh
+python3 scripts/build_linux_source.py
 ```
 
-输出位于 `dist/StudyUI-beta-demo-windows-x64-portable.zip`，并生成 `.sha256` 文件。构建源码包使用 `python scripts/build_portable.py --source-only`。
+输出为 `dist/StudyUI-linux-source.tar.gz` 及 `.sha256`，包含源码、数据、文档和部署脚本；解压后运行 `./deploy.sh` 在线安装，不是离线运行包。
 
 ## 项目结构
 
 ```text
 StudyUI/
-├─ start_demo.bat / start_demo.sh       # 启动器
-├─ scripts/                             # 启动器、便携包构建和 DSH 配置
+├─ deploy.sh / start_demo.sh       # 启动器
+├─ scripts/                             # 启动器、源码发布与内核配置
 ├─ docs/                                # 产品、Harness、安全和演示文档
 │  ├─ history/                          # 本地归档，不随仓库发布
 │  └─ spikes/                           # 技术预研
@@ -429,7 +366,7 @@ StudyUI/
 ├─ materials-quality/
 │  ├─ components/                       # 48 个生成的科学组件（70 个登记节点的操作键部分）
 │  ├─ src/materials_quality/
-│  │  ├─ agent/                         # Agent 循环、权限审批、任务、MCP 与画布服务
+│  │  ├─ agent/                         # 材料服务、原生内核接口、MCP 与科学工作流执行
 │  │  ├─ science/                       # 科学计算、节点目录与表单适配
 │  │  ├─ assets/                        # 参考资产目录与资产图
 │  │  ├─ skills/                        # 科研技能包与确定性选择
@@ -447,8 +384,8 @@ StudyUI/
 ## 文档
 
 - [安装、运行与排障](docs/demo-launcher.md)
-- [Agent Harness：权限、审批、Skills 与数据边界](docs/agent-harness.md)
-- [Agent 引擎：DeepSeek Harness 与可靠性设计](docs/agent-reliability-dsh.md)
+- [会话、审批、Skills 与材料服务边界](docs/agent-harness.md)
+- [ZCode 内核与可靠性验证](docs/agent-reliability-dsh.md)
 - [Agent 可靠性与任务恢复](docs/agent-reliability.md)
 - [五个演示案例](docs/demo-five-cases.md)
 - [证据引导分析](docs/evidence-guided-analysis.md)

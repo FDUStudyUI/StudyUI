@@ -45,7 +45,7 @@ def test_wizard_writes_non_secret_config_and_model_profile(tmp_path, monkeypatch
             str(tmp_path / "workspace"),
             str(web_port),
             str(backend_port),
-            "project_collaboration",
+            "edit",
         ]
     )
     monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
@@ -64,11 +64,12 @@ def test_wizard_writes_non_secret_config_and_model_profile(tmp_path, monkeypatch
     config = json.loads((tmp_path / "demo.json").read_text(encoding="utf-8"))
     assert config["web_port"] == web_port
     assert config["backend_port"] == backend_port
-    assert config["permission_preset"] == "project_collaboration"
+    assert config["kernel_mode"] == "edit"
+    assert "permission_preset" not in config
     assert "sk-test-secret" not in json.dumps(config)
     settings = json.loads((tmp_path / "settings.json").read_text(encoding="utf-8"))
     assert len(settings["models"]) == 1
-    assert settings["default_preset"] == "project_collaboration"
+    assert "default_preset" not in settings
 
 
 def test_wizard_uses_mode_600_env_file_when_keyring_is_unavailable(tmp_path, monkeypatch):
@@ -84,7 +85,7 @@ def test_wizard_uses_mode_600_env_file_when_keyring_is_unavailable(tmp_path, mon
             str(tmp_path / "workspace"),
             "8040",
             "8041",
-            "project_collaboration",
+            "build",
         ]
     )
     monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))

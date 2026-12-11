@@ -4,11 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from materials_quality.agent.data_inspection import (
-    audit_standards_and_dimensions,
-    authorized_file,
-    inspect_file,
-)
+from materials_quality.agent.data_inspection import audit_standards_and_dimensions, inspect_file
 from materials_quality.agent.workflow import _port, apply_actions, flow_summary, validate_flow_connections
 
 
@@ -31,29 +27,6 @@ def test_only_measured_numeric_block_order_is_verified(tmp_path, values, status)
     assert order["evidence"]["checked_rows"] == 2
     assert order["scope"] == {"start_row": 2, "end_row": 3, "column": 1}
     assert result["compliance_passed"] is None
-
-
-def test_same_basename_and_path_suffix_cannot_authorize_file(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    approved = tmp_path / "approved"
-    approved.mkdir()
-    file = approved / "sample.csv"
-    file.touch()
-    (tmp_path / "sample.csv").touch()
-    assert authorized_file(str(file), "Analyze approved/sample.csv.") == file
-    assert authorized_file("sample.csv", "Analyze sample.csv.") == tmp_path / "sample.csv"
-    assert authorized_file(str(file), 'Use "approved/sample.csv" to build a workflow') == file
-    for text in (
-        "Analyze sample.csv.",
-        f"Analyze {tmp_path / 'sample.csv'}.",
-        "Analyze unapproved/sample.csv.",
-        f"Analyze {file}:stream",
-        "Analyze different approved/sample.csv.",
-        'Analyze "different approved/sample.csv".',
-        f'Analyze "{file} backup.csv"',
-    ):
-        with pytest.raises(PermissionError):
-            authorized_file(str(file), text)
 
 
 SOURCE = {
@@ -84,13 +57,7 @@ def test_ports_require_exact_or_unique_declared_match():
     with pytest.raises(ValueError, match="Unknown component output"):
         _port({"outputs": SOURCE["outputs"][:1]}, "features", True)
     duplicate_display = {
-        "outputs": [
-            SOURCE["outputs"][0],
-            {
-                **SOURCE["outputs"][1],
-                "display_name": "Curve Data",
-            },
-        ]
+        "outputs": [SOURCE["outputs"][0], {**SOURCE["outputs"][1], "display_name": "Curve Data"}]
     }
     with pytest.raises(ValueError, match="Ambiguous.*features.*table"):
         _port(duplicate_display, "Curve Data", True)
@@ -108,10 +75,7 @@ def test_serialized_edges_require_canonical_handles():
     }
     flow = {
         "data": {
-            "nodes": [
-                {"id": "src", "data": {"node": SOURCE}},
-                {"id": "dst", "data": {"node": TARGET}},
-            ],
+            "nodes": [{"id": "src", "data": {"node": SOURCE}}, {"id": "dst", "data": {"node": TARGET}}],
             "edges": [edge],
         }
     }
@@ -135,7 +99,7 @@ def test_new_connection_serializes_canonical_ports_and_records_aliases():
         }
     }
     action = {"op": "connect", "source": "src", "target": "dst", "output": "df", "input": "Import Table"}
-    candidate, changes = apply_actions(flow, [action], {})
+    (candidate, changes) = apply_actions(flow, [action], {})
     validate_flow_connections(candidate)
     edge = candidate["data"]["edges"][0]
     assert set(edge) == {"source", "target", "data"}
@@ -146,7 +110,6 @@ def test_new_connection_serializes_canonical_ports_and_records_aliases():
     assert "src.table" in changes[0] and "dst.input_table" in changes[0]
     assert "df" in changes[0] and "Import Table" in changes[0]
     assert flow["data"]["edges"] == []
-
     wrong_type = copy.deepcopy(flow)
     wrong_type["data"]["nodes"][1]["data"]["node"]["template"]["input_table"]["input_types"] = ["Message"]
     with pytest.raises(ValueError, match="incompatible"):
@@ -172,7 +135,6 @@ def test_workflow_summary_reads_canonical_nested_canvas_handles():
             ],
         }
     }
-
     edge = flow_summary(flow)["edges"][0]
     assert edge["sourceHandle"] == {"id": "src", "name": "table"}
     assert edge["targetHandle"] == {"id": "dst", "fieldName": "input_table"}

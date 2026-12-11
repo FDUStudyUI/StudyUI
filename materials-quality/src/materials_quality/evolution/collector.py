@@ -3,7 +3,7 @@
 Extracts structured evidence items ``e = (Z, f, omega)`` from:
 - ``WorkflowLedger`` (``events.jsonl``): runtime GUARD blocks, node failures,
   rejected graph updates, and rejected human-gate decisions
-- ``SessionStore`` (``agent.sqlite3``): session events and tool errors
+- ``KernelEvents`` (``ZCode events``): session events and tool errors
 - Explicit user or materials-expert corrections
 """
 
@@ -14,10 +14,16 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Protocol
 
-from ..agent.store import SessionStore
 from ..agent.workflow_ledger import WorkflowLedger
+
+
+class KernelEvents(Protocol):
+    """Read-only event source provided by the owning kernel."""
+
+    def events(self, session_id: str, *, limit: int = 500) -> list[dict]: ...
+
 
 _TRANSIENT_PATTERNS = (
     re.compile(r"\b(timeout|timed out|readtimeout|connecttimeout)\b", re.IGNORECASE),
@@ -234,7 +240,7 @@ def _collect_from_ledger(ledger: WorkflowLedger, run_ids: Iterable[str] | None) 
     return items
 
 
-def _collect_from_store(store: SessionStore, session_ids: Iterable[str] | None) -> list[EvidenceItem]:
+def _collect_from_store(store: KernelEvents, session_ids: Iterable[str] | None) -> list[EvidenceItem]:
     items: list[EvidenceItem] = []
     if session_ids is None:
         return items
@@ -251,7 +257,7 @@ def _collect_from_store(store: SessionStore, session_ids: Iterable[str] | None) 
             items.append(
                 EvidenceItem(
                     id=_stable_id("ev_store", session_id, event_ref, kind, msg),
-                    source="session_store",
+                    source="kernel_events",
                     kind=kind,
                     domain=domain,
                     summary=msg,
@@ -299,7 +305,7 @@ def _collect_user_corrections(corrections: Iterable[dict[str, Any]] | None) -> l
 
 def collect_evidence(
     *,
-    store: SessionStore | None = None,
+    store: KernelEvents | None = None,
     ledger: WorkflowLedger | None = None,
     session_ids: Iterable[str] | None = None,
     run_ids: Iterable[str] | None = None,
@@ -313,7 +319,7 @@ def collect_evidence(
         sources.append("ledger")
         items.extend(_collect_from_ledger(ledger, run_ids))
     if store is not None:
-        sources.append("session_store")
+        sources.append("kernel_events")
         items.extend(_collect_from_store(store, session_ids))
     if user_corrections is not None:
         sources.append("user_correction")

@@ -19,9 +19,8 @@ import numpy as np
 import pandas as pd
 
 from materials_quality.agent.file_workflow_client import FileWorkflowClient
-from materials_quality.agent.harness import StudyUIAgent
-from materials_quality.agent.model import ChatModel
 from materials_quality.agent.workflow import apply_actions
+from materials_quality.evaluation.benchmark_suite import _kernel_evaluation, _kernel_workflow
 from materials_quality.material_examples import compile_example, examples, prepared_input, read_source
 from materials_quality.science.catalog import component_class
 
@@ -262,26 +261,15 @@ def evaluate(output, live=False, repeats=3):
                 table.to_csv(path, index=False)
                 spec = {k: v for k, v in spec.items() if k not in {"import_options", "file_format"}}
                 spec["path"] = str(path)
-                agent = StudyUIAgent(runroot / "state.db", canvas=client, model=ChatModel())
-                project = agent.store.create_project("Real instrument benchmark")
-                agent.store.add_project_directory(project, str(runroot))
-                agent.permissions.set_preset(project, "project_collaboration")
-                session = agent.new_session(project_id=project)
-                response = agent.run_turn(
-                    session,
+                response = _kernel_evaluation(
+                    runroot,
                     "请按以下已确认的测量参数创建并保存可编辑材料分析工作流，"
                     "含曲线和 HTML 报告；先保存，不运行。" + json.dumps(spec, ensure_ascii=False),
                 )
-                row["agent_status"] = response["task_status"]
-                row["tool_steps"] = [
-                    {k: s[k] for k in ("name", "ok", "duration_ms") if k in s}
-                    for s in response.get("tool_steps", [])
-                ]
-                row["token_usage"] = response.get("token_usage")
-                flows = client.list_flows()
-                if response["task_status"] != "completed" or len(flows) != 1:
-                    raise ValueError("Agent did not complete exactly one workflow")
-                flow = client.get_flow(flows[0]["id"])
+                row["agent_status"] = response["status"]
+                row["tool_steps"] = response.get("tool_calls", [])
+                row["token_usage"] = response.get("usage")
+                flow = _kernel_workflow(response, runroot / "components", installed)
             else:
                 created = client.create_flow(item["title"])
                 created = client.get_flow(created["id"])

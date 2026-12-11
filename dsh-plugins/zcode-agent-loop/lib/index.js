@@ -1,205 +1,333 @@
-/**
- * Cordis plugin that provides the DSH `agentLoop` service backed by the ZCode
- * agent loop.
- *
- * The factory prepares a DSH session for each agent, registers the agent in the
- * registry, and bridges `user/message` events to a ZCode CLI turn: the reply is
- * written back as `assistant/message` followed by `turn/end`. Tool events and
- * approvals are not projected yet (stage 3).
- */
+/** ZCode owns execution; these services adapt the existing WebUI contracts. */
 import { Service } from '@deepseek-ai/cordis';
-import { createAssistantMessage } from '@deepseek-ai/dsh-llm';
+import { readFile, writeFile } from 'node:fs/promises';
+import { LlmAdapter } from '@deepseek-ai/dsh-llm';
+import { modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent';
+import { createKernelManager, loadKernelSdk } from './kernel-manager.js';
+import { createKernelSchedule } from './kernel-schedule.js';
+import {
+  foldSessionTitle,
+  normalizeSessionTitle,
+  SessionTitleInvalidError,
+  titleProjectionDefinition,
+} from '@deepseek-ai/dsh-session-title';
+import { KernelUiAgent } from './ui-agent.js';
+import { Session, SESSION_FORMAT_VERSION, appendPluginRecord } from '@deepseek-ai/dsh-session';
+import { createKernelUiSnapshot } from './ui-persistence.js';
 
-import { runZcode, userText } from './zcode-client.js';
+export const name = 'zcode-kernel';
 
-export const name = 'zcode-agent-loop';
-export const inject = ['sessions', 'agents'];
-
-const MODEL_SOURCE = 'zcode-agent-loop';
-
-export class ZcodeAgentLoop extends Service {
-  static inject = ['sessions', 'agents'];
-
+export class ZcodeKernel extends Service {
   constructor(ctx, config = {}) {
-    super(ctx, 'agentLoop');
+    super(ctx, 'zcodeKernel');
     this.config = config;
-    this.running = new Map();
   }
-
   async [Service.init]() {
-    this.ctx.effect(() => this.ctx.agents.setFactory(this), 'zcode-agent-loop: factory');
-  }
-
-  async create(id, options = {}, meta = {}) {
-    const handle = await this.createAgent(this.ctx, {
-      sessionId: id,
-      agentOptions: options,
-      meta: meta?.cwd === undefined ? undefined : { cwd: meta.cwd },
-    });
-    return handle.agent;
-  }
-
-  async createAgent(ownerCtx, options) {
-    const session = this.ctx.sessions.prepare(options.sessionId, {
-      ...(options.seed === undefined ? {} : { seed: options.seed }),
-      ...(options.meta === undefined ? {} : { meta: options.meta }),
-    });
-    const agent = {
-      id: options.sessionId,
-      session,
-      followup: (input) => session.append('user/message', input, { surfaceOp: 'append' }),
-      whenIdle: () => this.running.get(session.id) ?? Promise.resolve(),
-    };
-    const detachSession = this.ctx.sessions.enter(session);
-    const detachAgent = this.ctx.agents.enter(agent);
-    const off = this.ctx.on('session/event', (subject, event) => {
-      if (subject !== session || event.type !== 'user/message') return;
-      this.enqueue(session, event);
-    });
-    let disposed = false;
-    const dispose = async () => {
-      if (disposed) return;
-      disposed = true;
-      off();
-      detachAgent();
-      detachSession();
-      this.running.delete(session.id);
-    };
-    try {
-      this.ctx.sessions.announce(session);
-      await this.ctx.agents.announce(agent, 'create');
-    } catch (error) {
-      await dispose();
-      throw error;
+    if (this.config.modelsConfigPath) {
+      try {
+        this.config.models = JSON.parse(await readFile(this.config.modelsConfigPath, 'utf8')).models;
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
     }
-    return { agent, dispose };
-  }
-
-  async resume(ownerCtx, options) {
-    const session = this.ctx.sessions.prepare(options.resumeSessionId, {});
-    const agent = {
-      id: options.resumeSessionId,
-      session,
-      followup: (input) => session.append('user/message', input, { surfaceOp: 'append' }),
-      whenIdle: () => this.running.get(session.id) ?? Promise.resolve(),
-    };
-    const detachSession = this.ctx.sessions.enter(session);
-    const detachAgent = this.ctx.agents.enter(agent);
-    const off = this.ctx.on('session/event', (subject, event) => {
-      if (subject !== session || event.type !== 'user/message') return;
-      this.enqueue(session, event);
+    const manifestPath = this.config.manifestPath || process.env.STUDYUI_ZCODE_MANIFEST;
+    const storageRoot = this.config.storageRoot || process.env.STUDYUI_ZCODE_STORAGE;
+    const sdk = this.config.sdk ?? (await loadKernelSdk(manifestPath));
+    this.schedule = await createKernelSchedule({
+      sdk,
+      storageRoot,
+      cwd: this.config.cwd || process.cwd(),
+      onError: (error) => this.ctx.logger.error(error),
     });
-    let disposed = false;
-    const dispose = async () => {
-      if (disposed) return;
-      disposed = true;
-      off();
-      detachAgent();
-      detachSession();
-      this.running.delete(session.id);
-    };
     try {
-      this.ctx.sessions.announce(session);
-      await this.ctx.agents.announce(agent, 'resume');
-    } catch (error) {
-      await dispose();
-      throw error;
-    }
-    return { agent, dispose };
-  }
-
-  enqueue(session, event) {
-    const previous = this.running.get(session.id) ?? Promise.resolve();
-    const next = previous.then(() => this.handleTurn(session, event)).catch(() => {});
-    this.running.set(session.id, next);
-    next.finally(() => {
-      if (this.running.get(session.id) === next) this.running.delete(session.id);
-    });
-  }
-
-  async handleTurn(session, event) {
-    const prompt = userText(event.data);
-    if (prompt.length === 0) return;
-    const boundary = this.ctx.agents.turnBoundaryOf(session);
-    const turn = boundary.lastTurn + 1;
-    try {
-      session.append('turn/start', { turn });
-    } catch (error) {
-      return;
-    }
-    const result = await runZcode({
-      prompt,
-      cwd: this.config.cwd,
-      bin: this.config.bin,
-      binArgs: this.config.binArgs,
-      timeoutMs: this.config.timeoutMs,
-      args: this.config.args,
-      env: this.config.env,
-    });
-    if (!result.ok) {
-      const message = result.timedOut
-        ? 'ZCode turn timed out'
-        : result.stderr.trim() || `ZCode exited ${result.exitCode}`;
-      this.appendEnd(session, turn, { kind: 'error', error: { message, code: 'ZCODE_TURN_FAILED' } });
-      return;
-    }
-    try {
-      session.append(
-        'assistant/message',
-        {
-          turn,
-          step: 1,
-          message: createAssistantMessage({
-            content: [{ type: 'text', text: result.text }],
-            source: {
-              kind: 'model',
-              provider: MODEL_SOURCE,
-              model: this.config.model ?? 'deepseek-v4.1-flash',
-            },
-          }),
-          stream: [],
-          ...(result.usage === null ? {} : { usage: result.usage }),
-        },
-        { surfaceOp: 'append' },
-      );
-    } catch (error) {
-      this.appendEnd(session, turn, {
-        kind: 'error',
-        error: { message: String(error), code: 'ZCODE_APPEND_FAILED' },
+      this.manager = await createKernelManager({
+        ...this.config,
+        sdk,
+        manifestPath,
+        storageRoot,
+        automationPort: this.schedule.port,
+        onListenerError: (error) => this.ctx.logger.error(error),
       });
-      return;
+    } catch (error) {
+      await this.schedule.close();
+      throw error;
     }
-    this.appendEnd(session, turn, { kind: 'completed' });
+    this.schedule.bind(this.manager);
+    this.ctx.effect(
+      () => async () => {
+        await this.schedule.close();
+        await this.manager.close();
+      },
+      'zcode-kernel.close',
+    );
   }
+}
 
-  appendEnd(session, turn, reason) {
-    try {
-      session.append('turn/end', { turn, reason });
-    } catch {
-      // The session may already be disposed while the turn is settling.
-    }
+/** Model metadata only. All generation calls are admitted by the kernel. */
+class KernelModelCatalog extends LlmAdapter {
+  constructor(models) {
+    super();
+    this.models = models;
   }
+  providerInfo(provider) {
+    return { id: provider, name: provider };
+  }
+  async listModels(provider) {
+    return this.models
+      .filter((m) => m.providerId === provider)
+      .map((m) => ({
+        provider,
+        id: m.modelId,
+        name: m.name || m.modelId,
+        contextWindow: m.contextWindow || 128000,
+        inputModalities: m.inputModalities || [
+          'text',
+          ...(m.inputFormat?.supportsImage || m.properties?.inputFormat?.supportsImage ? ['image'] : []),
+        ],
+      }));
+  }
+  async resolveModel(provider, model) {
+    const found = (await this.listModels(provider)).find((m) => m.id === model);
+    if (!found) throw new Error(`Model is not configured: ${provider}/${model}`);
+    return found;
+  }
+  async *stream() {
+    throw new Error('Model execution must use ZCode session admission');
+  }
+}
 
-  /**
-   * Drive one ZCode turn without writing session events. Kept for diagnostics
-   * and for the stage 3 app-server transport.
-   */
-  async runTurn(prompt, options = {}) {
-    return runZcode({
-      prompt,
-      cwd: this.config.cwd,
-      bin: this.config.bin,
-      binArgs: this.config.binArgs,
-      timeoutMs: this.config.timeoutMs,
-      ...options,
+export class ZcodeUiAgents extends Service {
+  static inject = [
+    'zcodeKernel',
+    'sessions',
+    'agents',
+    'llm',
+    'agentDefaultModel',
+    'attachments',
+    'sessionProjections',
+  ];
+  constructor(ctx) {
+    super(ctx, 'agentLoop');
+  }
+  async [Service.init]() {
+    this.kernelCtx = this.ctx;
+    this.host = this.ctx.zcodeKernel;
+    this.sessions = this.ctx.sessions;
+    this.attachments = this.ctx.attachments;
+    this.agents = this.ctx.agents;
+    this.llm = this.ctx.llm;
+    this.defaults = this.ctx.agentDefaultModel;
+    this.manager = this.ctx.zcodeKernel.manager;
+    await this.ctx.sessionProjections.register(modelSelectionProjectionDefinition);
+    this.handles = new Map();
+    this.attaching = new Map();
+    this.ctx.effect(() => this.ctx.agents.setFactory(this), 'zcode-ui.factory');
+    this.refreshCatalog();
+    // Archive membership is UI metadata. Its execution interlock applies before
+    // native admission, including schedule/API calls that do not use this Agent.
+    this.ctx.inject(['workspaceRegistry'], (archiveCtx) => {
+      const registry = archiveCtx.workspaceRegistry;
+      archiveCtx.effect(
+        () =>
+          this.manager.setAdmissionGuard(async (id) => {
+            let info = await this.manager.get(id);
+            const visited = new Set();
+            while (info && !visited.has(info.id)) {
+              visited.add(info.id);
+              if (registry.archivedSessionIds.includes(info.id))
+                throw Object.assign(new Error('Session is archived; restore it before running work'), {
+                  code: 'SESSION_ARCHIVED',
+                });
+              if (!['subagent', 'subagent_child'].includes(info.taskType) || !info.parentSessionId) break;
+              info = await this.manager.get(info.parentSessionId);
+            }
+          }),
+        'zcode-ui.archive-admission',
+      );
+      archiveCtx.on('workspace/session-archived', async ({ sessionId }) => {
+        const agent = this.agents.get(sessionId);
+        if (agent) await agent.cancel({ kind: 'user' });
+        else {
+          await this.manager.clearQueueItems(sessionId);
+          await this.manager.cancel(sessionId);
+        }
+      });
     });
   }
-
+  refreshCatalog() {
+    this.catalogHandle?.();
+    const models = this.manager.models();
+    this.catalogHandle = models.length
+      ? this.llm.registerAdapter(
+          [...new Set(models.map((m) => m.providerId))],
+          new KernelModelCatalog(models),
+        )
+      : null;
+  }
+  async ensureAttached(id) {
+    const live = this.agents.get(id);
+    if (live) return live;
+    if (!this.attaching.has(id)) {
+      const attaching = this.agents.resume({ resumeSessionId: id }).then((handle) => handle.agent);
+      this.attaching.set(id, attaching);
+      void attaching.finally(() => this.attaching.delete(id)).catch(() => {});
+    }
+    return this.attaching.get(id);
+  }
+  async createAgent(ownerCtx, options) {
+    options.signal?.throwIfAborted();
+    const model = options.agentOptions || this.defaults.currentSelection();
+    const input = {
+      id: options.sessionId,
+      cwd: options.meta?.cwd || process.cwd(),
+      mode: this.host.config.runtimeConfig?.mode || 'build',
+      ...(model?.provider && model?.model
+        ? {
+            model: {
+              providerId: model.provider,
+              modelId: model.model,
+              ...(model.reasoningEffort ? { options: { reasoningLevel: model.reasoningEffort } } : {}),
+            },
+          }
+        : {}),
+    };
+    let record;
+    if (options.meta?.parentSession) {
+      const prefix = (options.seed || []).slice(0, options.inheritedEventCount);
+      const end = prefix.findLast((e) => e.type === 'turn/end');
+      const start = prefix.findLast((e) => e.type === 'turn/start');
+      if (!end || end.data.reason.kind !== 'completed' || start?.seq > end.seq) {
+        throw new Error('Choose a completed turn to create a conversation branch');
+      }
+      const user = prefix.findLast((e) => e.type === 'user/message' && e.seq > start.seq && e.seq < end.seq);
+      if (!user) throw new Error('Fork target has no persisted user input');
+      record = await this.manager.fork(options.meta.parentSession, {
+        id: options.sessionId,
+        afterUserMessageId: user.data.id,
+      });
+    } else record = await this.manager.create(input);
+    return this.publish(ownerCtx, record, options, 'create');
+  }
+  async resume(ownerCtx, options) {
+    options.signal?.throwIfAborted();
+    return this.publish(ownerCtx, await this.manager.resume(options.resumeSessionId), options, 'resume');
+  }
+  async publish(ownerCtx, record, options, source) {
+    const lineage = record.parentSessionId ? { parentSession: record.parentSessionId } : {};
+    const snapshot = await createKernelUiSnapshot({
+      id: record.id,
+      manager: this.manager,
+      Session,
+      appendPluginRecord,
+      attachmentStore: this.attachments,
+      header: {
+        version: SESSION_FORMAT_VERSION,
+        id: record.id,
+        cwd: record.cwd,
+        createdAt: record.createdAt,
+        isSeeded: false,
+        ...lineage,
+      },
+    });
+    const session = this.sessions.prepare(record.id, {
+      seed: snapshot.events,
+      meta: { cwd: record.cwd, createdAt: record.createdAt, ...lineage },
+    });
+    const detachSession = this.sessions.enter(session);
+    const agent = new KernelUiAgent(
+      this.kernelCtx,
+      this.manager,
+      session,
+      record,
+      options.agentOptions,
+      snapshot.projection,
+    );
+    let detachAgent;
+    let disposing;
+    const dispose = () =>
+      (disposing ??= (async () => {
+        try {
+          await agent.dispose();
+        } finally {
+          detachAgent?.();
+          detachSession();
+          this.handles.delete(record.id);
+        }
+      })());
+    try {
+      this.sessions.announce(session);
+      await agent.attach();
+      const commit = await options.setup?.(agent.ctx, agent);
+      options.signal?.throwIfAborted();
+      await commit?.commit();
+      detachAgent = this.agents.enter(agent);
+      await this.agents.announce(agent, source);
+      ownerCtx.effect(() => dispose, `zcode-ui.session(${record.id})`);
+      this.handles.set(record.id, { agent, dispose });
+      return { agent, dispose };
+    } catch (error) {
+      await dispose();
+      throw error;
+    }
+  }
   async whenIdle() {
-    await Promise.all([...this.running.values()]);
+    await Promise.all([...this.handles.values()].map((h) => h.agent.whenIdle()));
+  }
+}
+
+export class KernelDefaultModel extends Service {
+  static inject = ['zcodeKernel'];
+  constructor(ctx) {
+    super(ctx, 'agentDefaultModel');
+  }
+  [Service.init]() {
+    this.host = this.ctx.zcodeKernel;
+  }
+  currentSelection() {
+    const model = this.host.manager.models()[0];
+    return model ? { provider: model.providerId, model: model.modelId } : { provider: '', model: '' };
+  }
+  async saveSelection(next) {
+    const host = this.host;
+    const models = host.config.models || [];
+    const selected = models.find((m) => m.providerId === next.provider && m.modelId === next.model);
+    if (!selected) throw new Error('Choose a configured model');
+    const ordered = [selected, ...models.filter((m) => m !== selected)];
+    await host.manager.configureModels(ordered);
+    host.config.models = ordered;
+    if (host.config.modelsConfigPath)
+      await writeFile(host.config.modelsConfigPath, JSON.stringify({ models: ordered }, null, 2), {
+        mode: 0o600,
+      });
+  }
+}
+
+/** Title edits go through native persistence; DSH receives only the event projection. */
+export class KernelSessionTitle extends Service {
+  static inject = ['zcodeKernel', 'sessionProjections'];
+  constructor(ctx) {
+    super(ctx, 'sessionTitle');
+  }
+  async [Service.init]() {
+    this.manager = this.ctx.zcodeKernel.manager;
+    await this.ctx.sessionProjections.register(titleProjectionDefinition);
+  }
+  get(session) {
+    return foldSessionTitle(session.snapshotEvents());
+  }
+  async rename(session, raw) {
+    const title = normalizeSessionTitle(raw, 512);
+    if (!title) throw new SessionTitleInvalidError('请填写会话名称。');
+    await this.manager.rename(session.id, title);
+    const snapshot = this.get(session);
+    if (snapshot?.title !== title) throw new Error('Native title event has not reached the live session');
+    return snapshot;
   }
 }
 
 export function apply(ctx, config = {}) {
-  ctx.plugin(ZcodeAgentLoop, config);
+  ctx.plugin(ZcodeKernel, config);
+  ctx.plugin(KernelDefaultModel);
+  ctx.plugin(KernelSessionTitle);
+  ctx.plugin(ZcodeUiAgents);
 }

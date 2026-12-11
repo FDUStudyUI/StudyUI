@@ -6,16 +6,37 @@
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
-    "./client": "./lib/zcode-client.js",
+    "./ui-persistence": "./lib/ui-persistence.js",
+    "./ui-controls": "./lib/ui-controls.js",
+    "./ui-terminal": "./lib/ui-terminal.js",
+    "./ui-user-questions": "./lib/ui-user-questions.js",
+    "./ui-goal": "./lib/ui-goal.js",
+    "./ui-runtime-settings": "./lib/ui-runtime-settings.js",
+    "./ui-subagents": "./lib/ui-subagents.js",
+    "./ui-teams": "./lib/ui-teams.js",
+    "./ui-jobs": "./lib/ui-jobs.js",
+    "./ui-schedule": "./lib/ui-schedule.js",
+    "./ui-workspace": "./lib/ui-workspace.js",
+    "./ui-mcp": "./lib/ui-mcp.js",
+    "./ui-dynamic-tools": "./lib/ui-dynamic-tools.js",
+    "./host-api": "./lib/host-api.js",
     "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@js-temporal/polyfill": "0.5.1",
+    "@deepseek-ai/dsh-util-time": "0.2.2-rc.5",
+    "croner": "10.0.1"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "*",
     "@deepseek-ai/dsh-agent": "*",
     "@deepseek-ai/dsh-llm": "*",
-    "@deepseek-ai/dsh-session": "*"
+    "@deepseek-ai/dsh-session": "*",
+    "@deepseek-ai/dsh-session-title": "*",
+    "@deepseek-ai/dsh-session-persistence": "*",
+    "@deepseek-ai/dsh-scope": "*"
   },
   "scripts": {
-    "test": "node --test test/zcode-client.test.js"
+    "test": "node --test test/*.test.js"
   }
 }

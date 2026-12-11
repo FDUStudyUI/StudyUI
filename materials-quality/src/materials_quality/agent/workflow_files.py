@@ -145,7 +145,7 @@ class WorkflowFileStore:
             )
         return rows
 
-    def restore(self, flow_id: str, revision: str, validator=None):
+    def restore(self, flow_id: str, revision: str, validator=None, *, expected_revision=None):
         if not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{64}", revision):
             raise ValueError("Invalid workflow revision")
         flow_path = self._path(flow_id)
@@ -154,6 +154,8 @@ class WorkflowFileStore:
         if len(candidates) != 1:
             raise FileNotFoundError("Workflow revision not found")
         _current, expected = self.read(flow_id)
+        if expected_revision is not None and expected != expected_revision:
+            raise WorkflowConflictError("Workflow was changed by another editor")
         restored = json.loads(candidates[0].read_text(encoding="utf-8"))
         # Validate before writing: a historical revision that no longer passes
         # today's validation must not replace the current saved workflow.
@@ -179,13 +181,15 @@ class WorkflowFileStore:
             imported.append(str(flow["id"]))
         return imported
 
-    def delete(self, flow_id: str) -> Path:
+    def delete(self, flow_id: str, *, expected_revision=None) -> Path:
         """Move a workflow to a local recovery folder rather than discarding it."""
         path = self._path(flow_id)
         trash = self.root / ".trash"
         with self._lock, self._file_lock:
             if not path.is_file():
                 raise FileNotFoundError(path)
+            if expected_revision is not None and self._revision(path.read_bytes()) != expected_revision:
+                raise WorkflowConflictError("Workflow was changed by another editor")
             trash.mkdir(exist_ok=True)
             target = trash / f"{path.stem}-{uuid.uuid4()}.json"
             if not target.resolve().is_relative_to(self.root):

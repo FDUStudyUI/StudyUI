@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LAUNCHER = ROOT / "scripts" / "start_demo.py"
-BUILDER = ROOT / "scripts" / "build_portable.py"
+BUILDER = ROOT / "scripts" / "build_linux_source.py"
 BRANDING = ROOT / "scripts" / "branding.py"
 
 
@@ -41,12 +41,10 @@ def test_start_demo_loads_sibling_branding_helper():
     assert callable(helper)
 
 
-def test_portable_builder_loads_sibling_branding_helper():
+def test_source_builder_loads_sibling_collector():
     builder = load_module(BUILDER, "bugfix_portable_builder_import")
-    helper = builder.strip_vendor_branding
-    assert Path(helper.__code__.co_filename).resolve() == BRANDING.resolve()
-    # The portable archive must keep shipping the helper the launcher imports.
-    assert "scripts/branding.py" in builder.INCLUDE_FILES
+    assert Path(builder.sources.__file__).resolve() == (ROOT / "scripts" / "package_sources.py").resolve()
+    assert BRANDING in builder.sources.collect_files()
 
 
 def test_launcher_entry_points_resolve_branding_without_starting_anything():

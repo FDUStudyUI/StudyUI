@@ -1,9 +1,4 @@
-"""Provision the DSH Web surface and its launch environment for StudyUI.
-
-StudyUI's browser surface is the shipped DSH Web app composed into a private
-profile. This module owns only the profile files and the child-process
-environment; the installed DSH package and its frontend dist stay untouched.
-"""
+"""Compose the retained browser surface with ZCode as its execution kernel."""
 
 from __future__ import annotations
 
@@ -13,511 +8,330 @@ import re
 import shutil
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
 
-from . import dsh_engine
 from .model_profiles import KEYRING_SERVICE
+from .web_log import parse_ready_url, redact_line, redact_token  # noqa: F401
 
 WEB_PROFILE = "studyui-web"
-WEB_BUNDLES = ("@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app")
-OFFICIAL_HOSTS = frozenset({"api.deepseek.com", "api.deepseek.cn"})
-OFFICIAL_BASE_URL = "https://api.deepseek.com/anthropic"
-DEFAULT_MODEL = "deepseek-flash"
-DEFAULT_HOST = "127.0.0.1"
-DEFAULT_PORT = 8030
-DEFAULT_BACKEND_PORT = 8031
-
-_PROFILE_PACKAGE = {
-    "name": "dsh-profile-studyui-web",
-    "private": True,
-    "dependencies": {},
-    "dsh": {"profile": {"bundles": list(WEB_BUNDLES)}},
+WEB_VERSION = "0.2.2-rc.5"
+DEFAULT_HOST, DEFAULT_PORT, DEFAULT_BACKEND_PORT = "127.0.0.1", 8030, 8031
+CLIENT_ONLY_WEB_PACKAGES = {
+    "terminal-controller": "@deepseek-ai/dsh-api-terminal-controller",
+    "job-controller": "@deepseek-ai/dsh-api-job-controller",
 }
-
-# Same content the shipped `web` profile template writes, so the profile can be
-# created without booting DSH first.
-_CORDIS_YML = """# dsh profile root — an empty entry list. The tree is composed as patches:
-# each bundle in package.json's dsh.profile.bundles, then cordis.patch.yml, then any
-# --patch overlays. Edit cordis.patch.yml, not this file.
-[]
-"""
-
-_PNPM_WORKSPACE = """packages:
-  - .
-
-nodeLinker: hoisted
-autoInstallPeers: false
-"""
-
-_PATCH_TEMPLATE = """# StudyUI DSH Web profile patch layer. Created once by scripts/setup_dsh.py;
-# later edits (including values saved by the DSH Models page) are preserved.
-#
-# The model/provider block is managed by StudyUI so any OpenAI-compatible
-# StudyUI profile can become a DSH pi-ai route without per-provider code.
-- id: agent-default-model
-  config:
-    provider: deepseek-official
-    model: {model}
-"""
+BASE_UI_ENTRIES = frozenset(
+    [
+        "timer",
+        "plugin-manager",
+        "hmr",
+        "llm",
+        "session",
+        "deepseek-llm-api-extensions",
+        "typert",
+        "typert-loader",
+        "typert-gateway",
+        "remote-access",
+        "agent",
+        "config-editor",
+        "settings",
+        "credentials",
+        "attachment-local",
+        "session-query-sqlite",
+        "session-projection",
+        "storage",
+        "storage-json",
+        "storage-domain",
+        "session-projection-cache",
+        "commands",
+    ]
+)
+EXCLUDED_WEB_ENTRIES = frozenset(
+    [
+        "desktop-product-telemetry",
+        "product-analytics",
+        "subagent-model-selection-settings",
+        "message-feedback",
+        "open-in-app",
+        "ui-open-in-app",
+        "schedule",
+        "job-controller",
+        "terminal-controller",
+        "mcp-manager",
+        "ui-settings-account",
+        "ui-account-notifications",
+        "cordis-inspect-providers",
+        "harness-dev-context",
+        "office-kit",
+        "workspace-dependencies",
+        "skill-office",
+        "agent-preset-registry",
+        "ui-agent-preset",
+        "ui-brand-official",
+        "ui-message-feedback",
+        "ui-settings-models",
+        "ui-settings-session-log",
+        "workspace-changes",
+        "deliverable-file-references",
+        "ui-settings-shell",
+        "ui-settings-agent-loop",
+        "ui-settings-subagent",
+        "ui-settings-web-search",
+    ]
+)
 
 
 class DshWebError(RuntimeError):
-    """Raised when the DSH Web surface cannot be provisioned."""
+    """Required browser deployment files are unavailable."""
+
+
+def web_home(settings_path: Path) -> Path:
+    return Path(settings_path).parent / "webui-home"
 
 
 def web_profile_dir(settings_path: Path) -> Path:
-    """Directory of StudyUI's DSH Web profile under the configured DSH home."""
-    return dsh_engine.resolve_dsh_home(settings_path) / "profiles" / WEB_PROFILE
+    return web_home(settings_path) / "profiles" / WEB_PROFILE
 
 
 def default_workspace_root(settings_path: Path) -> Path:
-    """Agent workspace root, kept separate from the DSH home directory."""
     return Path(settings_path).parent / "workspace"
 
 
 def settings_data(settings_path: Path) -> dict:
-    try:
-        data = json.loads(Path(settings_path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    if not Path(settings_path).is_file():
         return {}
-    return data if isinstance(data, dict) else {}
-
-
-def select_model(settings_path: Path, profile_id: str | None = None) -> dict:
-    """Return the StudyUI model profile DSH Web should use."""
-    data = settings_data(settings_path)
-    models = data.get("models") or {}
-    selected = profile_id or os.environ.get("STUDYUI_WEB_MODEL_PROFILE") or data.get("active_model_id") or ""
-    profile = models.get(selected) if isinstance(models, dict) else None
-    if not isinstance(profile, dict) or not profile:
-        raise DshWebError("StudyUI 尚未配置模型。请先在 StudyUI 中配置 DeepSeek 官方模型，再启动 DSH Web。")
-    return profile
-
-
-def model_host(profile: dict) -> str:
-    return (urlsplit(str(profile.get("base_url") or "")).hostname or "").lower()
-
-
-def is_official_model(profile: dict) -> bool:
-    return model_host(profile) in OFFICIAL_HOSTS
-
-
-def official_profiles(settings_path: Path) -> list[tuple[str, dict]]:
-    models = settings_data(settings_path).get("models") or {}
-    if not isinstance(models, dict):
-        return []
-    available = []
-    for profile_id, profile in models.items():
-        if isinstance(profile, dict) and is_official_model(profile):
-            available.append((str(profile_id), profile))
-    return available
-
-
-def official_models(settings_path: Path) -> list[str]:
-    available = []
-    for profile_id, profile in official_profiles(settings_path):
-        label = str(profile.get("name") or profile.get("model") or "DeepSeek")
-        available.append(f"{label} [{profile_id}]")
-    return available
-
-
-def resolve_model(
-    settings_path: Path,
-    profile_id: str | None = None,
-    *,
-    allow_official_fallback: bool = True,
-) -> tuple[dict, str | None]:
-    """Select a model for DSH Web, optionally falling back to the only official one.
-
-    Non-DeepSeek OpenAI-compatible gateways are not valid DSH endpoints.
-    When the active model is not official and exactly one official profile
-    exists, use it and return a notice instead of failing the default launcher.
-    """
-    data = settings_data(settings_path)
-    models = data.get("models") or {}
-    models = models if isinstance(models, dict) else {}
-    explicit = profile_id or os.environ.get("STUDYUI_WEB_MODEL_PROFILE")
-    if explicit:
-        profile = models.get(explicit)
-        if not isinstance(profile, dict) or not profile:
-            raise DshWebError(f"找不到模型配置: {explicit}")
-        return profile, None
-    active_id = str(data.get("active_model_id") or "")
-    active = models.get(active_id)
-    if isinstance(active, dict) and active:
-        return active, None
-    official = official_profiles(settings_path)
-    if allow_official_fallback and len(official) == 1:
-        fallback_id, fallback = official[0]
-        label = str(fallback.get("name") or fallback.get("model") or fallback_id)
-        return fallback, f"当前激活模型不是 DeepSeek 官方端点，DSH Web 改用 {label} [{fallback_id}]。"
-    if isinstance(active, dict) and active:
-        validate_official_model(active, available=official_models(settings_path))
-    raise DshWebError("StudyUI 尚未配置模型。请先在 StudyUI 中配置 DeepSeek 官方模型，再启动 DSH Web。")
-
-
-def validate_official_model(profile: dict, *, available: list[str] | None = None) -> None:
-    """Reject non-DeepSeek gateways; DSH Web speaks Messages only."""
-    if is_official_model(profile):
-        return
-    name = str(profile.get("name") or profile.get("model") or "当前模型")
-    url = str(profile.get("base_url") or "未配置")
-    hint = ""
-    if available:
-        hint = f" 可用模型: {', '.join(available)}；也可用 STUDYUI_WEB_MODEL_PROFILE=<id> 指定。"
-    raise DshWebError(
-        "DSH Web 只支持 DeepSeek 官方端点 (api.deepseek.com / api.deepseek.cn)；"
-        f"当前模型 {name} 使用 {url}。请在 StudyUI 中切换到 DeepSeek 官方模型后再启动。{hint}"
-    )
+    value = json.loads(Path(settings_path).read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise DshWebError("Model settings must be an object")
+    return value
 
 
 def resolve_api_key(profile: dict) -> str:
+    fallback = os.environ.get("STUDYUI_MODEL_API_KEY", "") or os.environ.get("OPENAI_API_KEY", "")
     ref = str(profile.get("credential_ref") or "")
     if ref in {"", "environment"}:
-        return os.environ.get("STUDYUI_MODEL_API_KEY", "") or os.environ.get("OPENAI_API_KEY", "")
+        return fallback
+    import keyring
+
     try:
-        import keyring
-    except ImportError:
-        return ""
-    try:
-        key = keyring.get_password(KEYRING_SERVICE, ref) or ""
-    except Exception:
-        key = ""
-    return key or os.environ.get("STUDYUI_MODEL_API_KEY", "") or os.environ.get("OPENAI_API_KEY", "")
+        return keyring.get_password(KEYRING_SERVICE, ref) or fallback
+    except keyring.errors.KeyringError:
+        return fallback
 
 
-def _is_within(path: Path, parent: Path) -> bool:
-    try:
-        Path(path).resolve().relative_to(Path(parent).resolve())
-        return True
-    except (OSError, ValueError):
-        return False
+def configured_models(settings_path: Path) -> list[dict]:
+    settings = settings_data(settings_path)
+    result = []
+    for identifier, profile in (settings.get("models") or {}).items():
+        key = resolve_api_key(profile)
+        if key:
+            result.append(
+                {
+                    "providerId": identifier,
+                    "modelId": profile["model"],
+                    "name": profile.get("name") or profile["model"],
+                    "baseUrl": profile["base_url"],
+                    "apiKey": key,
+                    "apiFormat": profile.get("api_format") or "openai-chat-completions",
+                    "contextWindow": profile.get("context_window") or 128000,
+                }
+            )
+    return sorted(result, key=lambda item: item["providerId"] != settings.get("active_model_id"))
 
 
-def assert_isolated(dsh_home: Path, workspace_root: Path) -> None:
-    """DSH_HOME must not be reachable from (or contain) the agent workspace."""
-    if _is_within(dsh_home, workspace_root) or _is_within(workspace_root, dsh_home):
-        raise DshWebError(
-            "DSH_HOME 与 agent 工作区必须是相互独立的目录；"
-            f"当前 DSH_HOME={dsh_home}，workspace={workspace_root}。"
-        )
+def bundle_entries(text: str) -> dict[str, str]:
+    """Extract pinned bundle insert rows while retaining YAML expressions."""
+    entries, key, rows = {}, None, []
+    for line in text.splitlines():
+        match = re.match(r"^    - id: ([\w-]+)\s*$", line)
+        if match:
+            if key:
+                entries[key] = "\n".join(rows).rstrip() + "\n"
+            key, rows = match[1], [line[4:]]
+        elif key and line and not line.startswith((" ", "#")):
+            entries[key] = "\n".join(rows).rstrip() + "\n"
+            key, rows = None, []
+        elif key and line.startswith("      "):
+            rows.append(line[4:])
+    if key:
+        entries[key] = "\n".join(rows).rstrip() + "\n"
+    return entries
 
 
-def stale_credentials_warning(dsh_home: Path) -> str | None:
-    """Warn when a stored DSH credential would override the launch key."""
-    path = Path(dsh_home) / ".credentials.yaml"
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError:
-        return None
-    if "DEEPSEEK_API_KEY" in text:
-        return f"{path} 中的 DEEPSEEK_API_KEY 会覆盖启动环境注入的密钥；若模型鉴权失败，请更新或删除该条目。"
-    return None
-
-
-GENERIC_PROVIDER = "studyui"
-GENERIC_KEY_ENV = "STUDYUI_MODEL_API_KEY"
-_MODEL_START = "# BEGIN studyui-model"
-_MODEL_END = "# END studyui-model"
-
-
-def _yaml(value) -> str:
-    return json.dumps(str(value), ensure_ascii=False)
-
-
-def _strip_model_block(text: str) -> str:
-    text = re.sub(r"(?ms)^# BEGIN studyui-model.*?^# END studyui-model\s*", "", text)
-    for block_id in ("agent-default-model", "llm-pi-ai"):
-        text = re.sub(
-            rf"(?ms)^- id: {re.escape(block_id)}\n(?:  .*\n|\n)*?(?=^- |\Z)",
-            "",
-            text,
-        )
-    return text
-
-
-def pi_ai_base_url(profile: dict) -> str:
-    raw = str(profile.get("base_url") or "").rstrip("/")
-    parsed = urlsplit(raw)
-    if (parsed.hostname or "").lower() == "opencode.ai" and parsed.path.rstrip("/") == "/zen/go":
-        return raw + "/v1"
-    return raw
-
-
-def model_patch(profile: dict) -> str:
-    """Render one StudyUI model as the DSH Web model row.
-
-    Official DeepSeek keeps the native adapter; every other OpenAI-compatible
-    profile becomes a single generic llm-pi-ai route. No host-specific code is
-    needed when a new gateway is added.
-    """
-    model = str(profile.get("model") or DEFAULT_MODEL)
-    effort = str(profile.get("reasoning_effort") or "max")
-    provider = "deepseek-official" if is_official_model(profile) else GENERIC_PROVIDER
-    lines = [
-        _MODEL_START,
-        "- id: agent-default-model",
-        "  config:",
-        f"    provider: {provider}",
-        f"    model: {_yaml(model)}",
-        f"    reasoningEffort: {_yaml(effort)}",
+def compose_profile(modules: Path, config: dict) -> str:
+    vendor = modules / "@deepseek-ai"
+    base = bundle_entries((vendor / "dsh-base/cordis.patch.yml").read_text(encoding="utf-8"))
+    web = bundle_entries((vendor / "dsh-web-app/cordis.patch.yml").read_text(encoding="utf-8"))
+    selected = [value for key, value in base.items() if key in BASE_UI_ENTRIES]
+    selected += [value for key, value in web.items() if key not in EXCLUDED_WEB_ENTRIES]
+    for identifier, package in CLIENT_ONLY_WEB_PACKAGES.items():
+        entry = (modules / package / "studyui-client-only.mjs").resolve()
+        selected.append(f"- id: {identifier}-browser\n  name: {json.dumps(str(entry), ensure_ascii=False)}\n")
+    # Host file browsing has no model tools. The kernel supplies execution tools.
+    selected.append("- id: ui-filesystem\n  name: '@deepseek-ai/dsh-fs-local'\n")
+    selected += [
+        "- id: zcode-kernel\n  name: zcode-agent-loop\n  config: "
+        + json.dumps(config, ensure_ascii=False)
+        + "\n"
     ]
-    if provider == GENERIC_PROVIDER:
-        base_url = pi_ai_base_url(profile)
-        name = str(profile.get("name") or model)
-        context = profile.get("context_window") or 1_000_000
-        max_tokens = profile.get("max_output_tokens") or 128_000
-        lines += [
-            "- id: llm-pi-ai",
-            "  config:",
-            "    providers:",
-            f"      {GENERIC_PROVIDER}:",
-            "        api: openai-completions",
-            f"        baseURL: {_yaml(base_url)}",
-            f"        apiKeyEnv: {GENERIC_KEY_ENV}",
-            f"        displayName: {_yaml(name)}",
-        ]
-        if (urlsplit(base_url).hostname or "").lower() == "opencode.ai":
-            lines += [
-                "        headers:",
-                f"          x-opencode-session: {_yaml(str(profile.get('id') or 'studyui'))}",
-            ]
-        lines += [
-            "        models:",
-            f"          - id: {_yaml(model)}",
-            f"            name: {_yaml(model)}",
-            f"            contextWindow: {int(context)}",
-            f"            maxTokens: {int(max_tokens)}",
-        ]
-    lines.append(_MODEL_END)
-    return "\n".join(lines) + "\n"
+    for identifier, module in [
+        ("persistence", "ui-persistence"),
+        ("controls", "ui-controls"),
+        ("user-questions", "ui-user-questions"),
+        ("goal", "ui-goal"),
+        ("runtime-settings", "ui-runtime-settings"),
+        ("subagents", "ui-subagents"),
+        ("teams", "ui-teams"),
+        ("jobs", "ui-jobs"),
+        ("schedule", "ui-schedule"),
+        ("workspace", "ui-workspace"),
+        ("terminal", "ui-terminal"),
+        ("mcp", "ui-mcp"),
+        ("dynamic-tools", "ui-dynamic-tools"),
+        ("host-api", "host-api"),
+    ]:
+        selected.append(f"- id: zcode-{identifier}\n  name: zcode-agent-loop/{module}\n")
+    selected.append("- id: studyui\n  name: studyui-dsh\n")
+    return "\n".join(selected)
 
 
-def configure_web_model(settings_path: Path, profile: dict) -> Path:
-    """Write the managed model/provider block into the StudyUI Web profile."""
-    profile_dir = ensure_web_profile(settings_path)
-    patch = profile_dir / "cordis.patch.yml"
-    text = patch.read_text(encoding="utf-8") if patch.is_file() else ""
-    text = _strip_model_block(text)
-    patch.write_text(text.rstrip("\n") + "\n\n" + model_patch(profile), encoding="utf-8")
-    return profile_dir
+def install_client_only_entries(modules: Path) -> None:
+    """Expose retained browser bundles without importing their former controllers."""
+    for package in CLIENT_ONLY_WEB_PACKAGES.values():
+        root = modules / package
+        manifest = json.loads((root / "package.json").read_text(encoding="utf-8"))
+        client = manifest.get("exports", {}).get("./client")
+        client = client.get("default") if isinstance(client, dict) else client
+        if (
+            manifest.get("name") != package
+            or manifest.get("version") != WEB_VERSION
+            or manifest.get("dsh", {}).get("client", {}).get("platform") != "web"
+            or not isinstance(client, str)
+            or not (root / client).is_file()
+        ):
+            raise DshWebError(f"Pinned browser bundle is unavailable: {package}")
+        # The Loader's client registry discovers the nearest package manifest.
+        # This entry deliberately has no imports, injections or host services.
+        (root / "studyui-client-only.mjs").write_text(
+            "// StudyUI browser discovery only; execution is provided by ZCode.\n"
+            "export function apply() {}\n",
+            encoding="utf-8",
+        )
 
 
-def ensure_web_profile(settings_path: Path, *, model: str = DEFAULT_MODEL) -> Path:
-    """Create the StudyUI DSH Web profile, preserving anything already there."""
-    profile_dir = web_profile_dir(settings_path)
-    profile_dir.mkdir(parents=True, exist_ok=True)
-    _ensure_package(profile_dir)
-    for name, text in (("cordis.yml", _CORDIS_YML), ("pnpm-workspace.yaml", _PNPM_WORKSPACE)):
-        path = profile_dir / name
-        if not path.exists():
-            path.write_text(text, encoding="utf-8")
-    patch = profile_dir / "cordis.patch.yml"
-    if not patch.exists():
-        patch.write_text(_PATCH_TEMPLATE.format(model=model), encoding="utf-8")
-    return profile_dir
-
-
-def _ensure_package(profile_dir: Path) -> None:
-    path = profile_dir / "package.json"
-    if not path.exists():
-        path.write_text(json.dumps(_PROFILE_PACKAGE, indent=2) + "\n", encoding="utf-8")
-        return
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return
-    if not isinstance(data, dict):
-        return
-    dsh = data.setdefault("dsh", {})
-    if not isinstance(dsh, dict):
-        return
-    profile = dsh.setdefault("profile", {})
-    if not isinstance(profile, dict):
-        return
-    bundles = profile.setdefault("bundles", [])
-    if not isinstance(bundles, list):
-        return
-    changed = False
-    for bundle in WEB_BUNDLES:
-        if bundle not in bundles:
-            bundles.append(bundle)
-            changed = True
-    if changed:
-        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+def ensure_web_profile(settings_path: Path, **_unused) -> Path:
+    runtime = Path(settings_path).parent
+    profile = web_profile_dir(settings_path)
+    profile.mkdir(parents=True, exist_ok=True)
+    modules = runtime / "webui/node_modules"
+    install_client_only_entries(modules)
+    profile_modules = profile / "node_modules"
+    if profile_modules.is_symlink():
+        if profile_modules.resolve() != modules.resolve():
+            raise DshWebError("WebUI profile node_modules points to a different installation")
+    elif profile_modules.exists():
+        raise DshWebError("WebUI profile node_modules must link to the managed browser installation")
+    else:
+        profile_modules.symlink_to(modules.resolve(), target_is_directory=True)
+    models_file = runtime / "zcode/models.json"
+    models_file.parent.mkdir(parents=True, exist_ok=True)
+    if not models_file.exists():
+        with models_file.open("w", encoding="utf-8") as handle:
+            models_file.chmod(0o600)
+            json.dump({"models": configured_models(settings_path)}, handle, ensure_ascii=False)
+    kernel_config = {
+        "manifestPath": str(runtime / "zcode/kernel-manifest.json"),
+        "storageRoot": str(runtime / "zcode/storage"),
+        "modelsConfigPath": str(models_file),
+        "instructions": (
+            "You are StudyUI, a materials research assistant. Use the StudyUI MCP tools to inspect data, "
+            "select methods, build and run reproducible workflows. "
+            "Check method validity separately from computational reproducibility."
+        ),
+        "runtimeConfig": {"mode": "build", "titleGeneration": {"enabled": True}},
+        "mcpServers": {
+            "studyui": {
+                "type": "stdio",
+                "command": sys.executable,
+                "args": ["-m", "materials_quality.agent.mcp_server"],
+                "env": {"STUDYUI_RUNTIME_ROOT": str(runtime)},
+            }
+        },
+    }
+    demo = runtime / "studyui-demo.json"
+    if demo.is_file():
+        kernel_config["runtimeConfig"]["mode"] = json.loads(demo.read_text(encoding="utf-8")).get(
+            "kernel_mode", "build"
+        )
+    (profile / "package.json").write_text(
+        json.dumps(
+            {
+                "name": "studyui-web-profile",
+                "private": True,
+                "dependencies": {},
+                "dsh": {"profile": {"bundles": []}},
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    (profile / "cordis.yml").write_text("[]\n", encoding="utf-8")
+    tree = compose_profile(modules, kernel_config)
+    (profile / "cordis.patch.yml").write_text(
+        "- insert:\n" + "\n".join("    " + line if line else "" for line in tree.splitlines()) + "\n",
+        encoding="utf-8",
+    )
+    return profile
 
 
 def studyui_plugin_source() -> Path:
-    """The StudyUI DSH plugin bundled with this checkout or installation."""
-    override = os.environ.get("STUDYUI_DSH_PLUGIN_DIR", "").strip()
-    here = Path(__file__).resolve()
-    candidates = [Path(override)] if override else []
-    candidates.extend(
-        [
-            here.parents[4] / "dsh-plugins" / "studyui-dsh",
-            here.parents[3] / "dsh-plugins" / "studyui-dsh",
-        ]
-    )
-    for candidate in candidates:
-        if candidate.is_dir():
-            return candidate
-    return candidates[0]
-
-
-def _drop_empty_yaml_list(text: str) -> str:
-    """Remove the shipped profile's bare `[]` so rows can be appended."""
-    meaningful = [
-        line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith("#")
-    ]
-    if meaningful != ["[]"]:
-        return text
-    kept = [line for line in text.splitlines() if line.strip() != "[]"]
-    return "\n".join(kept).rstrip("\n") + "\n"
-
-
-def studyui_python() -> str:
-    """The interpreter that can import materials_quality, not the uv bootstrap."""
-    root = Path(__file__).resolve().parents[4]
-    candidate = root / ".demo-venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    if candidate.is_file():
-        # Keep the venv path: resolving bin/python follows the symlink to the
-        # uv base interpreter and loses pyvenv.cfg.
-        return str(candidate.absolute())
-    return str(Path(sys.executable).absolute())
+    override = os.environ.get("STUDYUI_DSH_PLUGIN_DIR")
+    if override:
+        return Path(override)
+    for ancestor in Path(__file__).resolve().parents:
+        if (ancestor / "dsh-plugins/studyui-dsh").is_dir():
+            return ancestor / "dsh-plugins/studyui-dsh"
+    raise DshWebError("StudyUI WebUI plugins not found")
 
 
 def install_studyui_plugin(settings_path: Path, *, source: Path | None = None) -> Path:
-    """Copy the StudyUI brand plugin into the web profile and enable it once."""
-    profile_dir = web_profile_dir(settings_path)
-    source = Path(source) if source is not None else studyui_plugin_source()
-    if not source.is_dir():
-        raise DshWebError(f"StudyUI DSH 插件目录不存在: {source}")
-    target = profile_dir / "node_modules" / "studyui-dsh"
-    shutil.copytree(
-        source,
-        target,
-        dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
-    )
-    patch = profile_dir / "cordis.patch.yml"
-    text = patch.read_text(encoding="utf-8") if patch.is_file() else ""
-    if "# StudyUI brand plugin" not in text:
-        text = _drop_empty_yaml_list(text)
-        block = (
-            "\n# StudyUI brand plugin (managed by scripts/start_demo.py).\n"
-            "- insert:\n"
-            "    - id: studyui-brand\n"
-            "      name: 'studyui-dsh'\n"
-            "- id: ui-brand-official\n"
-            "  disabled: true\n"
+    source = source or studyui_plugin_source()
+    modules = Path(settings_path).parent / "webui/node_modules"
+    for name in ("studyui-dsh", "zcode-agent-loop"):
+        shutil.copytree(
+            source.parent / name,
+            modules / name,
+            dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns("node_modules", "test", "__pycache__"),
         )
-        text = text.rstrip("\n") + "\n" + block
-    if "# StudyUI MCP server" not in text:
-        text = _drop_empty_yaml_list(text)
-        block = (
-            "\n# StudyUI MCP server (managed by scripts/start_demo.py).\n"
-            "- insert:\n"
-            "    - id: studyui-mcp\n"
-            "      name: '@deepseek-ai/dsh-mcp-client'\n"
-            "      config:\n"
-            "        serverName: studyui\n"
-            "        transport: stdio\n"
-            f"        command: {json.dumps(studyui_python())}\n"
-            "        args:\n"
-            "          - -m\n"
-            "          - materials_quality.agent.mcp_server\n"
-            "        env:\n"
-            "          PYTHONUTF8: '1'\n"
-            "          PYTHONIOENCODING: utf-8\n"
-            "        startupTimeoutMs: 30000\n"
-            "        toolCallTimeoutMs: 120000\n"
-        )
-        text = text.rstrip("\n") + "\n" + block
-    if "# StudyUI MCP server" in text:
-        text = re.sub(
-            r"(?m)^        command: .*$",
-            "        command: " + json.dumps(studyui_python()),
-            text,
-            count=1,
-        )
-    patch.write_text(text, encoding="utf-8")
-    return target
+    return modules / "studyui-dsh"
 
 
-def build_web_environment(
-    settings_path: Path,
-    *,
-    profile_id: str | None = None,
-    api_key: str | None = None,
-    workspace_root: Path | None = None,
-) -> dict:
-    """Build the child-process environment for `dsh --profile studyui-web`."""
-    profile, notice = resolve_model(settings_path, profile_id)
-    configure_web_model(settings_path, profile)
-    selected_key = api_key if api_key is not None else resolve_api_key(profile)
-    if not selected_key:
-        raise DshWebError("未找到模型 API key。请在 StudyUI 模型设置中保存密钥。")
-    dsh_home = dsh_engine.resolve_dsh_home(settings_path)
-    workspace = Path(workspace_root) if workspace_root is not None else default_workspace_root(settings_path)
-    assert_isolated(dsh_home, workspace)
+def resolve_command(settings_path: Path) -> list[str] | None:
+    runtime = Path(settings_path).parent
+    manifest = runtime / "zcode/kernel-manifest.json"
+    entry = runtime / "webui/node_modules/@deepseek-ai/dsh/lib/bin.js"
+    if not manifest.is_file() or not entry.is_file():
+        return None
+    return [json.loads(manifest.read_text(encoding="utf-8"))["node"], str(entry)]
+
+
+def build_web_environment(settings_path: Path, *, workspace_root: Path | None = None, **_unused) -> dict:
+    runtime = Path(settings_path).parent
+    workspace = (workspace_root or default_workspace_root(settings_path)).resolve()
+    state = web_home(settings_path).resolve()
+    if state == workspace or state in workspace.parents or workspace in state.parents:
+        raise DshWebError("WebUI state and research workspace must be separate directories")
     workspace.mkdir(parents=True, exist_ok=True)
-    env = dsh_engine.build_env(
-        base_url=str(profile.get("base_url") or ""),
-        api_key=selected_key,
-        working_directory=workspace,
-        dsh_home=dsh_home,
-        allow_env_override=False,
+    env = os.environ.copy()
+    env.update(
+        DSH_HOME=str(state),
+        DSH_TELEMETRY_DISABLED="1",
+        STUDYUI_WEB_WORKSPACE=str(workspace),
+        STUDYUI_WEB_SETTINGS=str(settings_path),
+        STUDYUI_ZCODE_MANIFEST=str(runtime / "zcode/kernel-manifest.json"),
     )
-    # DSH ignores StudyUI's launcher-side endpoint override; drop it so a stale
-    # value cannot confuse debugging.
-    env.pop("STUDYUI_DSH_BASE_URL", None)
-    env[GENERIC_KEY_ENV] = selected_key
-    if notice:
-        env["STUDYUI_WEB_MODEL_NOTICE"] = notice
-    env["STUDYUI_WEB_SETTINGS"] = str(Path(settings_path).resolve())
-    env["STUDYUI_WEB_WORKSPACE"] = str(workspace.resolve())
     return env
 
 
-def web_argv(
-    command: dsh_engine.DshCommand,
-    *,
-    host: str = DEFAULT_HOST,
-    port: int = DEFAULT_PORT,
-) -> list[str]:
-    """Launcher argv for the StudyUI DSH Web profile."""
-    return [
-        *command.argv,
-        "--profile",
-        WEB_PROFILE,
-        "--no-open",
-        "--host",
-        host,
-        "--port",
-        str(int(port)),
-    ]
-
-
-def parse_ready_url(line: str) -> str | None:
-    marker = "dsh web:"
-    if not line.startswith(marker):
-        return None
-    url = line[len(marker) :].strip()
-    return url or None
-
-
-def redact_token(url: str) -> str:
-    """Hide the launch token before printing or logging a ready URL."""
-    parts = urlsplit(url)
-    if not parts.query:
-        return url
-    pairs = []
-    for pair in parts.query.split("&"):
-        key, sep, _value = pair.partition("=")
-        pairs.append("token=***" if key == "token" and sep else pair)
-    return parts._replace(query="&".join(pairs)).geturl()
-
-
-def redact_line(line: str) -> str:
-    """Mask any launch token embedded in a whole stdout/log line."""
-    return re.sub(r"(token=)[^&\s\"']+", r"\1***", line)
+def web_argv(command: list[str], *, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> list[str]:
+    return [*command, "--profile", WEB_PROFILE, "--no-open", "--host", host, "--port", str(port)]

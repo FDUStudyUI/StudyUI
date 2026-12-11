@@ -466,7 +466,10 @@ def spectra(table=None, *, config=None, data=None, tables=None):
             ha="center",
             arrowprops={"arrowstyle": "-", "lw": 0.6},
         )
-    labels = {"x": _label(x, c), "y": c.get("y_label", "Intensity")}
+    labels = {
+        "x": _label(x, c),
+        "y": c.get("y_label") or (_label(columns[0], c) if len(columns) == 1 else "Intensity"),
+    }
     ax.set(xlabel=labels["x"], ylabel=labels["y"], title=str(c.get("title", "Spectrum / diffraction")))
     legend(ax)
     return _finish(

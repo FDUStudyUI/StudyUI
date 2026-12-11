@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Start the local StudyUI research-agent harness; --check is strictly read-only."""
+"""Start StudyUI with the native ZCode kernel on Linux/WSL2; --check is strictly read-only."""
 
 from __future__ import annotations
 
 import argparse
 import ast
-import contextlib
 import hashlib
 import importlib.util
 import json
 import math
 import os
 import re
+import secrets
 import shutil
 import signal
 import socket
@@ -53,7 +53,7 @@ PAPER_FLOW_FILES = ("03-dna-origami-nanogaps.json",)
 
 
 def venv_python(directory: Path) -> Path:
-    return directory / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    return directory / "bin/python"
 
 
 def load_demo_config(runtime: Path) -> dict:
@@ -125,12 +125,13 @@ def requirements(package: Path, *, optional: bool = False) -> list[str]:
     return list(dict.fromkeys(result))
 
 
-def probe_environment(python: Path, package: Path = PACKAGE) -> dict:
+def probe_environment(python: Path, package: Path = PACKAGE, *, check_lock: bool = False) -> dict:
     # Metadata inspection avoids importing the vendor runtime, creating config, or initializing its database.
     code = r"""
 import importlib.metadata as metadata
 import json, platform, sys
-report = {"required_missing": [], "optional_missing": [], "python": platform.python_version()}
+report = {"required_missing": [], "optional_missing": [], "lock_mismatches": [],
+          "python": platform.python_version()}
 try:
     from packaging.requirements import Requirement
 except ImportError:
@@ -140,22 +141,31 @@ except ImportError:
 for group, values in json.loads(sys.stdin.read()).items():
     for value in values:
         requirement = Requirement(value)
+        if requirement.marker and not requirement.marker.evaluate():
+            continue
         try:
             installed = metadata.version(requirement.name)
             if requirement.specifier and installed not in requirement.specifier:
-                report[group].append(value + " (installed " + installed + ")")
+                report[group].append(value if group == "lock_mismatches"
+                                     else value + " (installed " + installed + ")")
         except metadata.PackageNotFoundError:
-            report[group].append(value)
+            if group != "lock_mismatches":
+                report[group].append(value)
 print(json.dumps(report))
 """
+    requested = {
+        "required_missing": requirements(package),
+        "optional_missing": requirements(package, optional=True),
+    }
+    if check_lock:
+        requested["lock_mismatches"] = [
+            line.strip()
+            for line in (package / "requirements.lock").read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
     result = subprocess.run(
         [str(python), "-I", "-X", "utf8", "-B", "-c", code],
-        input=json.dumps(
-            {
-                "required_missing": requirements(package),
-                "optional_missing": requirements(package, optional=True),
-            }
-        ),
+        input=json.dumps(requested),
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -214,17 +224,16 @@ def runtime_environment(runtime: Path) -> dict[str, str]:
     return env
 
 
-def setup_environment(venv: Path, package: Path, env: dict[str, str]) -> None:
+def setup_environment(
+    venv: Path, package: Path, env: dict[str, str], *, repair_requirements: list[str] | tuple = ()
+) -> None:
     """Only this dedicated venv is ever an installation target."""
     if venv.is_symlink() or venv.resolve() != venv.absolute():
         raise ValueError("Refusing a redirected .demo-venv; use a real project-local directory")
     python = venv_python(venv)
     if not python.is_file():
         if sys.version_info[:2] != (3, 10):
-            raise ValueError(
-                "Run setup using Python 3.10 (Linux: python3.10-venv; "
-                "macOS: brew install python@3.10; Windows: py -3.10)"
-            )
+            raise ValueError("Run setup with Linux Python 3.10, or use ./deploy.sh to provision it.")
         subprocess.run([sys.executable, "-B", "-m", "venv", str(venv)], env=env, check=True)
     config = venv / "pyvenv.cfg"
     if not config.is_file():
@@ -250,6 +259,9 @@ def setup_environment(venv: Path, package: Path, env: dict[str, str]) -> None:
     prefixes = json.loads(identity.stdout)
     if Path(prefixes["prefix"]).resolve() != venv.resolve() or prefixes["prefix"] == prefixes["base_prefix"]:
         raise ValueError("Refusing installation: interpreter prefix is not the dedicated .demo-venv")
+    lock = package.resolve() / "requirements.lock"
+    if not lock.is_file():
+        raise ValueError(f"Missing runtime dependency constraints: {lock}")
     pip_probe = subprocess.run(
         [str(python), "-I", "-X", "utf8", "-B", "-m", "pip", "--version"],
         env=env,
@@ -279,8 +291,11 @@ def setup_environment(venv: Path, package: Path, env: dict[str, str]) -> None:
             str(venv),
             "--cache-dir",
             env["PIP_CACHE_DIR"],
+            "-c",
+            str(lock),
             "-e",
-            str(package) + "[canvas,science,instruments,dsh-sdk]",
+            str(package) + "[canvas,science,instruments]",
+            *repair_requirements,
         ],
         env=env,
         check=True,
@@ -326,7 +341,7 @@ def provision_canvas_frontend(runtime: Path, python: Path) -> None:
     langflow-base is intentionally not a runtime dependency; it is only the
     distribution vehicle for the React assets. A fresh source install has no
     runtime cache, so install it temporarily, render the StudyUI template, and
-    uninstall it before DSH Web starts.
+    uninstall it before StudyUI WebUI starts.
     """
     frontend = runtime / "workbench-ui"
     if (frontend / "index.html").is_file():
@@ -336,9 +351,12 @@ def provision_canvas_frontend(runtime: Path, python: Path) -> None:
         [
             str(python),
             "-c",
-            "from importlib.metadata import distribution; "
-            "print(distribution('langflow-base').locate_file('langflow/frontend'))",
+            (
+                "from importlib.metadata import distribution; "
+                "print(distribution('langflow-base').locate_file('langflow/frontend'))"
+            ),
         ],
+        check=False,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -369,7 +387,7 @@ def provision_canvas_frontend(runtime: Path, python: Path) -> None:
             )
 
 
-def prepare_runtime(runtime: Path, python: Path | None = None) -> bool:
+def prepare_runtime(runtime: Path, python: Path | None = None, *, force: bool = False) -> bool:
     for subdirectory in ("config", "components", "logs", "tmp", "pip-cache", "cache"):
         (runtime / subdirectory).mkdir(parents=True, exist_ok=True)
     shutil.copytree(
@@ -380,51 +398,32 @@ def prepare_runtime(runtime: Path, python: Path | None = None) -> bool:
     )
     if python is not None:
         provision_canvas_frontend(runtime, python)
-    return provision_dsh(runtime, python)
+    return provision_kernel_and_ui(runtime, python, force=force)
 
 
-def provision_dsh(runtime: Path, python: Path | None = None) -> bool:
-    """Best-effort DeepSeek Harness provisioning (Node 24 + pinned dsh)."""
-    if os.environ.get("STUDYUI_SKIP_DSH_SETUP"):
-        return True
-    script = ROOT / "scripts" / "setup_dsh.py"
-    if not script.is_file():
-        return False
-    print(
-        "DSH provisioning: checking Node 24 and installing the pinned harness; "
-        "the first run may download Node and npm packages.",
-        flush=True,
-    )
-    try:
-        result = subprocess.run(
-            [str(python or sys.executable), str(script), "--runtime-root", str(runtime)],
-            timeout=1800,
-            cwd=str(ROOT),
-            check=False,
-        )
-        if result.returncode != 0:
-            print(
-                f"DSH provisioning exited with code {result.returncode}; "
-                "the DSH Web UI stays unavailable until provisioning succeeds.",
-                flush=True,
+def provision_kernel_and_ui(runtime: Path, python: Path | None = None, *, force: bool = False) -> bool:
+    """Rebuild only missing/outdated installations; normal startup uses local checks."""
+    for name in ("setup_zcode.py", "setup_dsh.py"):
+        command = [
+            str(python or sys.executable),
+            str(ROOT / "scripts" / name),
+            "--runtime-root",
+            str(runtime),
+        ]
+        if not force:
+            checked = subprocess.run(
+                [*command, "--check"],
+                cwd=ROOT,
+                check=False,
+                capture_output=True,
+                text=True,
             )
+            if checked.returncode == 0:
+                continue
+        result = subprocess.run(command, cwd=ROOT, check=False)
+        if result.returncode:
             return False
-        return True
-    except subprocess.TimeoutExpired:
-        print(
-            "DSH provisioning timed out after 30 minutes; check network access to nodejs.org "
-            "and the npm registry, then run scripts/setup_dsh.py again.",
-            flush=True,
-        )
-        return False
-    except OSError as exc:
-        print(
-            "DSH provisioning skipped:",
-            str(exc)[:200],
-            "— the DSH Web UI stays unavailable.",
-            flush=True,
-        )
-        return False
+    return True
 
 
 def initialize_file_workflows(root: Path) -> None:
@@ -466,9 +465,12 @@ def apply_studyui_canvas_theme(python: Path, runtime: Path | None = None) -> Non
         [
             str(python),
             "-c",
-            "from importlib.metadata import distribution; print(distribution('langflow-base').locate_file("
-            "'langflow/frontend'))",
+            (
+                "from importlib.metadata import distribution; "
+                "print(distribution('langflow-base').locate_file('langflow/frontend'))"
+            ),
         ],
+        check=False,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -871,11 +873,17 @@ def apply_studyui_canvas_theme(python: Path, runtime: Path | None = None) -> Non
     )
 
 
-def start_studyui_service(python: Path, runtime: Path, port: int, ready_timeout: float = 240):
+def start_studyui_service(
+    python: Path,
+    runtime: Path,
+    port: int,
+    ready_timeout: float = 240,
+    environment: dict | None = None,
+):
     url = f"http://127.0.0.1:{port}"
     env = runtime_environment(runtime)
     env["STUDYUI_PORT"] = str(port)
-    env["STUDYUI_DATABASE"] = str(runtime / "agent.sqlite3")
+    env.update(environment or {})
     command = [
         str(python),
         "-B",
@@ -885,8 +893,6 @@ def start_studyui_service(python: Path, runtime: Path, port: int, ready_timeout:
         "127.0.0.1",
         "--port",
         str(port),
-        "--database",
-        str(runtime / "agent.sqlite3"),
         "--workflows",
         str(ROOT / "workflows"),
         "--components",
@@ -894,11 +900,6 @@ def start_studyui_service(python: Path, runtime: Path, port: int, ready_timeout:
         "--frontend",
         str(runtime / "workbench-ui"),
     ]
-    options = (
-        {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
-        if os.name == "nt"
-        else {"start_new_session": True}
-    )
     with (runtime / "logs" / "studyui-server.log").open("a", encoding="utf-8") as log:
         process = subprocess.Popen(
             command,
@@ -906,7 +907,6 @@ def start_studyui_service(python: Path, runtime: Path, port: int, ready_timeout:
             env=env,
             stdout=log,
             stderr=subprocess.STDOUT,
-            **options,
         )
     log_path = runtime / "logs" / "studyui-server.log"
     deadline = time.monotonic() + ready_timeout
@@ -933,52 +933,30 @@ def stop_studyui_service(process: subprocess.Popen) -> None:
         return
     process.terminate()
     try:
-        process.wait(timeout=10)
+        process.wait(timeout=20)
     except subprocess.TimeoutExpired:
         process.kill()
-        process.wait(timeout=10)
+        process.wait(timeout=5)
 
 
 def stop_server(process: subprocess.Popen) -> None:
     if process.poll() is not None:
         return
-    if os.name == "nt":
-        pid = getattr(process, "pid", None)
-        if pid is None:
-            with contextlib.suppress(Exception):
-                process.send_signal(signal.CTRL_C_EVENT)
-            process.wait(timeout=15)
-            return
-        # The venv launcher can spawn the real interpreter as a child. Kill the
-        # whole tree so the sidecar cannot keep the loopback port after its
-        # launcher exits; uvicorn needs no graceful shutdown here.
-        subprocess.run(
-            ["taskkill", "/PID", str(pid), "/T", "/F"],
-            capture_output=True,
-            timeout=20,
-            check=False,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        )
-        process.wait(timeout=15)
-        return
+    process.terminate()
     try:
-        os.killpg(process.pid, signal.SIGTERM)
-        process.wait(timeout=15)
-        return
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-    with contextlib.suppress(OSError):
-        os.killpg(process.pid, signal.SIGKILL)
-    process.wait(timeout=15)
+        process.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=5)
 
 
 def _import_dsh_web():
     src = PACKAGE / "src"
     if str(src) not in sys.path:
         sys.path.insert(0, str(src))
-    from materials_quality.agent import dsh_engine, dsh_web
+    from materials_quality.agent import dsh_web
 
-    return dsh_engine, dsh_web
+    return dsh_web
 
 
 def prepare_canvas(runtime: Path, python: Path) -> None:
@@ -995,71 +973,52 @@ def prepare_canvas(runtime: Path, python: Path) -> None:
 
 
 def check_web(runtime: Path, port: int, backend_port: int) -> int:
-    """Read-only DSH Web prerequisite check."""
-    dsh_engine, dsh_web = _import_dsh_web()
-    settings_path = runtime / "studyui-settings.json"
+    """Inspect local prerequisites without installing or starting services."""
+    web = _import_dsh_web()
+    settings = runtime / "studyui-settings.json"
     problems = []
-    if not settings_path.is_file():
-        problems.append(f"settings file is missing: {settings_path} (run the launcher with --init)")
-    try:
-        profile, notice = dsh_web.resolve_model(settings_path)
-        dsh_web.validate_official_model(profile, available=dsh_web.official_models(settings_path))
-        if notice:
-            print(f"check: {notice}", flush=True)
-        if not dsh_web.resolve_api_key(profile):
-            problems.append("DeepSeek API key is not configured")
-    except dsh_web.DshWebError as exc:
-        problems.append(str(exc))
-    if dsh_engine.resolve_command(settings_path) is None:
-        problems.append("DSH is not provisioned; run the launcher with --setup first")
-    profile_dir = dsh_web.web_profile_dir(settings_path)
-    if not profile_dir.is_dir():
-        problems.append(f"DSH Web profile is missing: {profile_dir}")
-    elif not (profile_dir / "node_modules" / "studyui-dsh").is_dir():
-        print("check: StudyUI brand plugin will be installed on first start.", flush=True)
+    if web.resolve_command(settings) is None:
+        problems.append("Kernel or browser host is missing; run ./start_demo.sh --setup")
+    if not (web.web_profile_dir(settings) / "cordis.patch.yml").is_file():
+        problems.append("Browser profile is missing")
     if not port_available(port):
-        problems.append(f"port {port} is already in use")
-    if backend_port:
-        if port == backend_port:
-            problems.append("--port and --backend-port must differ")
-        elif not port_available(backend_port):
-            problems.append(f"backend port {backend_port} is already in use")
-    canvas_index = runtime / "workbench-ui" / "index.html"
-    if not canvas_index.is_file():
-        print("check: canvas frontend will be prepared on first start.", flush=True)
-    if not (PACKAGE / "components").is_dir():
-        problems.append(f"canvas components are missing: {PACKAGE / 'components'}")
-    if problems:
-        for problem in problems:
-            print(f"check: {problem}", file=sys.stderr, flush=True)
-        return 2
-    print("DSH Web prerequisites OK.", flush=True)
-    return 0
+        problems.append(f"Port {port} is already in use")
+    if backend_port and (backend_port == port or not port_available(backend_port)):
+        problems.append("Backend port conflicts")
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    return 2 if problems else 0
 
 
 def stop_web(process: subprocess.Popen) -> None:
     if process.poll() is not None:
         return
+    process.terminate()
     try:
-        if os.name == "nt":
-            process.send_signal(signal.CTRL_C_EVENT)
-        else:
-            os.killpg(process.pid, signal.SIGTERM)
-        process.wait(timeout=15)
-        return
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-    if os.name == "nt":
-        subprocess.run(
-            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
-            capture_output=True,
-            timeout=20,
-            check=False,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        )
-    else:
-        os.killpg(process.pid, signal.SIGKILL)
-    process.wait(timeout=15)
+        process.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=5)
+
+
+def wait_kernel_ready(process: subprocess.Popen, port: int, deadline: float) -> None:
+    """The UI URL is published before all Cordis services have mounted."""
+    opener = build_opener(ProxyHandler({}))
+    while process.poll() is None:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError("StudyUI native kernel did not become ready before the startup deadline")
+        try:
+            with opener.open(
+                f"http://127.0.0.1:{port}/studyui/api/health", timeout=min(3, remaining)
+            ) as response:
+                health = json.load(response)
+            if isinstance(health, dict) and health.get("status") == "ok" and health.get("engine") == "zcode":
+                return
+        except (OSError, ValueError, URLError):
+            pass
+        time.sleep(min(0.25, max(0, deadline - time.monotonic())))
+    raise RuntimeError(f"StudyUI exited during startup (exit code {process.returncode})")
 
 
 def start_web(
@@ -1073,10 +1032,10 @@ def start_web(
     open_browser: bool = True,
     workspace_root: Path | None = None,
 ) -> int:
-    """Start the StudyUI DSH Web surface and block until it exits."""
+    """Start the StudyUI browser surface and native kernel and block until it exits."""
     if not python.is_file():
         print(
-            "Python environment missing. First run: start_demo.bat --setup",
+            "Python environment missing. First run: ./start_demo.sh --setup",
             file=sys.stderr,
             flush=True,
         )
@@ -1098,6 +1057,8 @@ def start_web(
             "--ready-timeout",
             str(ready_timeout),
         ]
+        if workspace_root is not None:
+            child.extend(["--workspace", str(workspace_root)])
         if check:
             child.append("--check")
         if not open_browser:
@@ -1106,7 +1067,7 @@ def start_web(
             return subprocess.call(child)
         except KeyboardInterrupt:
             return 0
-    dsh_engine, dsh_web = _import_dsh_web()
+    dsh_web = _import_dsh_web()
     if check:
         return check_web(runtime, port, backend_port)
     if backend_port <= 0:
@@ -1114,9 +1075,16 @@ def start_web(
     if port == backend_port:
         print("--port and --backend-port must differ.", file=sys.stderr, flush=True)
         return 2
-    for label, candidate in (("DSH Web", port), ("StudyUI backend", backend_port)):
+    for label, candidate in (
+        ("StudyUI WebUI", port),
+        ("StudyUI backend", backend_port),
+    ):
         if not port_available(candidate):
-            print(f"{label} port {candidate} is already in use.", file=sys.stderr, flush=True)
+            print(
+                f"{label} port {candidate} is already in use.",
+                file=sys.stderr,
+                flush=True,
+            )
             return 2
     settings_path = runtime / "studyui-settings.json"
     try:
@@ -1128,10 +1096,10 @@ def start_web(
             )
         except (dsh_web.DshWebError, OSError) as exc:
             print(f"warning: {exc}", file=sys.stderr, flush=True)
-        command = dsh_engine.resolve_command(settings_path)
+        command = dsh_web.resolve_command(settings_path)
         if command is None:
             print(
-                "DSH is not provisioned. Run the launcher with --setup first.",
+                "WebUI is not provisioned. Run the launcher with --setup first.",
                 file=sys.stderr,
                 flush=True,
             )
@@ -1154,6 +1122,8 @@ def start_web(
     env["STUDYUI_RUNTIME_ROOT"] = str(runtime)
     env["STUDYUI_CANVAS_DIR"] = str(runtime / "workbench-ui")
     env["STUDYUI_BACKEND_URL"] = f"http://127.0.0.1:{backend_port}"
+    env["STUDYUI_KERNEL_URL"] = f"http://127.0.0.1:{port}"
+    env["STUDYUI_KERNEL_TOKEN"] = secrets.token_urlsafe(32)
 
     argv = dsh_web.web_argv(command, port=port)
     workspace = Path(env["STUDYUI_WEB_WORKSPACE"])
@@ -1164,24 +1134,23 @@ def start_web(
     try:
         initialize_file_workflows(ROOT)
         prepare_canvas(runtime, python)
-        backend = start_studyui_service(python, runtime, backend_port, ready_timeout)
+        backend = start_studyui_service(python, runtime, backend_port, ready_timeout, environment=env)
         (runtime / "logs" / "studyui-backend.pid").write_text(str(backend.pid), encoding="ascii")
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
-        print(f"StudyUI canvas backend failed to start: {exc}", file=sys.stderr, flush=True)
+        print(
+            f"StudyUI canvas backend failed to start: {exc}",
+            file=sys.stderr,
+            flush=True,
+        )
         if backend is not None:
             stop_server(backend)
         return 1
     print("Canvas backend ready (internal loopback).", flush=True)
     print(
-        f"Starting StudyUI (DSH Web): http://127.0.0.1:{port}\n"
+        f"Starting StudyUI (ZCode kernel): http://127.0.0.1:{port}\n"
         f"Profile: {profile_dir}\nLogs: {log_path}\n"
         "Press Ctrl+C here to stop.",
         flush=True,
-    )
-    options = (
-        {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
-        if os.name == "nt"
-        else {"start_new_session": True}
     )
     try:
         process = subprocess.Popen(
@@ -1194,7 +1163,6 @@ def start_web(
             encoding="utf-8",
             errors="replace",
             bufsize=1,
-            **options,
         )
     except OSError:
         if backend is not None:
@@ -1221,25 +1189,33 @@ def start_web(
     dsh_pid_path.write_text(str(process.pid), encoding="ascii")
     reader = threading.Thread(target=pump, name="dsh-web-output", daemon=True)
     reader.start()
+    deadline = time.monotonic() + ready_timeout
     try:
-        if not ready.wait(ready_timeout):
-            stop_web(process)
-            print(
-                f"DSH Web did not report a ready URL; read {log_path}",
-                file=sys.stderr,
-                flush=True,
-            )
-            return 1
+        while not ready.wait(min(0.25, max(0, deadline - time.monotonic()))):
+            if process.poll() is not None:
+                raise RuntimeError(
+                    f"StudyUI exited before publishing its URL (exit code {process.returncode})"
+                )
+            if time.monotonic() >= deadline:
+                raise RuntimeError(f"StudyUI WebUI did not report a ready URL; read {log_path}")
+        wait_kernel_ready(process, port, deadline)
         url = ready_url["url"]
-        print(f"DSH Web ready: {dsh_web.redact_token(url)}", flush=True)
+        print(f"StudyUI WebUI ready: {dsh_web.redact_token(url)}", flush=True)
         if open_browser:
             webbrowser.open(url)
         while process.poll() is None:
             time.sleep(0.5)
         return process.returncode or 0
     except KeyboardInterrupt:
-        print("Stopping DSH Web...", flush=True)
+        print("Stopping StudyUI WebUI...", flush=True)
         return 0
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(
+            f"StudyUI startup failed: {exc}. Logs: {log_path}",
+            file=sys.stderr,
+            flush=True,
+        )
+        return 1
     finally:
         stop_web(process)
         dsh_pid_path.unlink(missing_ok=True)
@@ -1277,25 +1253,22 @@ def positive_timeout(value: str) -> float:
     return number
 
 
-def appdata_runtime_root() -> Path:
-    """Per-user application data directory outside the project workspace."""
-    base = os.environ.get("LOCALAPPDATA")
-    if base:
-        return Path(base) / "StudyUI" / "runtime"
-    return Path.home() / ".local" / "state" / "studyui" / "runtime"
+def state_runtime_root() -> Path:
+    """Use the Linux user-state directory, independent of Windows environment variables."""
+    base = Path(os.environ.get("XDG_STATE_HOME", "")).expanduser()
+    if not base.is_absolute():
+        base = Path.home() / ".local" / "state"
+    return base / "studyui" / "runtime"
 
 
 def default_runtime_root() -> Path:
     configured = os.environ.get("STUDYUI_RUNTIME_ROOT", "").strip()
     if configured:
         return Path(configured).expanduser()
-    appdata = appdata_runtime_root()
+    appdata = state_runtime_root()
     if appdata.exists():
         return appdata
     legacy = ROOT / ".demo-runtime"
-    if (ROOT / "runtime" / "python").is_dir():
-        # Portable installs keep their data inside the portable directory.
-        return legacy
     if legacy.exists():
         return legacy
     return appdata
@@ -1304,7 +1277,7 @@ def default_runtime_root() -> Path:
 def migrate_runtime() -> int:
     """Move the legacy in-repository runtime to per-user application data."""
     legacy = (ROOT / ".demo-runtime").resolve()
-    target = appdata_runtime_root().resolve()
+    target = state_runtime_root().resolve()
     if not legacy.exists():
         print("No legacy runtime directory to migrate.")
         return 0
@@ -1312,7 +1285,10 @@ def migrate_runtime() -> int:
         print(f"Target runtime already exists: {target}")
         return 2
     target.parent.mkdir(parents=True, exist_ok=True)
-    print(f"Moving runtime {legacy} -> {target} (this may take a few minutes)…", flush=True)
+    print(
+        f"Moving runtime {legacy} -> {target} (this may take a few minutes)…",
+        flush=True,
+    )
     shutil.move(str(legacy), str(target))
     print(f"Runtime migrated to {target}. Start StudyUI normally; the launcher now uses it.")
     return 0
@@ -1324,6 +1300,11 @@ def main(argv: list[str] | None = None) -> int:
         "--setup",
         action="store_true",
         help="Create/update ONLY this project's .demo-venv (network required)",
+    )
+    parser.add_argument(
+        "--force-provision",
+        action="store_true",
+        help="Rebuild the pinned kernel/browser installation explicitly",
     )
     parser.add_argument(
         "--setup-only",
@@ -1347,6 +1328,7 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="Use an existing Python 3.10 environment read-only; incompatible with --setup",
     )
+    parser.add_argument("--workspace", type=Path, help="Override the configured kernel workspace")
     parser.add_argument("--port", type=valid_port, default=8030, help="StudyUI main application port")
     parser.add_argument(
         "--backend-port",
@@ -1357,7 +1339,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--web",
         action="store_true",
-        help="Start the DSH Web UI (default; kept for compatibility)",
+        help="Start the StudyUI browser UI (default; kept for command compatibility)",
     )
     parser.add_argument(
         "--no-open",
@@ -1368,7 +1350,7 @@ def main(argv: list[str] | None = None) -> int:
         "--runtime",
         type=runtime_path,
         default=None,
-        help="Runtime directory (default: per-user app data, or the portable/local legacy directory)",
+        help="Runtime directory (default: XDG user state, or an existing local runtime)",
     )
     parser.add_argument(
         "--migrate-runtime",
@@ -1382,6 +1364,13 @@ def main(argv: list[str] | None = None) -> int:
         help="Startup deadline in seconds (default: 240)",
     )
     args = parser.parse_args(argv)
+    if sys.platform != "linux":
+        parser.error("Run StudyUI inside Linux/WSL2")
+
+    def handle_termination(_number, _frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, handle_termination)
     if args.setup_only:
         args.setup = True
     if args.migrate_runtime:
@@ -1390,7 +1379,10 @@ def main(argv: list[str] | None = None) -> int:
     python = args.python.expanduser().resolve() if args.python else venv_python(ROOT / ".demo-venv")
     if args.init:
         if not python.is_file():
-            print("Python environment missing. First run the launcher with --setup.", file=sys.stderr)
+            print(
+                "Python environment missing. First run the launcher with --setup.",
+                file=sys.stderr,
+            )
             return 2
         return subprocess.call(
             [
@@ -1422,24 +1414,45 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     runtime_ready: bool | None = None
     try:
+        if args.force_provision and not args.check:
+            runtime_ready = prepare_runtime(runtime, python, force=True)
+            if not runtime_ready:
+                return 2
         if args.setup and not args.check:
-            existing = probe_environment(python) if python.is_file() else None
-            if existing and not existing["required_missing"] and not existing["optional_missing"]:
-                print("Existing dedicated environment is complete; reusing it without network installation.")
+            existing = probe_environment(python, check_lock=True) if python.is_file() else None
+            drift = existing.get("lock_mismatches", []) if existing else []
+            if (
+                existing
+                and not existing["required_missing"]
+                and not existing["optional_missing"]
+                and not drift
+            ):
+                print("Existing dedicated environment matches the lock; reusing it without installation.")
             else:
-                print("SETUP: installing the current package [canvas,science,instruments,dsh-sdk]")
+                print("SETUP: installing [canvas,science,instruments] with requirements.lock constraints")
+                if drift:
+                    print("Repairing installed version drift: " + json.dumps(drift))
                 print("Installation target: " + str(ROOT / ".demo-venv"), flush=True)
-                setup_environment(ROOT / ".demo-venv", PACKAGE, runtime_environment(runtime))
-                runtime_ready = prepare_runtime(runtime, python)
+                setup_environment(
+                    ROOT / ".demo-venv", PACKAGE, runtime_environment(runtime), repair_requirements=drift
+                )
         if not python.is_file():
-            print(
-                "Python environment missing. First run: start_demo.bat --setup (or ./start_demo.sh --setup)."
-            )
+            print("Python environment missing. First run: ./start_demo.sh --setup.")
             return 2
-        report = probe_environment(python)
+        report = (
+            probe_environment(python, check_lock=True)
+            if args.setup and not args.check
+            else probe_environment(python)
+        )
         print("Detected Python " + report["python"])
         print("required_missing: " + json.dumps(report["required_missing"]))
         print("optional_missing: " + json.dumps(report["optional_missing"]))
+        if args.setup and not args.check and report.get("lock_mismatches"):
+            print(
+                "Setup failed: installed packages still differ from requirements.lock: "
+                + json.dumps(report["lock_mismatches"])
+            )
+            return 2
         if report["optional_missing"]:
             print(
                 "Optional instrument-array support is incomplete; the three core demo flows remain available."
@@ -1454,8 +1467,8 @@ def main(argv: list[str] | None = None) -> int:
                 runtime_ready = prepare_runtime(runtime, python)
             if not runtime_ready:
                 print(
-                    "Setup incomplete: DSH provisioning failed; StudyUI Web cannot start. "
-                    "See the DSH output above and rerun --setup-only.",
+                    "Setup incomplete: kernel or browser provisioning failed. "
+                    "See the setup output above and rerun --setup-only.",
                     file=sys.stderr,
                 )
                 return 2
@@ -1469,7 +1482,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print("Prerequisites OK. Loopback port is available.")
         if args.check:
-            print("Python prerequisites OK; checking DSH Web provisioning, profile and model.")
+            print("Python prerequisites OK; checking StudyUI WebUI provisioning, profile and model.")
             result = check_web(runtime, args.port, args.backend_port)
             if result == 0:
                 print(
@@ -1477,8 +1490,12 @@ def main(argv: list[str] | None = None) -> int:
                     "services or flows were changed."
                 )
             return result
-        if runtime_ready is None:
-            prepare_runtime(runtime, python)
+        if runtime_ready is None and not prepare_runtime(runtime, python):
+            print(
+                "Kernel or browser provisioning failed; startup stopped.",
+                file=sys.stderr,
+            )
+            return 2
         initialize_file_workflows(ROOT)
         apply_studyui_canvas_theme(python, runtime)
         return start_web(
@@ -1489,9 +1506,16 @@ def main(argv: list[str] | None = None) -> int:
             backend_port=args.backend_port,
             check=False,
             open_browser=not args.no_open,
-            workspace_root=Path(config["workspace"]).expanduser() if config.get("workspace") else None,
+            workspace_root=args.workspace
+            or (Path(config["workspace"]).expanduser() if config.get("workspace") else None),
         )
-    except (OSError, RuntimeError, ValueError, ImportError, subprocess.SubprocessError) as exc:
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        ImportError,
+        subprocess.SubprocessError,
+    ) as exc:
         print(f"Demo launcher failed: {exc}")
         return 2
 

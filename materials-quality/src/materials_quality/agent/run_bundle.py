@@ -26,7 +26,7 @@ def _json(path, value):
 def create_bundle(flow, outputs, root, checkpoints):
     from materials_quality.science.canvas_adapter import SECRET, _redact
 
-    from .harness import _artifact_candidates
+    from .result_payloads import artifact_candidates as _artifact_candidates
     from .workflow_executor import _serialize_run_outputs
 
     directory = Path(root) / uuid.uuid4().hex[:16]

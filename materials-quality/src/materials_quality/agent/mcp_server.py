@@ -1,4 +1,4 @@
-"""StudyUI's stdio MCP server for the DSH Web surface.
+"""StudyUI's scientific stdio MCP server for the ZCode kernel.
 
 Exposes a compact tool surface over StudyUI's deterministic science catalog and
 saved workflow files. Business output never reaches stdout: file descriptor 1
@@ -23,7 +23,9 @@ from typing import Any
 import anyio
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
-from mcp.types import TextContent, Tool
+from mcp.types import TextContent, Tool, ToolAnnotations
+
+from .material_protocols import PROTOCOL_SCHEMA
 
 # Importing C extensions from inside the running MCP event loop deadlocks on
 # Windows; preload them at startup and never import them per request.
@@ -36,6 +38,35 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 _WORKFLOW_QUEUE = None
 _QUEUE_LOCK = threading.Lock()
 _EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="studyui-mcp")
+
+PUBLIC_TOOLS = frozenset(
+    {
+        "studyui_info",
+        "list_science_operations",
+        "describe_science_operation",
+        "list_material_tasks",
+        "get_material_task",
+        "list_demo_datasets",
+        "list_matos_tools",
+        "describe_matos_tool",
+        "list_reference_assets",
+        "get_reference_asset",
+        "search_reference_assets",
+        "reference_asset_summary",
+    }
+)
+READ_ONLY_TOOLS = PUBLIC_TOOLS | {"list_workflows", "get_workflow", "workflow_task_status", "inspect_table"}
+# These handlers authorize their concrete resource and effect through MaterialsService.
+RESOURCE_AUTHORIZED_TOOLS = frozenset(
+    {
+        "load_demo_dataset",
+        "inspect_table",
+        "build_material_workflow",
+        "edit_workflow",
+        "run_workflow",
+        "cancel_workflow_task",
+    }
+)
 
 
 class StudyUIToolError(RuntimeError):
@@ -170,12 +201,12 @@ def _get_workflow(arguments: dict) -> dict:
     if not flow_id:
         raise StudyUIToolError("flow_id is required")
     flow, revision = _workflow_store().read(flow_id)
-    full = bool(arguments.get("include_definition", False))
     return {
         "flow_id": flow_id,
         "revision": revision,
-        "definition_included": full,
-        "workflow": flow if full else flow_summary(flow),
+        "definition_included": False,
+        "workflow": flow_summary(flow),
+        "note": "返回完整拓扑、配置与端口摘要；组件源码与内嵌长表保留在画布中。",
     }
 
 
@@ -189,7 +220,11 @@ def _copy_workflow(arguments: dict) -> dict:
         raise StudyUIToolError("template_id is required")
     store = _workflow_store()
     flow, _revision = store.read(template_id)
+    from .materials_service import MaterialsService
+
+    context = MaterialsService(None).context(_kernel_session(arguments))
     duplicate = copy.deepcopy(flow)
+    duplicate["folder_id"] = context["project_id"]
     duplicate["id"] = str(uuid.uuid4())
     duplicate["name"] = str(arguments.get("name") or (flow.get("name") or "工作流") + " 副本")[:160]
     now = datetime.now(timezone.utc).isoformat()
@@ -213,31 +248,50 @@ def _workflow_client(root: Path, components: Path):
     return FileWorkflowClient(root, components)
 
 
+def _kernel_session(arguments):
+    bound = os.environ.get("STUDYUI_KERNEL_SESSION_ID", "").strip()
+    requested = str(arguments.get("session_id") or "").strip()
+    if bound and requested and bound != requested:
+        raise StudyUIToolError("Requested session does not match this MCP connection")
+    selected = bound or requested
+    if not selected:
+        raise StudyUIToolError("This operation requires a ZCode session")
+    return selected
+
+
 def _run_workflow_sync(arguments: dict) -> dict:
-    from materials_quality.agent.permissions import PermissionStore
-    from materials_quality.agent.workflow import flow_digest
+    from .materials_service import MaterialsService
 
     flow_id = str(arguments.get("flow_id") or "").strip()
     if not flow_id:
         raise StudyUIToolError("flow_id is required")
-    client = _workflow_client(workflows_dir(), components_dir())
-    # Validate exactly as the executor does, then pin the run to that snapshot.
-    flow = client.get_flow(flow_id)
-    settings_root = runtime_root() or REPO_ROOT / ".demo-runtime"
-    if (
-        PermissionStore(settings_root / "studyui-settings.json").get_preset(flow.get("folder_id"))
-        == "read_only"
-    ):
-        raise StudyUIToolError("当前项目为只读，无法运行工作流。")
-    return client.run_flow(
+    service = MaterialsService(_workflow_client(workflows_dir(), components_dir()))
+    prepared = arguments.get("_prepared_run")
+    if prepared is not None:
+        if prepared.session_id != _kernel_session(arguments):
+            raise PermissionError("Prepared workflow belongs to another session")
+        return service.execute_prepared(prepared)
+    result = service.run(
         flow_id,
-        tweaks=arguments.get("tweaks") or None,
+        session_id=_kernel_session(arguments),
+        tweaks=arguments.get("tweaks"),
         input_value=str(arguments.get("input_value") or ""),
-        include_all_nodes=bool(arguments.get("include_all_nodes") or False),
-        external_data_approved=bool(arguments.get("external_data_approved") or False),
-        expected_digest=flow_digest(flow),
-        expected_project_id=flow.get("folder_id"),
     )
+    return result
+
+
+def _build_material_workflow(arguments: dict) -> dict:
+    from .materials_service import MaterialsService
+
+    service = MaterialsService(_workflow_client(workflows_dir(), components_dir()))
+    return service.build(_kernel_session(arguments), arguments["protocol"])
+
+
+def _edit_workflow(arguments: dict) -> dict:
+    from .materials_service import MaterialsService
+
+    service = MaterialsService(_workflow_client(workflows_dir(), components_dir()))
+    return service.edit(_kernel_session(arguments), arguments["flow_id"], arguments["actions"])
 
 
 def _workflow_queue():
@@ -254,16 +308,27 @@ def _workflow_queue():
 
 
 def _run_workflow(arguments: dict) -> dict:
+    from .materials_service import MaterialsService
+
     options = dict(arguments)
     flow_id = str(options.pop("flow_id", "")).strip()
     if not flow_id:
         raise StudyUIToolError("flow_id is required")
-    approved = bool(options.pop("external_data_approved", False))
-    job = _workflow_queue().submit(flow_id, external_data_approved=approved, run_options=options)
+    session = _kernel_session(arguments)
+    service = MaterialsService(_workflow_client(workflows_dir(), components_dir()))
+    prepared = service.prepare_run(
+        flow_id,
+        session_id=session,
+        tweaks=options.get("tweaks"),
+        input_value=str(options.get("input_value") or ""),
+    )
+    options = {"session_id": session, "_prepared_run": prepared}
+    job = _workflow_queue().submit(flow_id, run_options=options)
     return {
         "task_id": job["id"],
         "kind": "workflow",
         "status": job["status"],
+        "session_id": session,
         "poll_with": "workflow_task_status",
     }
 
@@ -272,20 +337,47 @@ def _task_status(arguments: dict) -> dict:
     job = _workflow_queue().get(str(arguments.get("task_id") or ""))
     if job is None:
         raise StudyUIToolError("unknown task")
+    if job.get("session_id") != _kernel_session(arguments):
+        raise PermissionError("Workflow task belongs to another session")
     result = job.get("result")
     if isinstance(result, dict) and not arguments.get("include_full_result", False):
-        from .harness import MAX_TOOL_RESULT_CHARS, _bounded_run_workflow_result
+        from .result_payloads import MAX_TOOL_RESULT_CHARS, compact_material_result
+        from .result_payloads import bounded_run_workflow_result as _bounded_run_workflow_result
 
         if len(json.dumps(result, ensure_ascii=False, default=str)) > MAX_TOOL_RESULT_CHARS:
-            summary = _bounded_run_workflow_result({"result": result})["result"]
-            job = {**job, "result": {**result, **summary}, "result_summarized": True}
+            compact = compact_material_result(result)
+            bounded = _bounded_run_workflow_result({"result": compact})
+            metadata = {
+                key: compact[key]
+                for key in ("run_id", "guard_report", "task_status", "message", "session_id", "canvas_run")
+                if key in compact
+            }
+            job = {
+                **job,
+                "result": {
+                    **metadata,
+                    "summary": bounded["result"],
+                    "artifacts": bounded.get("artifacts", []),
+                },
+                "result_summarized": True,
+            }
     return {**job, "task_id": job["id"], "kind": "workflow"}
 
 
 def _cancel_task(arguments: dict) -> dict:
-    job = _workflow_queue().cancel(str(arguments.get("task_id") or ""))
+    from .materials_service import MaterialsService
+
+    task_id = str(arguments.get("task_id") or "")
+    job = _workflow_queue().get(task_id)
     if job is None:
         raise StudyUIToolError("unknown task")
+    session = _kernel_session(arguments)
+    if job.get("session_id") != session:
+        raise PermissionError("Workflow task belongs to another session")
+    MaterialsService(None).authorize(
+        session, "workflow.cancel", {"type": "workflow_job", "id": task_id}, {"flow_id": job["flow_id"]}
+    )
+    job = _workflow_queue().cancel(task_id)
     return {"task_id": job["id"], "status": job["status"]}
 
 
@@ -326,12 +418,17 @@ def _load_demo_dataset(arguments: dict) -> dict:
     if not dataset_id:
         raise StudyUIToolError("dataset_id is required")
     item = get_dataset(dataset_id)
-    directory = Path(str(arguments.get("directory") or "demo_datasets")).expanduser()
-    if not directory.is_absolute():
-        directory = Path.cwd() / directory
-    directory.mkdir(parents=True, exist_ok=True)
-    target = (directory / item["filename"]).resolve()
-    target.write_bytes(read_demo_bytes(dataset_id))
+    from .materials_service import MaterialsService
+
+    service = MaterialsService(None)
+    session = _kernel_session(arguments)
+    directory = arguments.get("directory")
+    if directory:
+        target = service._file(session, str(Path(directory) / item["filename"]), "file.write")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(read_demo_bytes(dataset_id))
+    else:
+        target = Path(service.upload(session, item["filename"], read_demo_bytes(dataset_id))["path"])
     prompt = str(item.get("prompt") or "").replace("{path}", str(target))
     return {
         "dataset_id": dataset_id,
@@ -346,6 +443,11 @@ def _load_demo_dataset(arguments: dict) -> dict:
 
 
 def _inspect_table(arguments: dict) -> dict:
+    if arguments.get("table_path"):
+        from .materials_service import MaterialsService
+
+        path = MaterialsService(None)._file(_kernel_session(arguments), str(arguments["table_path"]))
+        arguments = {**arguments, "table_path": str(path)}
     table = _read_table(arguments)
     if table is None:
         raise StudyUIToolError("table_path or table_csv is required")
@@ -482,7 +584,19 @@ def _tool(
     schema: dict[str, Any] = {"type": "object", "properties": properties or {}}
     if required:
         schema["required"] = required
-    return Tool(name=name, description=description, inputSchema=schema)
+    read_only = name in READ_ONLY_TOOLS
+    return Tool(
+        name=name,
+        description=description,
+        inputSchema=schema,
+        annotations=ToolAnnotations(
+            readOnlyHint=read_only,
+            destructiveHint=name
+            in {"edit_workflow", "run_science_operation", "run_matos_tool", "run_workflow"},
+            idempotentHint=read_only or name in {"load_demo_dataset", "cancel_workflow_task"},
+            openWorldHint=name in {"run_matos_tool", "run_science_operation", "run_workflow"},
+        ),
+    )
 
 
 _OBJECT = {"type": "object", "additionalProperties": True}
@@ -491,8 +605,22 @@ _BOOL = {"type": "boolean"}
 
 TOOLS = [
     _tool(
+        "build_material_workflow",
+        "按明确的材料方法参数创建可编辑工作流。支持 mechanics/spectra/xrd/battery/thermal；"
+        "先用材料任务卡和 inspect_table 确认列与方法。保存后返回 flow_id，尚未执行。",
+        {"protocol": PROTOCOL_SCHEMA},
+        ["protocol"],
+    ),
+    _tool(
+        "edit_workflow",
+        "对现有工作流应用节点和连线修改，验证节点、端口、DAG与参数后原子保存。"
+        "actions采用add_node/set_node_config/set_nodes_config/connect/disconnect/remove_node操作。",
+        {"flow_id": _STRING, "actions": {"type": "array", "items": _OBJECT}},
+        ["flow_id", "actions"],
+    ),
+    _tool(
         "list_science_operations",
-        "列出 StudyUI 的 48 个确定性科学操作（可按 category 过滤）。",
+        "列出 StudyUI 的确定性科学操作（可按 category 过滤）。",
         {"category": _STRING},
     ),
     _tool(
@@ -579,8 +707,8 @@ TOOLS = [
     _tool("list_workflows", "列出已保存的 StudyUI 画布工作流。"),
     _tool(
         "get_workflow",
-        "读取工作流结构、参数与版本。仅需原始节点定义时设置 include_definition=true。",
-        {"flow_id": _STRING, "include_definition": {"type": "boolean", "default": False}},
+        "读取工作流完整拓扑、参数、端口与版本摘要，不发送组件源码或内嵌长表。",
+        {"flow_id": _STRING},
         ["flow_id"],
     ),
     _tool(
@@ -639,6 +767,8 @@ TOOLS = [
 ]
 
 _HANDLERS = {
+    "build_material_workflow": _build_material_workflow,
+    "edit_workflow": _edit_workflow,
     "list_science_operations": _list_science_operations,
     "describe_science_operation": _describe_science_operation,
     "run_science_operation": _run_science_operation,
@@ -677,21 +807,57 @@ async def _run_handler(handler, arguments: dict):
     ``anyio.to_thread.run_sync`` deadlocks in this server once fd 1 has been
     redirected to stderr, so use an owned pool and poll the future instead.
     """
-    future = _EXECUTOR.submit(handler, arguments)
-    while not future.done():
-        await anyio.sleep(0.05)
-    return future.result()
+    from .execution_control import cancellation_scope, task_budget
+
+    cancelled = threading.Event()
+
+    def run():
+        with cancellation_scope(cancelled), task_budget(600):
+            return handler(arguments)
+
+    future = _EXECUTOR.submit(run)
+    try:
+        while not future.done():
+            await anyio.sleep(0.05)
+        return future.result()
+    finally:
+        cancelled.set()
+
+
+def _authorized_call(name, handler, arguments):
+    # Public catalog descriptions contain no workspace or session content.
+    if name in RESOURCE_AUTHORIZED_TOOLS:
+        _kernel_session(arguments)
+    elif name not in PUBLIC_TOOLS:
+        from .materials_service import MaterialsService
+
+        service = MaterialsService(None)
+        current = _kernel_session(arguments)
+        context = service.context(current)
+        service.authorize(
+            current,
+            "tool.execute",
+            {"type": "workspace", "id": context["project_id"], "path": context["cwd"]},
+            {"tool_name": "mcp__studyui__" + name, "arguments": arguments},
+        )
+    return handler(arguments)
 
 
 @server.call_tool()
 async def call_tool(name: str, arguments: dict | None) -> list[TextContent]:
+    from .kernel_gateway import ApprovalRequired
+
     handler = _HANDLERS.get(name)
     if handler is None:
         return _result({"error": f"unknown tool: {name}"}, ok=False)
     try:
-        payload = await _run_handler(handler, arguments or {})
+        payload = await _run_handler(lambda args: _authorized_call(name, handler, args), arguments or {})
         return _result(payload)
-    except Exception as exc:  # reported to the model, never crashes the server
+    except ApprovalRequired as exc:
+        return _result(
+            {"status": "approval_required", "approval_id": exc.approval_id, "reason": str(exc)}, ok=False
+        )
+    except Exception as exc:
         return _result({"error": f"{type(exc).__name__}: {exc}"}, ok=False)
 
 

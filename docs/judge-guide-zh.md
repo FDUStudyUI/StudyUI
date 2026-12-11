@@ -63,26 +63,20 @@
 
 ## 四、5 分钟上手使用指南
 
-### 方式 1：Windows 评委推荐 —— 免安装便携版（最快，无需配环境）
+### Linux / WSL 2 部署
 
-便携包已内置 Python 3.10、全部基础依赖、70 个科研组件与 5 个演示案例，解压即用：
-
-1. 下载并解压 `StudyUI-beta-demo-windows-x64-portable.zip` 到任意可写目录。
-2. 进入解压后的目录，双击 `start_demo.bat`（或在终端执行 `.\start_demo.bat`）。
-3. 浏览器打开 **<http://127.0.0.1:8030>** 进入主工作台；打开 **<http://127.0.0.1:8030/canvas/>** 查看可视化工作流画布。
-   - 若 8030 端口被占用，可在命令行加上 `--port 8036`。
-
-### 方式 2：macOS / Linux 从源码运行
-
-需要 Python 3.10+（首次安装依赖需要联网）：
+在 Linux 或 WSL 2 终端中执行，首次安装需联网：
 
 ```sh
 git clone https://github.com/FDUStudyUI/StudyUI.git
 cd StudyUI
-sh ./start_demo.sh --setup
+chmod +x deploy.sh start_demo.sh
+./deploy.sh
 ```
 
-以后再次启动直接运行 `sh ./start_demo.sh` 即可；如果只想检查环境而不启动服务，运行 `sh ./start_demo.sh --check`。
+Windows 使用镜像网络，在 Windows 浏览器打开启动器显示的本机地址。无需手工查询 WSL IP 或映射端口。源码发布包也使用同一入口，包内不附带离线运行环境。具体操作见 [Linux 与 WSL 部署](linux-deployment.md)。
+
+后续启动使用 `./deploy.sh start`；只读检查使用 `./deploy.sh check`；停止使用 `./deploy.sh stop`。
 
 ### 怎么体验？（就算没有大模型 API Key 也能直接看完整效果）
 

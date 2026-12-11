@@ -2,15 +2,11 @@ import hashlib
 import io
 import json
 import zipfile
-from pathlib import Path
 
 import pytest
 from lfx.schema import DataFrame
 
-from materials_quality.agent.permissions import PermissionStore
 from materials_quality.agent.skill_registry import SkillRegistry
-from materials_quality.agent.skill_sandbox import SkillSandbox
-from materials_quality.agent.store import SessionStore
 from materials_quality.agent.workflow import apply_actions, sanitize_installed_components
 
 
@@ -24,518 +20,6 @@ def _skill_zip(description="safe study skill", script="print('ok')"):
         )
         archive.writestr("analyze.py", script)
     return output.getvalue()
-
-
-def test_project_permission_presets_and_script_gate(tmp_path):
-    store = PermissionStore(tmp_path / "settings.json")
-    project = "p-1"
-    assert store.get_preset(project) == "project_collaboration"
-    assert store.authorize(project_id=project, action="workflow.list")["allowed"]
-    assert store.authorize(project_id=project, action="workflow.run", task_authorized=True)["allowed"]
-    assert store.authorize(project_id=project, action="workflow.propose", task_authorized=True)["allowed"]
-    assert store.authorize(project_id=project, action="workflow.propose")["requires_approval"]
-    assert not store.authorize(project_id=None, action="workflow.run", task_authorized=True)["allowed"]
-    assert store.authorize(project_id=project, action="workflow.run")["requires_approval"]
-    store.set_preset(project, "per_action")
-    assert store.authorize(project_id=project, action="workflow.run", task_authorized=True)[
-        "requires_approval"
-    ]
-    store.set_preset(project, "skill_sandbox")
-    assert store.authorize(
-        project_id=project,
-        action="skill.script",
-        task_authorized=True,
-        trusted_skill=True,
-        script_execution=True,
-    )["allowed"]
-    assert not store.authorize(
-        project_id=project,
-        action="skill.script",
-        task_authorized=True,
-        trusted_skill=False,
-        script_execution=True,
-    )["allowed"]
-
-
-def test_report_artifact_requires_intent_and_obeys_project_permission(tmp_path):
-    from materials_quality.agent.harness import StudyUIAgent
-
-    agent = StudyUIAgent(tmp_path / "report.sqlite3", model=object())
-    project = agent.store.create_project("reports")
-    session = agent.new_session(project_id=project)
-    args = {"title": "Experiment", "content": "# Experiment\n\nMeasured result and limitations."}
-    assert agent._authorize_tool(session, "write_research_report", args, "请生成实验报告")["allowed"]
-    result = agent._dispatch(session, "write_research_report", args, "请生成实验报告")
-    artifact = result["artifact"]
-    assert artifact["sha256"] == hashlib.sha256(args["content"].encode()).hexdigest()
-    assert agent.store.get_artifact(artifact["id"], session)["project_id"] == project
-    with pytest.raises(PermissionError):
-        agent._dispatch(session, "write_research_report", args, "不要生成报告")
-    agent.permissions.set_preset(project, "per_action")
-    assert agent._authorize_tool(session, "write_research_report", args, "请生成实验报告")[
-        "requires_approval"
-    ]
-
-
-def test_explicit_workflow_proposal_is_authorized_but_not_saved(tmp_path):
-    import copy
-
-    from materials_quality.agent.harness import StudyUIAgent, _workflow_proposal_intent
-    from materials_quality.agent.workflow import flow_digest
-
-    class Workflows:
-        def __init__(self):
-            self.flow = {
-                "id": "hardness-flow",
-                "name": "Copper hardness",
-                "folder_id": None,
-                "data": {
-                    "nodes": [
-                        {
-                            "id": "summary",
-                            "data": {"node": {"template": {"cfg_values": {"value": []}}}},
-                        }
-                    ],
-                    "edges": [],
-                },
-            }
-
-        def get_flow(self, flow_id):
-            assert flow_id == self.flow["id"]
-            return copy.deepcopy(self.flow)
-
-        def component_catalog(self):
-            return {}
-
-        def update_flow(self, *_args, **_kwargs):
-            raise AssertionError("A pending proposal must not change the saved workflow")
-
-    message = "请通过 StudyUI 提交这条工作流的待审批提案；不要直接保存或运行。"
-    assert _workflow_proposal_intent(message)
-    assert not _workflow_proposal_intent("不要提交工作流提案")
-
-    workflows = Workflows()
-    agent = StudyUIAgent(tmp_path / "proposal.sqlite3", canvas=workflows, model=object())
-    project = agent.store.create_project("Copper alloys")
-    workflows.flow["folder_id"] = project
-    session = agent.new_session(project_id=project)
-    args = {
-        "flow_id": workflows.flow["id"],
-        "rationale": "Preserve the measured values and stage the requested workflow change for review.",
-        "actions": [{"op": "set_node_config", "node_id": "summary", "config": {"cfg_values": ["HV", "HBW"]}}],
-    }
-    agent._turn_state.value = {"skill_preflight_complete": True}
-    decision = agent._authorize_tool(session, "propose_workflow_changes", args, message)
-    assert decision["allowed"] and not decision["requires_approval"]
-    original_digest = flow_digest(workflows.flow)
-    result = agent._dispatch(session, "propose_workflow_changes", args, message)
-    assert result["status"] == "pending_approval"
-    assert agent.store.get_proposal(result["proposal_id"])["status"] == "pending"
-    assert flow_digest(workflows.flow) == original_digest
-
-
-@pytest.mark.parametrize(
-    "message",
-    [
-        "报告需给出数据依据和限制，并提供可下载 Markdown 附件。",
-        "请完成实验分析，报告应包含来源、结果与方法。",
-        "请给我一份可下载的 Markdown 报告。",
-    ],
-)
-def test_explicit_report_intent_recognizes_report_requirements(message):
-    from materials_quality.agent.harness import _explicit_report_intent
-
-    assert _explicit_report_intent(message)
-
-
-@pytest.mark.parametrize("message", ["不要生成报告。", "不需要报告或附件。", "先别写报告。"])
-def test_explicit_report_intent_respects_negation(message):
-    from materials_quality.agent.harness import _explicit_report_intent
-
-    assert not _explicit_report_intent(message)
-
-
-@pytest.mark.parametrize(
-    "message",
-    [
-        "请建立并运行一个真实原始数据工作流。",
-        "请帮我建立工作流，完成数据导入和分析。",
-        "搭建并运行 XRD 工作流。",
-        "请直接在项目内修复并运行现有工作流 41367d0a，用户已授权对公开原始数据工作流进行建流、修改、"
-        "运行和迭代。",
-        "请在当前项目中为公开原始数据新建并运行一个工作流。",
-        "我授权你在当前项目工作流 BiFeO3 XRD 内追加一个特征表导出节点。",
-        "Build a workflow from the raw measurements and run it.",
-    ],
-)
-def test_explicit_build_intent_accepts_natural_language_variants(message):
-    from materials_quality.agent.harness import _explicit_build_intent
-
-    assert _explicit_build_intent(message)
-
-
-@pytest.mark.parametrize(
-    "message",
-    [
-        "先不要搭建工作流，只列出所需节点。",
-        "不需要创建工作流，请先解释方法。",
-        "Do not build a workflow yet; just discuss the design.",
-        "暂不新建并运行拉伸工作流，只讨论方案。",
-        "不要在 BiFeO3 XRD 工作流中添加导出节点，只解释方案。",
-    ],
-)
-def test_negated_build_request_does_not_authorize_canvas_changes(message):
-    from materials_quality.agent.harness import _explicit_build_intent
-
-    assert not _explicit_build_intent(message)
-
-
-@pytest.mark.parametrize(
-    "message",
-    [
-        "请搭建并运行一个真实原始数据工作流。",
-        "创建并运行工作流，处理当前数据。",
-        "请直接修复并运行现有工作流。",
-        "请修正现有 JSON 工作流并实际运行。",
-        "请建立新的工作流，运行并复核四份数据。",
-        "Please build a workflow and run it.",
-    ],
-)
-def test_explicit_build_and_run_authorizes_both_actions(message):
-    from materials_quality.agent.harness import _explicit_build_intent, _explicit_run_intent
-
-    assert _explicit_build_intent(message)
-    assert _explicit_run_intent(message)
-
-
-def test_explicit_intent_allows_scientific_context_between_action_and_workflow():
-    from materials_quality.agent.harness import _explicit_build_intent, _explicit_run_intent
-
-    message = "请修复并运行现有 BiFeO3 原始 XRD 工作流 41367d0a。"
-    assert _explicit_build_intent(message)
-    assert _explicit_run_intent(message)
-
-
-def test_plain_language_copper_alloy_research_request_authorizes_full_local_analysis_task():
-    from materials_quality.agent.harness import _explicit_build_intent, _explicit_run_intent
-
-    path = r"C:\Users\lsx\Desktop\铜合金机械测试_原始实验数据_Zenodo_2026-11-07"
-    request = f"我想研究一下九种铜合金的性质，数据是{path}"
-    assert _explicit_build_intent(request)
-    assert _explicit_run_intent(request)
-    neutral_path_request = "我想研究一下九种铜合金的性质，数据是 C:\\data\\dataset"
-    assert _explicit_build_intent(neutral_path_request)
-    assert _explicit_run_intent(neutral_path_request)
-
-    # Path and directory names are data-location text, not operation intent.
-    path_only = f"数据目录：{path}"
-    assert not _explicit_build_intent(path_only)
-    assert not _explicit_run_intent(path_only)
-
-    # Even directory names containing research verbs cannot override a refusal.
-    declined = f"我不想研究九种铜合金的性质，数据是{path}"
-    assert not _explicit_build_intent(declined)
-    assert not _explicit_run_intent(declined)
-
-    declined_build = f"研究九种铜合金的性质，但不要建流，数据是{path}"
-    assert not _explicit_build_intent(declined_build)
-
-
-def test_plain_language_research_request_passes_project_workflow_authorization(tmp_path):
-    from materials_quality.agent.harness import StudyUIAgent
-
-    project_flow = {"id": "local-flow", "folder_id": None, "data": {"nodes": [], "edges": []}}
-
-    class Workflows:
-        def get_flow(self, _flow_id):
-            return project_flow
-
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", canvas=Workflows(), model=object())
-    project_id = agent.store.create_project("nine copper alloys")
-    session_id = agent.new_session(project_id=project_id)
-    project_flow["folder_id"] = project_id
-    request = (
-        "我想研究一下九种铜合金的性质，数据是"
-        r"C:\Users\lsx\Desktop\铜合金机械测试_原始实验数据_Zenodo_2026-11-07"
-    )
-    agent.store.append_message(session_id, {"role": "user", "content": request})
-    agent._turn_state.value = {"skill_preflight_complete": True, "canvas_run": None}
-
-    build = agent._authorize_tool(
-        session_id, "build_workflow", {"name": "Copper alloy analysis", "actions": []}, request
-    )
-    run = agent._authorize_tool(session_id, "run_workflow", {"flow_id": "local-flow"}, request)
-    assert build["allowed"] is True
-    assert run["allowed"] is True
-
-    refusal = "我不想研究九种铜合金的性质。"
-    agent.store.append_message(session_id, {"role": "user", "content": refusal})
-    assert not agent._session_task_intent(session_id, refusal, "build")
-    assert not agent._session_task_intent(session_id, refusal, "run")
-
-
-def test_one_sentence_materials_request_completes_skill_preflight(tmp_path):
-    from materials_quality.agent.harness import StudyUIAgent
-
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", model=object())
-    project_id = agent.store.create_project("copper alloy research")
-    session_id = agent.new_session(project_id=project_id)
-    request = (
-        "我想研究一下九种铜合金的性质，数据是"
-        r"C:\Users\lsx\Desktop\铜合金机械测试_原始实验数据_Zenodo_2026-11-07"
-    )
-    agent._turn_state.value = {"skill_preflight_complete": False}
-
-    context, blocked = agent._prepare_skill_context(session_id, request)
-    audit = agent._turn_state.value["skill_selection"]
-
-    assert blocked is None
-    assert context
-    assert audit["status"] == "completed"
-    assert {item["name"] for item in audit["loaded"]} >= {
-        "studyui-harness-operations",
-        "studyui-raw-data-integrity",
-    }
-    assert agent._turn_state.value["skill_preflight_complete"] is True
-
-
-@pytest.mark.parametrize(
-    "message",
-    [
-        "先不要搭建并运行工作流，只解释方法。",
-        "暂不运行工作流，请先检查参数。",
-        "暂不修复并运行现有工作流，只做只读排查。",
-        "请不要修复或运行当前 BiFeO3 原始 XRD 工作流。",
-        "请建立工作流，暂不运行，只解释方法。",
-        "Do not run the workflow yet.",
-    ],
-)
-def test_negated_run_request_does_not_authorize_execution(message):
-    from materials_quality.agent.harness import _explicit_run_intent
-
-    assert not _explicit_run_intent(message)
-
-
-def test_task_authorization_persists_for_same_project_session_but_ai_data_still_needs_approval(tmp_path):
-    from materials_quality.agent.harness import StudyUIAgent
-
-    flow = {"id": "flow-local", "folder_id": None, "data": {"nodes": [], "edges": []}}
-
-    class FakeWorkflows:
-        def get_flow(self, _flow_id):
-            return flow
-
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", canvas=FakeWorkflows(), model=object())
-    project_id = agent.store.create_project("ongoing research")
-    session_id = agent.new_session(project_id=project_id)
-    flow["folder_id"] = project_id
-    agent.store.append_message(
-        session_id,
-        {
-            "role": "user",
-            "content": "请从零开始新建工作流、实际运行公开原始数据並交付研究报告。",
-        },
-    )
-    agent._turn_state.value = {"skill_preflight_complete": True, "canvas_run": None}
-
-    local = agent._authorize_tool(
-        session_id, "run_workflow", {"flow_id": "flow-local"}, "继续当前任务，只运行本地确定性节点。"
-    )
-    assert local["allowed"] is True
-    assert local["requires_approval"] is False
-
-    flow["data"]["nodes"].append({"id": "ai", "data": {"type": "StudyUIAIAnalysis"}})
-    ai = agent._authorize_tool(
-        session_id, "run_workflow", {"flow_id": "flow-local"}, "继续当前任务，只运行本地确定性节点。"
-    )
-    assert ai["allowed"] is False
-    assert ai["requires_approval"] is True
-    assert ai["external_data"] is True
-
-    revoked = agent._session_task_intent(session_id, "撤销本次研究任务授权，不要继续运行工作流。", "run")
-    assert revoked is False
-
-
-def test_agent_can_cancel_only_a_user_declined_pending_approval_in_its_session(tmp_path):
-    from materials_quality.agent.harness import StudyUIAgent
-
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", model=object())
-    project_id = agent.store.create_project("approval cancellation")
-    session_id = agent.new_session(project_id=project_id)
-    other_session = agent.new_session(project_id=project_id)
-    approval_id = "approval-in-session"
-    agent.store.create_approval(
-        approval_id,
-        session_id,
-        project_id,
-        "workflow.run",
-        "AI data transfer",
-        {"tool": "run_workflow", "args": {}, "summary": {"title": "test"}},
-    )
-
-    assert agent._authorize_tool(session_id, "list_pending_approvals", {}, "继续")["allowed"]
-    listed = agent._dispatch(session_id, "list_pending_approvals", {}, "继续")
-    assert listed["count"] == 1
-    assert listed["approvals"][0]["id"] == approval_id
-
-    user_text = "我不批准這个子代理数据传输请求，请取消审批。"
-    decision = agent._authorize_tool(session_id, "cancel_approval", {"approval_id": approval_id}, user_text)
-    assert decision["allowed"] is True
-    result = agent._dispatch(session_id, "cancel_approval", {"approval_id": approval_id}, user_text)
-    assert result == {"status": "cancelled", "approval_id": approval_id}
-    assert agent.store.pending_approvals(session_id) == []
-    assert agent.store.events(session_id)[-1]["detail"]["decision"] == "cancelled"
-    audit = agent._dispatch(session_id, "list_pending_approvals", {}, "继续")
-    decision = audit["recent_decisions"][-1]
-    assert decision["approval_id"] == approval_id
-    assert decision["action"] == "workflow.run"
-    assert decision["decision"] == "cancelled"
-
-    with pytest.raises(PermissionError, match="当前研究会话"):
-        agent._authorize_tool(other_session, "cancel_approval", {"approval_id": approval_id}, user_text)
-
-
-def test_session_artifact_listing_shows_latest_same_name_and_keeps_prior_download(tmp_path):
-    store = SessionStore(tmp_path / "study.sqlite3")
-    project_id = store.create_project("artifact versions")
-    session_id = store.create_session("artifact run", project_id=project_id)
-    first_path = tmp_path / "first-chart.png"
-    second_path = tmp_path / "second-chart.png"
-    first_path.write_bytes(b"obsolete chart")
-    second_path.write_bytes(b"corrected chart")
-    first_id = "artifact-first"
-    second_id = "artifact-second"
-    store.register_artifact(
-        first_id,
-        session_id,
-        project_id,
-        "spectra-line.png",
-        first_path,
-        hashlib.sha256(first_path.read_bytes()).hexdigest(),
-        first_path.stat().st_size,
-    )
-    store.register_artifact(
-        second_id,
-        session_id,
-        project_id,
-        "spectra-line.png",
-        second_path,
-        hashlib.sha256(second_path.read_bytes()).hexdigest(),
-        second_path.stat().st_size,
-    )
-
-    assert [item["id"] for item in store.list_artifacts(session_id)] == [first_id, second_id]
-    assert [item["id"] for item in store.latest_artifacts(session_id)] == [second_id]
-    assert store.get_artifact(first_id, session_id)["path"] == str(first_path)
-
-
-def test_session_artifact_listing_deduplicates_identical_content_across_names(tmp_path):
-    store = SessionStore(tmp_path / "study.sqlite3")
-    project_id = store.create_project("artifact deduplication")
-    session_id = store.create_session("artifact run", project_id=project_id)
-    first_path = tmp_path / "missing-check.csv"
-    second_path = tmp_path / "missing-detail.csv"
-    first_path.write_bytes(b"row,reason\n1,missing\n")
-    second_path.write_bytes(first_path.read_bytes())
-    digest = hashlib.sha256(first_path.read_bytes()).hexdigest()
-    store.register_artifact(
-        "artifact-first",
-        session_id,
-        project_id,
-        first_path.name,
-        first_path,
-        digest,
-        first_path.stat().st_size,
-    )
-    store.register_artifact(
-        "artifact-second",
-        session_id,
-        project_id,
-        second_path.name,
-        second_path,
-        digest,
-        second_path.stat().st_size,
-    )
-
-    assert [item["id"] for item in store.latest_artifacts(session_id)] == ["artifact-second"]
-    assert store.get_artifact("artifact-first", session_id)["path"] == str(first_path)
-
-
-def test_skill_preflight_keeps_the_initial_research_domain_across_followup_turns(tmp_path):
-    from materials_quality.agent.harness import StudyUIAgent
-
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", model=object())
-    project_id = agent.store.create_project("DNA origami study")
-    session_id = agent.new_session(project_id=project_id)
-    agent.store.append_message(
-        session_id,
-        {
-            "role": "user",
-            "content": (
-                "复核 DNA origami plasmonic single-dye 原始实验数据，新建并运行工作流，输出研究报告。"
-            ),
-        },
-    )
-    agent._turn_state.value = {"skill_selection": None, "skill_preflight_complete": False}
-
-    context, blocked = agent._prepare_skill_context(session_id, "继续，检查 HDF5 结构并运行本地节点。")
-    selected = {row["name"] for row in agent._turn_state.value["skill_selection"]["selected"]}
-
-    assert blocked is None
-    assert "studyui-dna-origami-plasmonics" in selected
-    assert "studyui-spectrum-analysis" in selected
-    assert "DNA origami" in context
-
-
-def test_graph_tool_schema_documents_only_valid_action_keys():
-    from materials_quality.agent.harness import TOOLS
-
-    build = next(tool["function"] for tool in TOOLS if tool["function"]["name"] == "build_workflow")
-    action = build["parameters"]["properties"]["actions"]["items"]
-    assert action["required"] == ["op"]
-    assert set(action["properties"]) == {
-        "op",
-        "node_id",
-        "component_type",
-        "config",
-        "configs",
-        "source",
-        "output",
-        "target",
-        "input",
-        "x",
-        "y",
-    }
-
-
-def test_scientific_missing_tokens_are_configurable_and_not_redacted_as_credentials():
-    from materials_quality.agent.harness import _redact_for_audit
-    from materials_quality.agent.workflow import _is_secret, _safe_value, apply_actions
-
-    values = ["NA", "maj.73", "paź.78"]
-    assert not _is_secret("cfg_missing_tokens", {})
-    assert _safe_value("cfg_missing_tokens", {}, values) == values
-    assert _safe_value("raw_y", {}, "counts") == "counts"
-    assert _safe_value("raw_data", {}, "private measurement payload") != "private measurement payload"
-    assert _is_secret("cfg_api_token", {})
-    flow = {
-        "data": {
-            "nodes": [
-                {"id": "missing", "data": {"node": {"template": {"cfg_missing_tokens": {"value": []}}}}}
-            ],
-            "edges": [],
-        }
-    }
-    configured, _ = apply_actions(
-        flow,
-        [{"op": "set_node_config", "node_id": "missing", "config": {"cfg_missing_tokens": values}}],
-        {},
-    )
-    assert configured["data"]["nodes"][0]["data"]["node"]["template"]["cfg_missing_tokens"]["value"] == values
-    assert _redact_for_audit({"cfg_missing_tokens": values, "api_token": "secret-value"}) == {
-        "cfg_missing_tokens": values,
-        "api_token": "[已隐藏]",
-    }
 
 
 def test_batch_node_configuration_is_bounded_validated_and_copy_only():
@@ -628,16 +112,6 @@ def test_skill_import_hash_update_history_and_review_reset(tmp_path):
     assert (tmp_path / "skills" / ".versions" / first["name"] / first["sha256"] / "SKILL.md").is_file()
     with pytest.raises(ValueError, match="变化"):
         registry.update_zip("demo.zip", _skill_zip(), first["name"], first["sha256"])
-
-
-def test_skill_sandbox_fails_closed_without_docker(tmp_path, monkeypatch):
-    registry = SkillRegistry(tmp_path / "skills")
-    imported = registry.import_zip("demo.zip", _skill_zip())
-    registry.trust(imported["name"], imported["sha256"])
-    sandbox = SkillSandbox(registry)
-    monkeypatch.setattr("materials_quality.agent.skill_sandbox.shutil.which", lambda _name: None)
-    with pytest.raises(RuntimeError, match="Docker"):
-        sandbox.run(imported["name"], "analyze.py", {"x": 1})
 
 
 def test_agent_graph_connections_have_canvas_handles_and_auto_layout():
@@ -745,32 +219,6 @@ def test_ai_analysis_subagent_requires_approval_and_reports_chunk_coverage(monke
     assert "160/160" in summary
 
 
-def test_approval_records_are_one_shot_and_publish_only_summary(tmp_path):
-    store = SessionStore(tmp_path / "agent.sqlite3")
-    project = store.create_project("approval project")
-    session = store.create_session("approval test", project_id=project)
-    store.create_approval(
-        "approval-a",
-        session,
-        project,
-        "workflow.delete",
-        "删除测试工作流",
-        {
-            "tool": "delete_workflow",
-            "args": {"flow_id": "flow-a"},
-            "summary": {"title": "删除工作流：flow-a", "impact": "移入恢复目录"},
-        },
-    )
-    rows = store.pending_approvals(session)
-    assert rows[0]["summary"]["impact"] == "移入恢复目录"
-    assert store.decide_approval("approval-a", "approved")
-    assert not store.decide_approval("approval-a", "approved")
-    assert store.pending_approvals(session) == []
-    assert [
-        event["detail"]["decision"] for event in store.events(session) if event["kind"] == "approval_decided"
-    ] == ["approved"]
-
-
 def test_model_profiles_keep_credentials_out_of_json_and_public_api(tmp_path, monkeypatch):
     from materials_quality.agent.model_profiles import ModelProfiles
 
@@ -830,66 +278,8 @@ def test_model_profiles_keep_credentials_out_of_json_and_public_api(tmp_path, mo
     assert len(profiles.list_profiles()) == 1
 
 
-def test_generated_artifacts_are_copied_hashed_and_session_scoped(tmp_path, monkeypatch):
-    from materials_quality.agent.harness import StudyUIAgent, _artifact_candidates
-
-    monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path))
-
-    run_dir = tmp_path / "studyui-run"
-    run_dir.mkdir()
-    source = run_dir / "summary.csv"
-    source.write_bytes(b"strain,stress_MPa\n0.01,120\n")
-    payload = {"outputs": [{"outputs": [{"name": "artifacts", "data": [{"path": str(source)}]}]}]}
-    assert _artifact_candidates(payload) == [str(source)]
-
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", model=object())
-    project_id = agent.store.create_project("artifact project")
-    session_id = agent.new_session(project_id=project_id)
-    artifacts = agent._store_generated_artifacts(payload, session_id)
-    assert len(artifacts) == 1
-    item = artifacts[0]
-    assert item["name"] == "summary.csv"
-    assert item["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
-    stored = agent.store.get_artifact(item["id"], session_id)
-    assert Path(stored["path"]).read_bytes() == source.read_bytes()
-    assert agent.store.get_artifact(item["id"], "another-session") is None
-
-
-def test_import_source_is_not_registered_as_generated_artifact(tmp_path, monkeypatch):
-    from materials_quality.agent.harness import StudyUIAgent
-
-    monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path))
-
-    directory = tmp_path / "studyui-run"
-    directory.mkdir()
-    raw = directory / "raw.csv"
-    output = directory / "report.html"
-    raw.write_text("x\n1\n", encoding="utf-8")
-    output.write_text("report", encoding="utf-8")
-    payload = {
-        "outputs": [{"outputs": [{"name": "artifacts", "data": [{"path": str(raw)}, {"path": str(output)}]}]}]
-    }
-    flow = {
-        "data": {
-            "nodes": [
-                {
-                    "data": {
-                        "type": "ScienceIoTableImport",
-                        "node": {"template": {"cfg_path": {"value": str(raw)}}},
-                    }
-                }
-            ]
-        }
-    }
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", model=object())
-    project = agent.store.create_project("test")
-    session = agent.new_session(project_id=project)
-    artifacts = agent._store_generated_artifacts(payload, session, flow=flow)
-    assert [item["name"] for item in artifacts] == ["report.html"]
-
-
 def test_lfx_debug_outputs_summarize_tables_and_collect_only_declared_artifacts(tmp_path):
-    from materials_quality.agent.harness import _artifact_candidates, _compact_run_result
+    from materials_quality.agent.result_payloads import _artifact_candidates, _compact_run_result
 
     source = tmp_path / "verified.csv"
     source.write_text("x,y\n1,2\n", encoding="utf-8")
@@ -932,7 +322,7 @@ def test_lfx_debug_outputs_summarize_tables_and_collect_only_declared_artifacts(
 
 
 def test_lfx_serialized_data_wrappers_preserve_aggregate_metadata_and_real_artifacts(tmp_path):
-    from materials_quality.agent.harness import _artifact_candidates, _compact_run_result
+    from materials_quality.agent.result_payloads import _artifact_candidates, _compact_run_result
 
     artifact = tmp_path / "processed.csv"
     artifact.write_text("x,y\n1,2\n", encoding="utf-8")
@@ -1002,147 +392,6 @@ def test_lfx_serialized_data_wrappers_preserve_aggregate_metadata_and_real_artif
     assert "must-not-leak" not in rendered
     assert "display-only" not in rendered
     assert r"C:\private" not in rendered
-
-
-def test_agent_run_blocks_cross_project_workflows(tmp_path):
-    from materials_quality.agent.harness import StudyUIAgent
-
-    flow = {
-        "id": "foreign-flow",
-        "folder_id": "another-project",
-        "data": {"nodes": [], "edges": []},
-    }
-
-    class FakeWorkflows:
-        def get_flow(self, _flow_id):
-            return flow
-
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", canvas=FakeWorkflows(), model=object())
-    project_id = agent.store.create_project("owned project")
-    session_id = agent.new_session(project_id=project_id)
-    agent._turn_state.value = {"skill_preflight_complete": True}
-    decision = agent._authorize_tool(
-        session_id, "run_workflow", {"flow_id": flow["id"]}, "请运行现有工作流。"
-    )
-
-    assert not decision["allowed"]
-    assert decision["requires_approval"]
-    assert decision["action"] == "workflow.run"
-    assert "不属于当前项目" in decision["reason"]
-
-
-def test_ai_workflow_run_requests_single_use_external_data_approval(tmp_path):
-    from materials_quality.agent.harness import StudyUIAgent
-
-    flow = {
-        "id": "ai-flow",
-        "folder_id": "project",
-        "data": {"nodes": [{"data": {"type": "StudyUIAIAnalysis"}}], "edges": []},
-    }
-
-    class FakeWorkflows:
-        def get_flow(self, _flow_id):
-            return flow
-
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", canvas=FakeWorkflows(), model=object())
-    project_id = agent.store.create_project("AI project")
-    flow["folder_id"] = project_id
-    session_id = agent.new_session(project_id=project_id)
-    args = {"flow_id": flow["id"]}
-    agent._turn_state.value = {"skill_preflight_complete": True}
-    decision = agent._authorize_tool(session_id, "run_workflow", args, "请运行 AI 分析工作流。")
-
-    assert not decision["allowed"]
-    assert decision["requires_approval"]
-    assert decision["external_data"]
-    approval_id = agent._create_tool_approval(
-        session_id, "run_workflow", args, "请运行 AI 分析工作流。", decision["reason"]
-    )
-    approval = agent.store.get_approval(approval_id)
-    assert approval["request"]["external_data"] is True
-    assert approval["request"]["flow_digest"] == decision["flow_digest"]
-
-
-def test_canvas_run_authorizes_exact_ai_workflow_once_and_agent_delivers_report(tmp_path):
-    from materials_quality.agent.harness import StudyUIAgent
-
-    flow = {
-        "id": "canvas-ai-flow",
-        "name": "Canvas AI workflow",
-        "folder_id": "project",
-        "data": {"nodes": [{"data": {"type": "StudyUIAIAnalysis"}}], "edges": []},
-    }
-    runs = []
-
-    class FakeWorkflows:
-        def get_flow(self, flow_id):
-            assert flow_id == flow["id"]
-            return flow
-
-        def run_flow(self, flow_id, **kwargs):
-            runs.append((flow_id, kwargs))
-            return {"outputs": [{"component_id": "analysis", "results": {"data": "verified"}}]}
-
-    class FakeModel:
-        def __init__(self):
-            self.calls = 0
-
-        def complete(self, _messages, _tools, *, max_tokens=3000):
-            self.calls += 1
-            if self.calls == 1:
-                return {
-                    "tool_calls": [
-                        {
-                            "id": "run-canvas-flow",
-                            "function": {
-                                "name": "run_workflow",
-                                "arguments": json.dumps({"flow_id": flow["id"]}),
-                            },
-                        }
-                    ]
-                }
-            if self.calls == 2:
-                return {
-                    "tool_calls": [
-                        {
-                            "id": "write-canvas-report",
-                            "function": {
-                                "name": "write_research_report",
-                                "arguments": json.dumps(
-                                    {
-                                        "title": "Canvas workflow report",
-                                        "content": (
-                                            "# 运行报告\n\n## 结果\n已核对上游分析输出。\n\n## 限制\n"
-                                            "仅依据本次执行结果。"
-                                        ),
-                                    },
-                                    ensure_ascii=False,
-                                ),
-                            },
-                        }
-                    ]
-                }
-            return {"content": "# 运行报告\n\n已完成流程运行、结果核对和报告交付。"}
-
-    workflows = FakeWorkflows()
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", canvas=workflows, model=FakeModel())
-    project_id = agent.store.create_project("canvas project")
-    flow["folder_id"] = project_id
-    session_id = agent.new_session(project_id=project_id)
-
-    result = agent.run_canvas_workflow(flow["id"], session_id=session_id)
-
-    assert result["canvas_run"]["contains_ai_subagent"] is True
-    assert result["workflow_result"]["outputs"][0]["component_id"] == "analysis"
-    assert result["artifacts"]
-    assert len(runs) == 1
-    assert runs[0][1]["external_data_approved"] is True
-    events = [event["kind"] for event in agent.store.events(session_id)]
-    assert "canvas_run_authorized" in events
-    assert any(
-        event["kind"] == "tool_call" and event["detail"].get("name") == "run_workflow"
-        for event in agent.store.events(session_id)
-    )
 
 
 def test_ai_analysis_sends_connected_image_to_vision_model_and_audits_coverage(monkeypatch, tmp_path):
@@ -1278,7 +527,7 @@ def test_ai_analysis_report_uses_computed_hashes_and_lists_candidate_features():
 
 
 def test_ai_subagent_feature_rows_are_returned_to_main_agent():
-    from materials_quality.agent.harness import _compact_run_result
+    from materials_quality.agent.result_payloads import _compact_run_result
 
     payload = {
         "outputs": [
@@ -1314,7 +563,7 @@ def test_ai_subagent_feature_rows_are_returned_to_main_agent():
 
 
 def test_ai_feature_preview_reports_total_and_omitted_rows():
-    from materials_quality.agent.harness import _compact_run_result
+    from materials_quality.agent.result_payloads import _compact_run_result
 
     records = [{"feature": f"feature_{index}", "selected": index % 2 == 0} for index in range(13)]
     payload = {"outputs": [{"outputs": [{"component_id": "ai", "results": {"features": records}}]}]}
@@ -1327,7 +576,7 @@ def test_ai_feature_preview_reports_total_and_omitted_rows():
 
 
 def test_message_summary_finds_nested_lfx_text_after_empty_wrapper():
-    from materials_quality.agent.harness import _message_or_report_summary
+    from materials_quality.agent.result_payloads import _message_or_report_summary
 
     result = _message_or_report_summary(
         {"text": "", "message": {"data": {"text": "Image import completed."}}}
@@ -1337,7 +586,7 @@ def test_message_summary_finds_nested_lfx_text_after_empty_wrapper():
 
 
 def test_bounded_run_keeps_image_metadata_and_feature_preview_counts():
-    from materials_quality.agent.harness import _bounded_tool_content
+    from materials_quality.agent.result_payloads import _bounded_tool_content
 
     outputs = [
         {
@@ -1381,67 +630,8 @@ def test_bounded_run_keeps_image_metadata_and_feature_preview_counts():
     assert features["generated_features_omitted"] == 1
 
 
-def test_subagent_audit_exposes_trusted_image_provenance_without_paths():
-    from materials_quality.agent.harness import _bounded_run_workflow_result, _subagent_audit_summary
-
-    source_hash = "b" * 64
-    input_hash = "a" * 64
-    event = _subagent_audit_summary(
-        {
-            "status": "completed",
-            "task_sha256": "c" * 64,
-            "input_sha256": input_hash,
-            "rows_total": 0,
-            "rows_analyzed": 0,
-            "images_total": 1,
-            "model_calls": 2,
-            "coverage": {
-                "rows_total": 0,
-                "rows_analyzed": 0,
-                "rows_omitted": 0,
-                "images_total": 1,
-                "images_analyzed": 1,
-                "image_references": [
-                    {
-                        "image_id": "image_1",
-                        "source_sha256": source_hash,
-                        "width": 640,
-                        "height": 480,
-                        "file_path": r"D:\private\raw.png",
-                    }
-                ],
-            },
-            "private_text": "must not be forwarded",
-        }
-    )
-    bounded = _bounded_run_workflow_result(
-        {
-            "status": "completed",
-            "result": {"outputs": []},
-            "artifacts": [],
-            "subagent_audit": [
-                {
-                    "event": "completed",
-                    **event,
-                }
-            ],
-        }
-    )
-    encoded = json.dumps(bounded, ensure_ascii=False)
-
-    assert bounded["subagent_audit"][0]["input_sha256"] == input_hash
-    assert bounded["subagent_audit"][0]["coverage"]["image_references"][0] == {
-        "image_id": "image_1",
-        "source_sha256": source_hash,
-        "width": 640,
-        "height": 480,
-    }
-    assert r"D:\private" not in encoded
-    assert "must not be forwarded" not in encoded
-
-
 def test_hdf5_browse_summary_exposes_structure_but_drops_attribute_values():
-    from materials_quality.agent.harness import _bounded_run_workflow_result, _compact_run_result
+    from materials_quality.agent.result_payloads import _bounded_run_workflow_result, _compact_run_result
 
     rows = [
         {
@@ -1490,7 +680,7 @@ def test_hdf5_browse_summary_exposes_structure_but_drops_attribute_values():
 
 
 def test_ai_subagent_structured_provenance_reaches_main_agent():
-    from materials_quality.agent.harness import _compact_run_result
+    from materials_quality.agent.result_payloads import _compact_run_result
 
     payload = {
         "outputs": [
@@ -1560,167 +750,10 @@ def test_ai_analysis_inherits_the_active_studyui_model():
         reset_subagent_model_scope(token)
 
 
-@pytest.mark.parametrize("change", ["name", "folder_id"])
-def test_changed_workflow_invalidates_approval_before_execution(tmp_path, change):
-    from materials_quality.agent.harness import StudyUIAgent
-
-    flow = {"id": "flow-a", "folder_id": "project", "data": {"nodes": [], "edges": []}}
-    runs = []
-
-    class FakeWorkflows:
-        def get_flow(self, _flow_id):
-            return flow
-
-        def run_flow(self, flow_id, **_kwargs):
-            runs.append(flow_id)
-            return {"outputs": []}
-
-    client = FakeWorkflows()
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", canvas=client, model=object())
-    project_id = agent.store.create_project("approval project")
-    flow["folder_id"] = project_id
-    session_id = agent.new_session(project_id=project_id)
-    approval_id = agent._create_tool_approval(
-        session_id,
-        "run_workflow",
-        {"flow_id": flow["id"]},
-        "请运行工作流。",
-        "逐项审批",
-    )
-    flow[change] = (
-        agent.store.create_project("moved after approval")
-        if change == "folder_id"
-        else "changed after approval"
-    )
-
-    result = agent.decide_approval(approval_id, "approved")
-    assert result["status"] == "invalidated"
-    assert runs == []
-    assert agent.store.get_approval(approval_id)["status"] == "invalidated"
-    invalidations = [
-        event for event in agent.store.events(session_id) if event["kind"] == "approval_invalidated"
-    ]
-    assert len(invalidations) == 1
-
-
-def test_cross_project_approval_is_invalidated_if_flow_moves_during_dispatch(tmp_path):
-    from materials_quality.agent.harness import StudyUIAgent
-
-    source = {"id": "foreign-flow", "folder_id": None, "data": {"nodes": [], "edges": []}}
-    moved_project = None
-    reads = []
-    runs = []
-
-    class Workflows:
-        def get_flow(self, _flow_id):
-            reads.append(1)
-            if len(reads) <= 2:
-                return source
-            return {**source, "folder_id": moved_project}
-
-        def run_flow(self, flow_id, **_kwargs):
-            runs.append(flow_id)
-            return {"outputs": []}
-
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", canvas=Workflows())
-    current_project = agent.store.create_project("current")
-    foreign_project = agent.store.create_project("approved target")
-    moved_project = agent.store.create_project("new target")
-    source["folder_id"] = foreign_project
-    session = agent.new_session(project_id=current_project)
-    approval_id = agent._create_tool_approval(
-        session, "run_workflow", {"flow_id": source["id"]}, "请运行工作流", "越项目运行审批"
-    )
-
-    result = agent.decide_approval(approval_id, "approved")
-
-    assert result["status"] == "invalidated"
-    assert len(reads) == 3
-    assert runs == []
-    assert agent.store.get_approval(approval_id)["status"] == "invalidated"
-
-
-def test_successful_tool_calls_are_written_to_the_audit_log(tmp_path):
-    from materials_quality.agent.harness import StudyUIAgent
-
-    class FakeWorkflows:
-        pass
-
-    class FakeModel:
-        def __init__(self):
-            self.turn = 0
-
-        def complete(self, _messages, _tools, *, max_tokens=3000):
-            self.turn += 1
-            if self.turn == 1:
-                return {
-                    "tool_calls": [
-                        {
-                            "id": "call-skills",
-                            "function": {"name": "list_research_skills", "arguments": "{}"},
-                        }
-                    ]
-                }
-            return {"content": "已完成只读查询。"}
-
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", canvas=FakeWorkflows(), model=FakeModel())
-    project_id = agent.store.create_project("audit project")
-    session_id = agent.new_session(project_id=project_id)
-    agent.run_turn(session_id, "列出可用科研 Skill。")
-    calls = [event for event in agent.store.events(session_id) if event["kind"] == "tool_call"]
-
-    assert len(calls) == 1
-    assert calls[0]["detail"] == {"name": "list_research_skills", "ok": True, "action": "skill.list"}
-
-
-def test_component_catalog_queries_are_cached_and_bounded_per_turn(tmp_path):
-    from materials_quality.agent.harness import MAX_COMPONENT_SEARCHES_PER_TURN, StudyUIAgent
-
-    class FakeWorkflows:
-        catalog_calls = 0
-
-        def component_catalog(self):
-            self.catalog_calls += 1
-            return {
-                "materials_analysis": {
-                    "ScienceMaterialsXrd": {
-                        "display_name": "XRD analysis",
-                        "description": "XRD curve and peak analysis",
-                        "template": {"cfg_x": {"type": "str", "display_name": "X axis"}},
-                        "outputs": [{"name": "features", "display_name": "Features", "types": ["Table"]}],
-                    }
-                }
-            }
-
-    workflows = FakeWorkflows()
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", canvas=workflows, model=object())
-    project_id = agent.store.create_project("component lookup")
-    session_id = agent.new_session(project_id=project_id)
-    agent._turn_state.value = {
-        "component_queries": 0,
-        "component_cache": {},
-        "last_components": [],
-    }
-    try:
-        first = agent._dispatch(session_id, "list_components", {"query": "XRD", "limit": 5}, "")
-        cached = agent._dispatch(session_id, "list_components", {"query": "xrd", "limit": 5}, "")
-        assert first["components"][0]["type"] == "ScienceMaterialsXrd"
-        assert cached["cached"] is True
-
-        for query in (f"other-{index}" for index in range(MAX_COMPONENT_SEARCHES_PER_TURN - 1)):
-            agent._dispatch(session_id, "list_components", {"query": query, "limit": 5}, "")
-        exhausted = agent._dispatch(session_id, "list_components", {"query": "four", "limit": 5}, "")
-        assert exhausted["search_budget_reached"] is True
-        assert "components" not in exhausted
-        assert workflows.catalog_calls == MAX_COMPONENT_SEARCHES_PER_TURN
-    finally:
-        del agent._turn_state.value
-
-
 def test_component_search_ranks_exact_fields_and_keeps_tool_json_valid(tmp_path):
     import json
 
-    from materials_quality.agent.harness import _bounded_tool_content
+    from materials_quality.agent.result_payloads import _bounded_tool_content
     from materials_quality.agent.workflow import component_catalog_summary
 
     catalog = {
@@ -1802,7 +835,7 @@ def test_component_search_ranks_exact_fields_and_keeps_tool_json_valid(tmp_path)
 def test_oversized_tool_result_is_valid_json():
     import json
 
-    from materials_quality.agent.harness import _bounded_tool_content
+    from materials_quality.agent.result_payloads import _bounded_tool_content
 
     content = _bounded_tool_content("search_literature", {"detail": "x" * 20_000})
     parsed = json.loads(content)
@@ -1811,7 +844,7 @@ def test_oversized_tool_result_is_valid_json():
 
 
 def test_missing_report_preserves_per_column_counts_without_rows():
-    from materials_quality.agent.harness import _message_or_report_summary
+    from materials_quality.agent.result_payloads import _message_or_report_summary
 
     report = {
         "data": {
@@ -1832,7 +865,7 @@ def test_missing_report_preserves_per_column_counts_without_rows():
 def test_large_workflow_inspection_preserves_graph_instead_of_generic_truncation():
     import json
 
-    from materials_quality.agent.harness import _bounded_tool_content
+    from materials_quality.agent.result_payloads import _bounded_tool_content
 
     summary = {
         "id": "flow",
@@ -1868,7 +901,7 @@ def test_large_workflow_inspection_preserves_graph_instead_of_generic_truncation
 def test_known_aggregate_outputs_are_visible_while_raw_measurements_remain_hidden():
     import json
 
-    from materials_quality.agent.harness import _compact_run_result
+    from materials_quality.agent.result_payloads import _compact_run_result
 
     payload = {
         "outputs": [
@@ -1909,7 +942,7 @@ def test_known_aggregate_outputs_are_visible_while_raw_measurements_remain_hidde
 def test_oversized_workflow_run_keeps_compact_quantitative_summaries_and_artifacts():
     import json
 
-    from materials_quality.agent.harness import _bounded_tool_content
+    from materials_quality.agent.result_payloads import _bounded_tool_content
 
     outputs = []
     for index in range(32):
@@ -1958,7 +991,7 @@ def test_oversized_workflow_run_keeps_compact_quantitative_summaries_and_artifac
 def test_singleton_group_mean_is_not_exposed_as_aggregate():
     import json
 
-    from materials_quality.agent.harness import _compact_run_result
+    from materials_quality.agent.result_payloads import _compact_run_result
 
     payload = {
         "outputs": [
@@ -1985,7 +1018,7 @@ def test_singleton_group_mean_is_not_exposed_as_aggregate():
 
 
 def test_runtime_message_wrapped_aggregate_is_available_for_reporting():
-    from materials_quality.agent.harness import _compact_run_result
+    from materials_quality.agent.result_payloads import _compact_run_result
 
     payload = {
         "outputs": [
@@ -2012,7 +1045,7 @@ def test_runtime_message_wrapped_aggregate_is_available_for_reporting():
 
 
 def test_long_node_report_is_marked_as_context_excerpt_not_source_truncation():
-    from materials_quality.agent.harness import _message_or_report_summary
+    from materials_quality.agent.result_payloads import _message_or_report_summary
 
     summary = _message_or_report_summary({"text": "report text " * 300})
     assert summary["text_is_excerpt"] is True
@@ -2023,7 +1056,7 @@ def test_long_node_report_is_marked_as_context_excerpt_not_source_truncation():
 def test_workflow_summary_and_tool_reply_omit_component_source_code():
     import json
 
-    from materials_quality.agent.harness import _bounded_tool_content
+    from materials_quality.agent.result_payloads import _bounded_tool_content
     from materials_quality.agent.workflow import flow_summary
 
     flow = {
@@ -2062,86 +1095,3 @@ def test_workflow_summary_and_tool_reply_omit_component_source_code():
     assert "private table payload" not in content
     assert "x" * 2_000 not in content
     assert json.loads(content)["node_count"] == 1
-
-
-def test_tool_round_limit_returns_receipts_without_another_model_request(tmp_path, monkeypatch):
-    from materials_quality.agent import harness as harness_module
-    from materials_quality.agent.harness import StudyUIAgent
-
-    class FakeWorkflows:
-        pass
-
-    class FakeModel:
-        calls = 0
-
-        def complete(self, _messages, tools, *, max_tokens=3000):
-            self.calls += 1
-            if tools:
-                return {
-                    "tool_calls": [
-                        {
-                            "id": "call-skills",
-                            "function": {"name": "list_research_skills", "arguments": "{}"},
-                        }
-                    ]
-                }
-            return {"content": "已完成的结果已核验；当前没有未完成审批。"}
-
-    monkeypatch.setattr(harness_module, "MAX_TOOL_ROUNDS", 1)
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", canvas=FakeWorkflows(), model=FakeModel())
-    project_id = agent.store.create_project("final summary")
-    session_id = agent.new_session(project_id=project_id)
-    result = agent.run_turn(session_id, "列出科研 Skill。")
-
-    assert agent.model.calls == 1
-    assert "已记录" in result["message"]
-    assert "工具调用轮数已达上限" in result["message"]
-
-
-@pytest.mark.parametrize(
-    "override", [{"tweaks": {"input": {"cfg_path": "other.csv"}}}, {"input_value": "data"}]
-)
-def test_canvas_approval_only_covers_saved_run_parameters(tmp_path, override):
-    from materials_quality.agent.harness import StudyUIAgent
-    from materials_quality.agent.workflow import flow_digest
-
-    class Workflows:
-        def get_flow(self, flow_id):
-            assert flow_id == flow["id"]
-            return flow
-
-    agent = StudyUIAgent(tmp_path / "agent.sqlite3", canvas=Workflows())
-    project = agent.store.create_project("Canvas scope")
-    session = agent.new_session(project_id=project)
-    agent.store.add_project_directory(project, tmp_path)
-    if "tweaks" in override:
-        override = {"tweaks": {"input": {"cfg_path": str(tmp_path / "other.csv")}}}
-    flow = {
-        "id": "canvas-ai-flow",
-        "name": "Canvas AI",
-        "folder_id": project,
-        "data": {"nodes": [{"data": {"type": "StudyUIAIAnalysis"}}], "edges": []},
-    }
-    canvas = {
-        "flow_id": flow["id"],
-        "project_id": project,
-        "flow_digest": flow_digest(flow),
-        "external_data": True,
-        "consumed": False,
-    }
-    state = {"canvas_run": canvas, "skill_preflight_complete": True}
-    agent._turn_state.value = state
-    text = "请运行工作流 canvas-ai-flow"
-    run = {"flow_id": flow["id"]}
-    rejected = agent._authorize_tool(session, "run_workflow", {**run, **override}, text)
-    assert not rejected["allowed"]
-    assert not rejected["requires_approval"]
-    assert not canvas["consumed"]
-    assert agent._authorize_tool(session, "run_workflow", run, text)["allowed"]
-    assert canvas["consumed"]
-    assert not agent._authorize_tool(session, "run_workflow", run, text)["allowed"]
-
-    state.pop("canvas_run")
-    ordinary = agent._authorize_tool(session, "run_workflow", {**run, **override}, text)
-    assert ordinary["requires_approval"]
-    assert ordinary["external_data"]

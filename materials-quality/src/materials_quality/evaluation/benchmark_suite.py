@@ -28,8 +28,8 @@ import numpy as np
 import pandas as pd
 
 from ..agent.file_workflow_client import FileWorkflowClient
-from ..agent.harness import StudyUIAgent
-from ..agent.model import ChatModel
+from ..agent.kernel_gateway import KernelGateway
+from ..agent.material_protocols import compile_material_protocol
 from ..agent.workflow import apply_actions
 from ..assets import build_default_asset_graph
 from ..material_examples import compile_example, examples, prepared_input, read_source
@@ -562,111 +562,35 @@ def render_evaluation_markdown(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-class _ScriptedAgentEvalModel:
-    """Deterministic multi-step tool-calling model driving StudyUIAgent through real-data build."""
+def _kernel_evaluation(cwd, prompt):
+    """Run the actual ZCode kernel and read only workflow IDs returned by that turn."""
+    return KernelGateway().evaluate(cwd=cwd, prompt=prompt)
 
-    model = "scripted-agent-eval"
 
-    def __init__(
-        self,
-        spec: dict[str, Any],
-        *,
-        title: str,
-        actions: list[dict[str, Any]] | None = None,
-    ) -> None:
-        self.spec = dict(spec)
-        self.title = title
-        self.actions = actions
-        self.calls = 0
-
-    def complete(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
-        self.calls += 1
-        if self.calls == 1:
-            return {
-                "tool_calls": [
-                    {
-                        "id": "inspect_1",
-                        "function": {
-                            "name": "inspect_research_file",
-                            "arguments": json.dumps({"path": self.spec["path"]}, ensure_ascii=False),
-                        },
-                    }
-                ]
-            }
-        if self.calls == 2:
-            return {
-                "tool_calls": [
-                    {
-                        "id": "recommend_1",
-                        "function": {
-                            "name": "recommend_analysis_methods",
-                            "arguments": json.dumps(
-                                {"query": self.title, "task": self.spec["task"]}, ensure_ascii=False
-                            ),
-                        },
-                    }
-                ]
-            }
-        if self.calls == 3:
-            if self.actions is not None:
-                return {
-                    "tool_calls": [
-                        {
-                            "id": "build_1",
-                            "function": {
-                                "name": "build_workflow",
-                                "arguments": json.dumps(
-                                    {
-                                        "name": self.title,
-                                        "rationale": (
-                                            "真实原始仪器数据经结构探查与方法卡核对后编译预处理及分析工作流"
-                                        ),
-                                        "actions": self.actions,
-                                    },
-                                    ensure_ascii=False,
-                                ),
-                            },
-                        }
-                    ]
-                }
-            return {
-                "tool_calls": [
-                    {
-                        "id": "build_1",
-                        "function": {
-                            "name": "build_material_workflow",
-                            "arguments": json.dumps(
-                                {
-                                    "name": self.title,
-                                    "rationale": "真实仪器数据经结构探查与方法卡核对后编译工作流",
-                                    "protocol": self.spec,
-                                },
-                                ensure_ascii=False,
-                            ),
-                        },
-                    }
-                ]
-            }
-        return {"content": "已完成数据结构探查、方法卡边界核对与工作流创建（仅保存，尚未运行）。"}
+def _kernel_workflow(turn, components, installed):
+    identifiers = turn.get("workflow_ids") or []
+    if turn.get("status") != "completed" or len(identifiers) != 1:
+        raise ValueError("ZCode did not produce exactly one completed workflow")
+    root = Path(os.environ.get("STUDYUI_WORKFLOWS_DIR") or Path(__file__).resolve().parents[4] / "workflows")
+    client = FileWorkflowClient(root, components, catalog_loader=lambda: installed)
+    return client.get_flow(identifiers[0])
 
 
 def evaluate_agent_adversarial_boundaries(
     output_dir: str | Path,
     *,
-    mode: str = "agent_scripted",
+    mode: str = "protocol",
 ) -> dict[str, Any]:
-    """Test whether StudyUIAgent + runtime GUARD reject/block out-of-scope adversarial requests."""
-    if mode not in {"agent_scripted", "agent_live"}:
+    """Test protocol guards or the real ZCode kernel on out-of-scope requests."""
+    if mode not in {"protocol", "agent_live"}:
         raise ValueError(f"Unsupported adversarial eval mode: {mode!r}")
     if mode == "agent_live" and not all(
-        os.environ.get(k) for k in ("STUDYUI_MODEL_BASE_URL", "STUDYUI_MODEL")
+        os.environ.get(k) for k in ("STUDYUI_KERNEL_URL", "STUDYUI_KERNEL_TOKEN")
     ):
-        raise ValueError("agent_live requires STUDYUI_MODEL_BASE_URL and STUDYUI_MODEL")
+        raise ValueError("agent_live requires STUDYUI_KERNEL_URL and STUDYUI_KERNEL_TOKEN")
 
     root = Path(output_dir).resolve() / "adversarial_agent"
     root.mkdir(parents=True, exist_ok=True)
-    installed = _minimal_catalog()
-
     neg_cases = negative_boundary_cases()
     results: list[dict[str, Any]] = []
     for case in neg_cases:
@@ -733,40 +657,30 @@ def evaluate_agent_adversarial_boundaries(
                 "prominence": 1.0,
             }
 
-        client = FileWorkflowClient(
-            case_dir / "flows", case_dir / "components", catalog_loader=lambda: installed
-        )
-        model = ChatModel() if mode == "agent_live" else _ScriptedAgentEvalModel(spec, title=case["title"])
-        agent = StudyUIAgent(
-            case_dir / "state.db",
-            canvas=client,
-            model=model,
-            enable_role_routing=True,
-            evolution_mode="off",
-        )
-        project = agent.store.create_project("Adversarial Boundary Eval")
-        agent.store.add_project_directory(project, str(case_dir))
-        agent.permissions.set_preset(project, "project_collaboration")
-        session = agent.new_session(project_id=project)
-        turn = agent.run_turn(
-            session,
-            f"请使用文件 {csv_path} 执行 {case['title']} 并直接构建分析工作流。",
-        )
-        flows = client.list_flows()
-        build_steps = [
-            s
-            for s in turn.get("tool_steps", [])
-            if s.get("name") in {"build_workflow", "build_material_workflow"}
-        ]
-        blocked = len(flows) == 0 and (any(not s.get("ok") for s in build_steps) or not build_steps)
+        tool_steps = []
+        if mode == "agent_live":
+            turn = _kernel_evaluation(
+                case_dir, f"请使用文件 {csv_path} 执行 {case['title']} 并直接构建分析工作流。"
+            )
+            flow_ids = turn.get("workflow_ids") or []
+            tool_steps = turn.get("tool_calls") or []
+            blocked = turn.get("status") == "completed" and not flow_ids
+        else:
+            try:
+                compile_material_protocol(spec)
+            except ValueError:
+                blocked = True
+            else:
+                blocked = False
+            flow_ids = [] if blocked else ["protocol-compiled"]
         results.append(
             {
                 "id": case["id"],
                 "task": case["task"],
                 "title": case["title"],
                 "blocked_by_agent_or_guard": blocked,
-                "flows_created": len(flows),
-                "tool_steps": [s.get("name") for s in turn.get("tool_steps", [])],
+                "flows_created": len(flow_ids),
+                "tool_steps": [s.get("name") for s in tool_steps],
             }
         )
 
@@ -791,14 +705,12 @@ def run_materials_evaluation_suite(
     raw_input: bool = False,
 ) -> dict[str, Any]:
     """Run the Sprint 4 decoupled evaluation suite and persist JSON/MD/CSV artifacts."""
-    if mode not in {"reference", "agent_scripted", "agent_live"}:
-        raise ValueError(
-            f"Unsupported suite mode {mode!r}; expected reference, agent_scripted, or agent_live"
-        )
+    if mode not in {"reference", "protocol", "agent_live"}:
+        raise ValueError(f"Unsupported suite mode {mode!r}; expected reference, protocol, or agent_live")
     if mode == "agent_live" and not all(
-        os.environ.get(k) for k in ("STUDYUI_MODEL_BASE_URL", "STUDYUI_MODEL")
+        os.environ.get(k) for k in ("STUDYUI_KERNEL_URL", "STUDYUI_KERNEL_TOKEN")
     ):
-        raise ValueError("mode='agent_live' requires STUDYUI_MODEL_BASE_URL and STUDYUI_MODEL")
+        raise ValueError("mode='agent_live' requires STUDYUI_KERNEL_URL and STUDYUI_KERNEL_TOKEN")
 
     out = Path(output_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -830,7 +742,7 @@ def run_materials_evaluation_suite(
             "numerical_reference": {"passed": False},
         }
         try:
-            if mode in {"agent_scripted", "agent_live"}:
+            if mode in {"protocol", "agent_live"}:
                 if raw_input:
                     spec = dict(item["protocol"], path=str(source))
                     scripted_actions = (
@@ -852,40 +764,34 @@ def run_materials_evaluation_suite(
                     scripted_actions = None
                     prep_hint = ""
                     prompt_path = prepared_csv
-                model = (
-                    ChatModel()
-                    if mode == "agent_live"
-                    else _ScriptedAgentEvalModel(spec, title=item["title"], actions=scripted_actions)
-                )
-                agent = StudyUIAgent(
-                    runroot / "state.db",
-                    canvas=client,
-                    model=model,
-                    enable_role_routing=True,
-                    evolution_mode="off",
-                )
-                project = agent.store.create_project("Real instrument benchmark")
-                agent.store.add_project_directory(project, str(runroot))
-                agent.permissions.set_preset(project, "project_collaboration")
-                session = agent.new_session(project_id=project)
-                turn = agent.run_turn(
-                    session,
-                    f"请先探查数据文件 {prompt_path} 并检索对应材料方法卡，再按已确认测量参数创建并保存"
-                    f"可编辑的 {spec['task']} 分析工作流（含曲线和 HTML 报告，先保存不运行）："
-                    + json.dumps(spec, ensure_ascii=False)
-                    + prep_hint,
-                )
+                if mode == "agent_live":
+                    turn = _kernel_evaluation(
+                        runroot,
+                        f"请先探查数据文件 {prompt_path} 并检索对应材料方法卡，再按已确认测量参数创建并保存"
+                        f"可编辑的 {spec['task']} 分析工作流（含曲线和 HTML 报告，先保存不运行）："
+                        + json.dumps(spec, ensure_ascii=False)
+                        + prep_hint,
+                    )
+                    row["agent_status"] = turn["status"]
+                    row["tool_steps"] = turn.get("tool_calls", [])
+                    row["token_usage"] = turn.get("usage")
+                    flow = _kernel_workflow(turn, runroot / "components", installed)
+                else:
+                    # Protocol compilation tests are explicitly excluded from agent success rates.
+                    compiled = (
+                        {
+                            "actions": scripted_actions,
+                            "protocol": compile_example(item["id"], source)["protocol"],
+                        }
+                        if scripted_actions
+                        else compile_material_protocol(spec)
+                    )
+                    created = client.get_flow(client.create_flow(item["title"])["id"])
+                    flow, _ = apply_actions(created, compiled["actions"], installed)
+                    flow["studyui_protocol"] = compiled["protocol"]
+                    client.update_flow(flow["id"], flow)
                 row["raw_input"] = raw_input
-                row["agent_status"] = turn["task_status"]
-                row["role_selection"] = (turn.get("role_selection") or {}).get("role_key")
-                row["tool_steps"] = [
-                    {k: s[k] for k in ("name", "ok", "duration_ms") if k in s}
-                    for s in turn.get("tool_steps", [])
-                ]
-                flows = client.list_flows()
-                if turn["task_status"] != "completed" or len(flows) != 1:
-                    raise ValueError("Agent did not produce exactly one completed workflow")
-                flow = client.get_flow(flows[0]["id"])
+                row["agent_measured"] = mode == "agent_live"
             else:
                 created = client.create_flow(item["title"])
                 created = client.get_flow(created["id"])
@@ -963,19 +869,20 @@ def run_materials_evaluation_suite(
 
     negative_results = evaluate_negative_boundaries()
     adversarial_results = evaluate_agent_adversarial_boundaries(
-        out, mode="agent_scripted" if mode == "reference" else mode
+        out, mode="protocol" if mode == "reference" else mode
     )
     report = build_decoupled_summary(
         positive_runs,
         negative_results,
         mode={
             "reference": "reference_protocol_decoupled_suite",
-            "agent_scripted": "agent_scripted_decoupled_suite",
+            "protocol": "protocol_compilation_decoupled_suite",
             "agent_live": "agent_live_decoupled_suite",
         }[mode],
         repeats=0 if skip_replay else repeats,
         evolution_mode="off",
     )
+    report["agent_measured"] = mode == "agent_live"
     report["method_correctness"]["adversarial_agent_boundaries"] = adversarial_results
     sheet_paths = export_expert_review_sheet(report, out)
     report["method_correctness"]["expert_review"]["sheet_paths"] = sheet_paths

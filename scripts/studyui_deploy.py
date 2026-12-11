@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import configparser
 import contextlib
+import importlib.util
 import json
 import os
 import shutil
@@ -30,9 +31,11 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+PROC_ROOT = Path("/proc")
 CONFIG_PATH = ROOT / "studyui-deploy.conf"
 DEFAULT_STATE = "~/studyui-data"
 DEFAULT_TOOLCHAIN = "~/.local/share/studyui/toolchain"
+UV_VERSION = "0.13.14"
 DEFAULTS = {
     "state_dir": DEFAULT_STATE,
     "web_port": "8030",
@@ -98,8 +101,11 @@ def init_config(values: dict) -> dict:
 def validate(values: dict) -> list[str]:
     errors = []
     for key in ("web_port", "backend_port"):
-        if not values[key].isdigit() or (key == "web_port" and not 1024 <= int(values[key]) <= 65535):
-            errors.append(f"{key} 必须是端口号")
+        value = values[key]
+        if key == "backend_port" and value == "0":
+            continue
+        if not value.isdigit() or not 1024 <= int(value) <= 65535:
+            errors.append(f"{key} 必须是 1024–65535 的端口号（backend_port 可为 0 自动分配）")
     if values["web_port"] == values["backend_port"] and values["backend_port"] != "0":
         errors.append("web_port 和 backend_port 不能相同")
     return errors
@@ -110,8 +116,7 @@ def state_dir(values: dict) -> Path:
 
 
 def venv_python() -> Path:
-    suffix = "Scripts/python.exe" if sys.platform.startswith("win") else "bin/python"
-    return ROOT / ".demo-venv" / suffix
+    return ROOT / ".demo-venv" / "bin" / "python"
 
 
 def settings_path(values: dict) -> Path:
@@ -166,12 +171,17 @@ def tail(path: Path, count: int = 20) -> list[str]:
 
 def http_ok(url: str, timeout: float = 3) -> bool:
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as response:
-            return 200 <= response.status < 500
-    except urllib.error.HTTPError as exc:
-        # DSH Web returns 401 without its launch token; the server is alive.
-        return exc.code < 500
-    except (urllib.error.URLError, OSError):
+        health_url = urllib.parse.urljoin(url, "/studyui/api/health")
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(health_url, timeout=timeout) as response:
+            payload = json.load(response)
+            return (
+                response.status == 200
+                and isinstance(payload, dict)
+                and payload.get("status") == "ok"
+                and payload.get("engine") == "zcode"
+            )
+    except (urllib.error.URLError, OSError, ValueError):
         return False
 
 
@@ -179,9 +189,14 @@ def python_ok(path: str) -> bool:
     try:
         return (
             subprocess.run(
-                [path, "-c", "import sys; raise SystemExit(sys.version_info[:2] != (3, 10))"],
+                [
+                    path,
+                    "-c",
+                    "import sys; raise SystemExit(sys.version_info[:2] != (3, 10))",
+                ],
                 capture_output=True,
                 timeout=15,
+                check=False,
             ).returncode
             == 0
         )
@@ -189,12 +204,48 @@ def python_ok(path: str) -> bool:
         return False
 
 
-def find_uv() -> str | None:
+def find_uv(values: dict | None = None) -> str | None:
+    if values:
+        private = expand(values["toolchain_dir"]) / "bootstrap" / "bin" / "uv"
+        if private.is_file() and os.access(private, os.X_OK):
+            return str(private)
     found = shutil.which("uv")
     if found:
         return found
     local = Path.home() / ".local" / "bin" / "uv"
     return str(local) if local.is_file() and os.access(local, os.X_OK) else None
+
+
+def can_bootstrap_uv() -> bool:
+    """Inspect the distribution Python without installing or writing anything."""
+    return all(importlib.util.find_spec(name) is not None for name in ("venv", "ensurepip"))
+
+
+def ensure_uv(values: dict) -> str:
+    found = find_uv(values)
+    if found:
+        return found
+    if not can_bootstrap_uv():
+        raise RuntimeError("请先安装系统自举组件：sudo apt install python3-venv。随后重新运行 ./deploy.sh。")
+    bootstrap = expand(values["toolchain_dir"]) / "bootstrap"
+    bootstrap.parent.mkdir(parents=True, exist_ok=True)
+    print(f"准备私有 uv {UV_VERSION}：{bootstrap}", flush=True)
+    subprocess.run([sys.executable, "-m", "venv", str(bootstrap)], check=True)
+    subprocess.run(
+        [
+            str(bootstrap / "bin" / "python"),
+            "-m",
+            "pip",
+            "install",
+            "--disable-pip-version-check",
+            f"uv=={UV_VERSION}",
+        ],
+        check=True,
+    )
+    uv = bootstrap / "bin" / "uv"
+    if not uv.is_file():
+        raise RuntimeError(f"uv 安装未生成可执行文件：{uv}")
+    return str(uv)
 
 
 def ensure_python(values: dict) -> str:
@@ -204,7 +255,7 @@ def ensure_python(values: dict) -> str:
     found = shutil.which("python3.10")
     if found and python_ok(found):
         return found
-    uv = shutil.which("uv")
+    uv = ensure_uv(values)
     if uv:
         print("未找到 Python 3.10，使用 uv 安装到用户目录…", flush=True)
         subprocess.run([uv, "python", "install", "3.10"], check=True)
@@ -225,6 +276,13 @@ def runtime_env(values: dict, python: str) -> dict:
     toolchain = expand(values["toolchain_dir"])
     env["STUDYUI_TOOLCHAIN_DIR"] = str(toolchain)
     node = toolchain / "node" / "bin" / "node"
+    manifest_path = state_dir(values) / "zcode" / "kernel-manifest.json"
+    if manifest_path.is_file():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("node"):
+            node = Path(manifest["node"])
+        env["STUDYUI_ZCODE_MANIFEST"] = str(manifest_path)
+        env["STUDYUI_ZCODE_ROOT"] = str(manifest_path.parent / "source")
     if node.is_file():
         env["STUDYUI_NODE_BIN"] = str(node)
     env["PYTHONUTF8"] = "1"
@@ -266,7 +324,8 @@ def run_logged(command: list[str], env: dict, log_path: Path, timeout: int = 180
                 lines = tail(log_path, 1)
                 elapsed = int(now - started)
                 print(
-                    f"    {elapsed // 60}m{elapsed % 60:02d}s  {lines[-1][:120] if lines else ''}", flush=True
+                    f"    {elapsed // 60}m{elapsed % 60:02d}s  {lines[-1][:120] if lines else ''}",
+                    flush=True,
                 )
             time.sleep(1)
     return process.returncode
@@ -294,25 +353,17 @@ def ensure_environment(values: dict, python: str) -> str:
 def ensure_model(values: dict, python: str) -> None:
     if settings_path(values).is_file():
         return
-    if not sys.stdin.isatty():
-        raise RuntimeError(
-            f"缺少模型配置。先运行 `./deploy.sh init` 或在交互终端运行；设置文件：{settings_path(values)}"
-        )
-    print("== 3/4 模型配置（API Key 保存到系统凭据库）", flush=True)
-    result = subprocess.run(
-        ["sh", str(ROOT / "start_demo.sh"), "--init"],
-        cwd=ROOT,
-        env=runtime_env(values, python),
-        check=False,
+    print(
+        "== 3/4 暂无模型配置；可先运行材料工作流，在 Web 设置中添加模型后启用对话。",
+        flush=True,
     )
-    if result.returncode != 0:
-        raise RuntimeError("模型配置未完成")
 
 
 def start_service(values: dict, python: str) -> int:
     port = int(values["web_port"])
     if not port_free(port):
-        if http_ok(f"http://127.0.0.1:{port}/") and token_url(values):
+        record = read_process_record(values)
+        if owned_process(record) and http_ok(f"http://127.0.0.1:{port}/"):
             print(f"服务已在运行：{token_url(values)}")
             return 0
         raise RuntimeError(f"端口 {port} 已被其他程序占用")
@@ -344,7 +395,12 @@ def start_service(values: dict, python: str) -> int:
             stdin=subprocess.DEVNULL,
             start_new_session=True,
         )
-    pid_path(values).write_text(str(process.pid), encoding="ascii")
+    identity = process_identity(process.pid)
+    if identity is None:
+        process.terminate()
+        raise RuntimeError("无法读取启动进程状态；查看服务日志。")
+    identity["owner"] = str(ROOT)
+    pid_path(values).write_text(json.dumps(identity), encoding="utf-8")
     print(f"== 4/4 启动服务（日志：{log}）", flush=True)
     deadline = time.monotonic() + 300
     while time.monotonic() < deadline:
@@ -363,67 +419,74 @@ def start_service(values: dict, python: str) -> int:
             print("  常用命令：./deploy.sh status | logs | stop | restart | check")
             return 0
         time.sleep(2)
-    raise RuntimeError(f"服务 5 分钟内没有就绪；查看 {log}")
+    stop_service(values)
+    raise RuntimeError(f"服务 5 分钟内没有就绪，已停止本次启动的服务；查看 {log}")
 
 
-def _read_pid(path: Path) -> int | None:
+def read_process_record(values: dict) -> dict | None:
     try:
-        return int(path.read_text(encoding="ascii").strip())
+        value = json.loads(pid_path(values).read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else None
     except (OSError, ValueError):
         return None
 
 
+def process_identity(pid: int) -> dict | None:
+    try:
+        fields = (PROC_ROOT / str(pid) / "stat").read_text(encoding="utf-8").rsplit(")", 1)[1].split()
+        if fields[0] == "Z":
+            return None
+        return {"pid": pid, "startTime": fields[19], "group": int(fields[2])}
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def owned_process(record: dict | None) -> bool:
+    if not record or record.get("owner") != str(ROOT):
+        return False
+    pid = record.get("pid")
+    if not isinstance(pid, int) or pid < 2 or record.get("group") != pid:
+        return False
+    current = process_identity(pid)
+    if current is None or current.get("startTime") != record.get("startTime") or current["group"] != pid:
+        return False
+    try:
+        argv = (PROC_ROOT / str(pid) / "cmdline").read_bytes().split(b"\0")
+        markers = [str(ROOT / "start_demo.sh"), str(ROOT / "scripts" / "start_demo.py")]
+        return any(os.fsencode(marker) in argv for marker in markers)
+    except OSError:
+        return False
+
+
 def stop_service(values: dict) -> int:
-    logs = state_dir(values) / "logs"
-    dsh_pid_path = logs / "dsh-web.pid"
-    backend_pid_path = logs / "studyui-backend.pid"
-    pids = {
-        pid
-        for pid in (
-            _read_pid(pid_path(values)),
-            _read_pid(dsh_pid_path),
-            _read_pid(backend_pid_path),
-        )
-        if pid
-    }
-    if not pids:
+    if not pid_path(values).exists():
         print("没有记录中的服务进程。")
         return 0
-    for pid in pids:
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(os.getpgid(pid), signal.SIGTERM)
+    record = read_process_record(values)
+    if not owned_process(record):
+        print("进程记录已失效或不属于当前启动器，未发送停止信号。", file=sys.stderr)
+        return 1
+    group = record["group"]
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(group, signal.SIGTERM)
     deadline = time.monotonic() + 15
-    while time.monotonic() < deadline and any(_alive(pid) for pid in pids):
+    while time.monotonic() < deadline and owned_process(record):
         time.sleep(0.5)
-    for pid in list(pids):
-        if _alive(pid):
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(os.getpgid(pid), signal.SIGKILL)
-    for path in (pid_path(values), dsh_pid_path, backend_pid_path, token_url_path(values)):
+    if owned_process(record):
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(group, signal.SIGKILL)
+    for path in (pid_path(values), token_url_path(values)):
         path.unlink(missing_ok=True)
     print("已停止。")
     return 0
 
 
-def _alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-        return True
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-
-
 def status(values: dict) -> int:
     port = int(values["web_port"])
     healthy = http_ok(f"http://127.0.0.1:{port}/")
-    try:
-        pid = int(pid_path(values).read_text(encoding="ascii").strip())
-        alive = True
-        os.kill(pid, 0)
-    except (OSError, ValueError):
-        pid, alive = None, False
+    record = read_process_record(values)
+    alive = owned_process(record)
+    pid = record.get("pid") if record else None
     if healthy and not alive:
         print("运行中（pid 文件缺失），健康")
     else:
@@ -452,14 +515,23 @@ def checks(values: dict) -> list[tuple[str, str, str]]:
         results.append((code, title, f"{'ok' if ok else 'fail'} {detail}"))
 
     add("C01", "操作系统", sys.platform.startswith("linux"), sys.platform)
-    uv = find_uv()
+    uv = find_uv(values)
+    bootstrap_ready = can_bootstrap_uv()
     python = os.environ.get("STUDYUI_PYTHON", "python3.10")
     has_python = python_ok(python)
     add(
         "C02",
         "Python 3.10",
-        has_python or bool(uv),
-        python if has_python else (f"将使用 uv 准备（{uv}）" if uv else "未找到 Python 3.10，也没有 uv"),
+        has_python or bool(uv) or bootstrap_ready,
+        python
+        if has_python
+        else (
+            f"将使用 uv 准备（{uv}）"
+            if uv
+            else "将通过系统 Python 的私有 venv 准备 uv 与 Python 3.10"
+            if bootstrap_ready
+            else "需要系统 python3-venv（sudo apt install python3-venv）"
+        ),
     )
     port = int(values["web_port"])
     service_running = http_ok(f"http://127.0.0.1:{port}/")
@@ -478,11 +550,46 @@ def checks(values: dict) -> list[tuple[str, str, str]]:
     add(
         "C05",
         "uv（缺少 Python 时自动准备）",
-        bool(uv) or has_python,
-        uv or ("已有 Python 3.10" if has_python else "未找到"),
+        bool(uv) or has_python or bootstrap_ready,
+        uv
+        or (
+            "已有 Python 3.10"
+            if has_python
+            else f"部署时自动安装私有 uv {UV_VERSION}"
+            if bootstrap_ready
+            else "需要系统 python3-venv"
+        ),
     )
     node = shutil.which("node")
     add("C06", "Node.js 24（可自动下载）", True, node or "将下载到 toolchain_dir")
+    missing_build = [name for name in ("git", "make", "g++") if not shutil.which(name)]
+    add(
+        "C09",
+        "源码构建工具",
+        not missing_build,
+        "git / make / g++ 可用"
+        if not missing_build
+        else "缺少 " + ", ".join(missing_build) + "；Ubuntu: sudo apt install git build-essential",
+    )
+    font_command = shutil.which("fc-list")
+    cjk = False
+    if font_command:
+        result = subprocess.run(
+            [font_command, ":lang=zh", "family"],
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+        families = result.stdout.decode("utf-8", errors="replace")
+        cjk = result.returncode == 0 and any(
+            font in families for font in ("WenQuanYi Zen Hei", "Microsoft YaHei", "SimHei")
+        )
+    add(
+        "C10",
+        "中文绘图字体",
+        cjk,
+        "可用" if cjk else "Ubuntu: sudo apt install fontconfig fonts-noto-cjk fonts-wqy-zenhei",
+    )
     state = state_dir(values)
     add(
         "C07",
@@ -492,7 +599,12 @@ def checks(values: dict) -> list[tuple[str, str, str]]:
     )
     settings = settings_path(values)
     if not settings.is_file():
-        add("C08", "DSH Web 模型", True, "尚未配置，部署时会进入引导")
+        add(
+            "C08",
+            "ZCode 模型",
+            True,
+            "尚未配置，可在 Web 设置中添加；材料工作流可先运行",
+        )
     else:
         try:
             data = json.loads(settings.read_text(encoding="utf-8"))
@@ -501,12 +613,14 @@ def checks(values: dict) -> list[tuple[str, str, str]]:
             configured = bool(profile.get("base_url") and profile.get("model"))
             add(
                 "C08",
-                "DSH Web 模型",
-                configured,
-                f"{profile.get('model', '?')} @ {host or '?'}",
+                "ZCode 模型",
+                True,
+                f"{profile.get('model', '?')} @ {host or '?'}"
+                if configured
+                else "尚未选择模型；材料工作流可先运行",
             )
         except (OSError, ValueError, AttributeError):
-            add("C08", "DSH Web 模型", True, "配置无法解析，启动时再校验")
+            add("C08", "ZCode 模型", False, "配置无法解析，请修复模型配置")
     return results
 
 
@@ -528,7 +642,10 @@ def print_checks(results: list[tuple[str, str, str]]) -> bool:
 def command_deploy(values: dict) -> int:
     state = state_dir(values)
     if state == ROOT or ROOT in state.parents:
-        print("提示：数据目录在当前程序目录内；删除或重装整个目录会一起丢失数据。", flush=True)
+        print(
+            "提示：数据目录在当前程序目录内；删除或重装整个目录会一起丢失数据。",
+            flush=True,
+        )
     print("== 1/4 系统检查", flush=True)
     if not print_checks(checks(values)):
         return 1
@@ -547,24 +664,38 @@ def main(argv: list[str] | None = None) -> int:
         "command",
         nargs="?",
         default="deploy",
-        choices=["deploy", "init", "check", "start", "stop", "restart", "status", "logs"],
+        choices=[
+            "deploy",
+            "init",
+            "check",
+            "start",
+            "stop",
+            "restart",
+            "status",
+            "logs",
+        ],
     )
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)
     parser.add_argument("--yes", "-y", action="store_true")
     parser.add_argument("--lines", type=int, default=60)
     args = parser.parse_args(argv)
+    if not sys.platform.startswith("linux"):
+        print("StudyUI deployment requires Linux / WSL 2.", file=sys.stderr)
+        return 2
     CONFIG_PATH = args.config.resolve()
     values = load_config()
     if args.command == "init" or (args.command == "deploy" and not CONFIG_PATH.exists()):
         if not sys.stdin.isatty():
             write_config(values)
-            print(f"已生成配置模板 {CONFIG_PATH}，填写后重新运行 ./deploy.sh。")
-            return 0 if args.command == "init" else 1
-        try:
-            values = init_config(values)
-        except EOFError:
-            print("\n输入结束，未写入配置。", file=sys.stderr)
-            return 2
+            print(f"已生成配置模板 {CONFIG_PATH}。")
+            if args.command == "init" or not args.yes:
+                return 0 if args.command == "init" else 1
+        else:
+            try:
+                values = init_config(values)
+            except EOFError:
+                print("\n输入结束，未写入配置。", file=sys.stderr)
+                return 2
         if args.command == "init":
             return 0
     errors = validate(values)
@@ -573,7 +704,7 @@ def main(argv: list[str] | None = None) -> int:
         for error in errors:
             print("  - " + error, file=sys.stderr)
         return 1
-    if CONFIG_PATH.exists():
+    if CONFIG_PATH.exists() and args.command not in {"check", "status", "logs"}:
         CONFIG_PATH.chmod(0o600)
     try:
         if args.command == "deploy":
@@ -582,14 +713,16 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if print_checks(checks(values)) else 1
         if args.command == "start":
             return start_service(
-                values, str(venv_python()) if venv_python().is_file() else ensure_python(values)
+                values,
+                str(venv_python()) if venv_python().is_file() else ensure_python(values),
             )
         if args.command == "stop":
             return stop_service(values)
         if args.command == "restart":
             stop_service(values)
             return start_service(
-                values, str(venv_python()) if venv_python().is_file() else ensure_python(values)
+                values,
+                str(venv_python()) if venv_python().is_file() else ensure_python(values),
             )
         if args.command == "status":
             return status(values)

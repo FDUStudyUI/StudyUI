@@ -8,8 +8,19 @@ from fastapi import HTTPException, Request
 from lfx.load import aload_flow_from_json
 from lfx.workflow.host import ResolvedFlow, WorkflowHostBase
 from lfx.workflow.router import create_workflow_router
+from starlette.concurrency import run_in_threadpool
 
+from .http_execution import run_with_browser_lifetime
 from .workflow_files import WorkflowFileStore
+
+
+class _CanvasCaller(dict):
+    """LFX treats the caller as opaque; keep its HTTP lifetime out of graph JSON."""
+
+    def __init__(self, request, **values):
+        super().__init__(values)
+        self.request = request
+        self.revision = None
 
 
 class FileWorkflowHost(WorkflowHostBase):
@@ -25,7 +36,10 @@ class FileWorkflowHost(WorkflowHostBase):
     async def authorize(self, caller, flow: ResolvedFlow, action):
         if self.permission_store is None:
             return
-        flow_data, _ = self.store.read(flow.flow_id)
+        flow_data, revision = self.store.read(flow.flow_id)
+        expected_revision = getattr(caller, "revision", None)
+        if expected_revision is not None and revision != expected_revision:
+            raise HTTPException(409, "Workflow was changed by another editor")
         caller = caller or {}
         # The router executes the caller's live-canvas override, so every check
         # below must inspect that effective graph, not only the saved snapshot
@@ -33,14 +47,24 @@ class FileWorkflowHost(WorkflowHostBase):
         effective_data = flow_data
         if caller.get("data") is not None:
             effective_data = {**flow_data, "data": caller["data"]}
-        decision = self.permission_store.authorize(
-            project_id=flow_data.get("folder_id"), action="workflow.run", task_authorized=True
+        parameters = {
+            "project_id": flow_data.get("folder_id"),
+            "action": "workflow.run",
+            "task_authorized": True,
+        }
+        request = getattr(caller, "request", None)
+        decision = (
+            await run_with_browser_lifetime(request, self.permission_store.authorize, **parameters)
+            if request is not None
+            else await run_in_threadpool(self.permission_store.authorize, **parameters)
         )
         if not decision["allowed"]:
             raise HTTPException(
                 status_code=403,
                 detail=decision.get("reason") or "此权限档位要求通过 StudyUI 审批卡片批准本次操作。",
             )
+        if self.store.read(flow.flow_id)[1] != revision:
+            raise HTTPException(409, "Workflow was changed by another editor")
         data = effective_data.get("data")
         nodes = data.get("nodes") if isinstance(data, dict) else None
         if any(
@@ -64,12 +88,9 @@ class FileWorkflowHost(WorkflowHostBase):
         start, stop = payload.get("start_component_id"), payload.get("stop_component_id")
         if start and stop:
             raise HTTPException(status_code=422, detail="Choose either a start or stop component")
-        return {
-            "data": payload.get("data"),
-            "tweaks": payload.get("tweaks") or {},
-            "start": start,
-            "stop": stop,
-        }
+        return _CanvasCaller(
+            request, data=payload.get("data"), tweaks=payload.get("tweaks") or {}, start=start, stop=stop
+        )
 
     async def get_flow(self, flow_id: str, caller) -> ResolvedFlow:
         try:
@@ -77,10 +98,12 @@ class FileWorkflowHost(WorkflowHostBase):
         except ValueError:
             raise HTTPException(status_code=404, detail="Workflow not found") from None
         try:
-            flow, _ = self.store.read(canonical)
+            flow, revision = self.store.read(canonical)
         except FileNotFoundError:
             raise HTTPException(status_code=404, detail="Workflow not found") from None
         caller = caller or {}
+        if isinstance(caller, _CanvasCaller):
+            caller.revision = revision
         if caller.get("data") is not None:
             flow = {**flow, "data": caller["data"]}
         # Sanitize the effective graph: a request-level override must be rebound
