@@ -45,6 +45,7 @@ def test_check_never_invokes_setup_or_starts_server(tmp_path, monkeypatch):
     monkeypatch.setattr(demo, "setup_environment", lambda *a: pytest.fail("--check attempted setup"))
     monkeypatch.setattr(demo.subprocess, "Popen", lambda *a, **k: pytest.fail("--check started a server"))
     monkeypatch.setattr(demo, "port_available", lambda port: True)
+    monkeypatch.setattr(demo, "check_web", lambda *a, **k: 0)
     runtime = tmp_path / "不存在 目录"
     assert demo.main(["--check", "--setup", "--python", sys.executable, "--runtime", str(runtime)]) == 0
     assert not runtime.exists()
@@ -218,6 +219,7 @@ def test_optional_instrument_dependencies_do_not_block_core_demo_check(tmp_path,
     )
     runtime = tmp_path / "untouched"
     monkeypatch.setattr(demo, "port_available", lambda port: True)
+    monkeypatch.setattr(demo, "check_web", lambda *a, **k: 0)
     assert demo.main(["--python", sys.executable, "--check", "--runtime", str(runtime)]) == 0
     output = capsys.readouterr().out
     assert "optional_missing" in output

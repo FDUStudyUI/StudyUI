@@ -27,6 +27,7 @@ def harness(monkeypatch):
     complete = {"required_missing": [], "optional_missing": [], "python": "3.10.11"}
     monkeypatch.setattr(demo, "probe_environment", lambda *a, **k: dict(complete))
     monkeypatch.setattr(demo, "port_available", lambda port: (ports.append(port), True)[1])
+    monkeypatch.setattr(demo, "check_web", lambda *a, **k: 0)
     for name in (
         "setup_environment",
         "prepare_runtime",

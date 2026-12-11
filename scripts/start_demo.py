@@ -1469,11 +1469,14 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print("Prerequisites OK. Loopback port is available.")
         if args.check:
-            print(
-                "Read-only check complete; no runtime directories, dependencies, "
-                "services or flows were changed."
-            )
-            return 0
+            print("Python prerequisites OK; checking DSH Web provisioning, profile and model.")
+            result = check_web(runtime, args.port, args.backend_port)
+            if result == 0:
+                print(
+                    "Read-only check complete; no runtime directories, dependencies, "
+                    "services or flows were changed."
+                )
+            return result
         if runtime_ready is None:
             prepare_runtime(runtime, python)
         initialize_file_workflows(ROOT)
@@ -1488,7 +1491,7 @@ def main(argv: list[str] | None = None) -> int:
             open_browser=not args.no_open,
             workspace_root=Path(config["workspace"]).expanduser() if config.get("workspace") else None,
         )
-    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+    except (OSError, RuntimeError, ValueError, ImportError, subprocess.SubprocessError) as exc:
         print(f"Demo launcher failed: {exc}")
         return 2
 
