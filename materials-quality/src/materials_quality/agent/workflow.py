@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import re
+import uuid
 
 MAX_ACTIONS = 24
 MAX_CONFIG_BYTES = 32_000
@@ -334,6 +335,122 @@ def _component_map(catalog):
                 if isinstance(component, dict) and isinstance(component.get("template"), dict):
                     result[type_name] = component
     return result
+
+
+
+PREVIEW_TYPE = "StudyUIResultPreview"
+_PREVIEW_INPUTS = (
+    ("table", "input_table"),
+    ("report", "input_data"),
+    ("artifacts", "input_artifacts"),
+    ("summary", "input_summary"),
+    ("features", "input_table"),
+)
+
+
+def _preview_bundle(catalog):
+    for group in (catalog or {}).values():
+        if isinstance(group, dict) and isinstance(group.get(PREVIEW_TYPE), dict):
+            return group[PREVIEW_TYPE]
+    return None
+
+
+def ensure_result_preview(flow, catalog):
+    """Append a result-preview node and wire leaf outputs into it.
+
+    The preview node is a plain component with no model call: it gives a
+    manually run workflow a visible terminal that renders the final table,
+    report, artifacts and summary. Idempotent; existing nodes and edges are
+    never removed.
+    """
+    if not isinstance(flow, dict):
+        return flow
+    data = flow.get("data")
+    nodes = data.get("nodes") if isinstance(data, dict) else None
+    edges = data.get("edges") if isinstance(data, dict) else None
+    if not isinstance(nodes, list) or not isinstance(edges, list) or not nodes:
+        return flow
+    bundle = _preview_bundle(catalog)
+    if bundle is None:
+        return flow
+    preview = next(
+        (
+            node
+            for node in nodes
+            if isinstance(node, dict) and (node.get("data") or {}).get("type") == PREVIEW_TYPE
+        ),
+        None,
+    )
+    if preview is None:
+        sources = {edge.get("source") for edge in edges if isinstance(edge, dict)}
+        leaves = [
+            node
+            for node in nodes
+            if isinstance(node, dict)
+            and (node.get("data") or {}).get("type") != PREVIEW_TYPE
+            and node.get("id") not in sources
+        ]
+        if not leaves:
+            return flow
+        anchor = leaves[-1]
+        node_id = f"{PREVIEW_TYPE}-{uuid.uuid4().hex[:8]}"
+        position = anchor.get("position") if isinstance(anchor.get("position"), dict) else {"x": 0, "y": 0}
+        preview = {
+            "id": node_id,
+            "type": "genericNode",
+            "position": {
+                "x": float(position.get("x", 0)) + 420,
+                "y": float(position.get("y", 0)),
+            },
+            "data": {
+                "id": node_id,
+                "type": PREVIEW_TYPE,
+                "node": copy.deepcopy(bundle),
+            },
+        }
+        nodes.append(preview)
+    connected = {
+        (edge.get("source"), edge.get("targetHandle"))
+        for edge in edges
+        if isinstance(edge, dict) and edge.get("target") == preview.get("id")
+    }
+    upstream = {edge.get("source") for edge in edges if isinstance(edge, dict)}
+    preview_outputs = {
+        item.get("name")
+        for item in ((bundle.get("outputs") or []) if isinstance(bundle, dict) else [])
+        if isinstance(item, dict)
+    }
+    for node in nodes:
+        if not isinstance(node, dict) or node.get("id") == preview.get("id"):
+            continue
+        node_id = node.get("id")
+        if not node_id or node_id in upstream:
+            continue
+        outputs = {
+            item.get("name")
+            for item in (((node.get("data") or {}).get("node") or {}).get("outputs") or [])
+            if isinstance(item, dict)
+        }
+        for source_name, target_name in _PREVIEW_INPUTS:
+            if source_name not in outputs or source_name not in preview_outputs:
+                continue
+            if (node_id, target_name) in connected:
+                continue
+            edge_id = f"reactflow__edge-{node_id}{source_name}-{preview['id']}{target_name}"
+            edges.append(
+                {
+                    "id": edge_id,
+                    "source": node_id,
+                    "target": preview["id"],
+                    "sourceHandle": source_name,
+                    "targetHandle": target_name,
+                    "data": {"sourceHandle": source_name, "targetHandle": target_name},
+                    "selected": False,
+                    "animated": False,
+                }
+            )
+            connected.add((node_id, target_name))
+    return flow
 
 
 def sanitize_installed_components(flow, catalog):

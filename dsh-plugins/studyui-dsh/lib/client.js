@@ -417,6 +417,7 @@ window.__ModuleLoader__.load({
         const [flows, setFlows] = react.useState([]);
         const [projects, setProjects] = react.useState([]);
         const [jobs, setJobs] = react.useState([]);
+        const [detailJob, setDetailJob] = react.useState(null);
         const [selected, setSelected] = react.useState('');
         const [status, setStatus] = react.useState('');
         const [error, setError] = react.useState('');
@@ -1063,6 +1064,95 @@ window.__ModuleLoader__.load({
             h('h3', { style: { margin: 0, fontSize: '14px', fontWeight: 600 } }, '运行记录'),
             h('span', { style: { fontSize: '11px', color: colors.muted } }, '直接运行 · 不消耗模型'),
           ),
+          detailJob
+            ? (() => {
+                const selectedJob = jobs.find((item) => item.id === detailJob);
+                if (!selectedJob || !selectedJob.result) return null;
+                const artifacts = selectedJob.result.artifacts || [];
+                return h(
+                  'div',
+                  {
+                    style: {
+                      border: `1px solid ${colors.border}`,
+                      borderRadius: 10,
+                      padding: 12,
+                      margin: '0 0 12px',
+                      background: colors.surface,
+                    },
+                  },
+                  h(
+                    'div',
+                    {
+                      style: {
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: 8,
+                      },
+                    },
+                    h('strong', { style: { fontSize: 13 } }, `运行结果：${selectedJob.name || selectedJob.flow_id}`),
+                    h(
+                      'button',
+                      { type: 'button', style: ghostButton, onClick: () => setDetailJob(null) },
+                      '关闭',
+                    ),
+                  ),
+                  h(
+                    'pre',
+                    {
+                      style: {
+                        maxHeight: 220,
+                        overflow: 'auto',
+                        fontSize: 11,
+                        lineHeight: 1.5,
+                        whiteSpace: 'pre-wrap',
+                        margin: 0,
+                        color: colors.muted,
+                      },
+                    },
+                    JSON.stringify(selectedJob.result.summary || {}, null, 2),
+                  ),
+                  artifacts.length
+                    ? h(
+                        'div',
+                        { style: { display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 } },
+                        ...artifacts.map((artifact, index) =>
+                          h(
+                            'a',
+                            {
+                              key: index,
+                              href: artifact.url || artifact.path || '#',
+                              target: '_blank',
+                              rel: 'noreferrer',
+                              style: {
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 4,
+                                fontSize: 11,
+                                color: colors.muted,
+                              },
+                            },
+                            (artifact.media_type || '').startsWith('image/') ||
+                              /\.(png|jpe?g|svg|webp)$/i.test(artifact.name || '')
+                              ? h('img', {
+                                  src: artifact.url || artifact.path,
+                                  alt: artifact.name || '',
+                                  style: {
+                                    width: 120,
+                                    height: 120,
+                                    objectFit: 'cover',
+                                    borderRadius: 6,
+                                  },
+                                })
+                              : null,
+                            h('span', null, artifact.name || '产物'),
+                          ),
+                        ),
+                      )
+                    : null,
+                );
+              })()
+            : null,
           jobs.length === 0
             ? h('p', { style: { margin: 0, color: colors.muted, fontSize: '12px' } }, '暂无直接运行记录。')
             : jobs.slice(0, 10).map((job) =>
@@ -1106,6 +1196,17 @@ window.__ModuleLoader__.load({
                           { type: 'button', style: ghostButton, onClick: () => openFlow(job.flow_id) },
                           '打开',
                         ),
+                        job.result
+                          ? h(
+                              'button',
+                              {
+                                type: 'button',
+                                style: ghostButton,
+                                onClick: () => setDetailJob(detailJob === job.id ? null : job.id),
+                              },
+                              '结果',
+                            )
+                          : null,
                         ...((job.result && job.result.artifacts) || []).map((artifact, index) =>
                           h(
                             'a',

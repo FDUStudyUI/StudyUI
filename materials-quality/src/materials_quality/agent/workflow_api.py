@@ -124,9 +124,10 @@ def create_workflow_router(
 
     def validate(flow):
         if component_catalog is not None:
-            from .workflow import sanitize_installed_components
+            from .workflow import ensure_result_preview, sanitize_installed_components
 
             try:
+                ensure_result_preview(flow, component_catalog())
                 normalized = sanitize_installed_components(flow, component_catalog())
                 flow.clear()
                 flow.update(normalized)
