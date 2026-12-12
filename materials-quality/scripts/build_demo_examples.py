@@ -17,6 +17,8 @@ from materials_quality.demos.catalog import ROOT, list_datasets, read_demo_bytes
 from materials_quality.science.ui_config_import import config_to_form
 from scripts.build_batch_examples import _dump, _id, _science
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
 
 def _node(key, name, config=None, **connections):
     settings = config_to_form(key, config or {})
@@ -47,14 +49,14 @@ def _build(info):
             },
         },
     }
-    data_dir = ROOT / "examples" / "science" / "data"
+    data_dir = REPO_ROOT / "examples" / "science" / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
     csv_path = data_dir / f"demo-{case}.csv"
     pd.DataFrame(bundle.get("records") or []).to_csv(csv_path, index=False)
     source = _science(
         "io.table_import",
         case + "-source",
-        cfg_path=csv_path.relative_to(ROOT).as_posix(),
+        cfg_path=csv_path.relative_to(REPO_ROOT).as_posix(),
     )
     config = {"path": "@asset:" + info["filename"]}
     if case == "zirconia_xrd":
