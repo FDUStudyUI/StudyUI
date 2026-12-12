@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_catalog_has_distinct_real_operations():
     items = entries()
-    assert len(items) == 48
+    assert len(items) == 49
     assert len({item["key"] for item in items}) == len(items)
     for item in items:
         assert callable(get(item["key"])["callable"])
@@ -26,7 +26,7 @@ def test_catalog_has_distinct_real_operations():
         assert ("input_table" in fields) is item["table_input"]
         assert ("input_tables" in fields) is item["tables_input"]
         assert ("reports" in fields) is item["reports_input"]
-        assert all(p["group_outputs"] for p in ports)
+        assert all(not p["group_outputs"] for p in ports)
 
 
 def test_native_connected_transform_units_stats_and_report(tmp_path):

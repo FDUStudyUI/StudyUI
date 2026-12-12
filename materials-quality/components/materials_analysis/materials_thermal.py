@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceMaterialsThermal(ScienceFormMixin, Component):
-    display_name = "材料科学·TG/DSC 热分析"
-    description = "可追溯的TG/DSC 热分析；具体方法与前提见随仓库提供的手册。"
+    display_name = "TG/DSC"
+    description = "可追溯的TG/DSC；具体方法与前提见随仓库提供的手册。"
     name = "ScienceMaterialsThermal"
     icon = "Thermometer"
     ui_contract_version = 2

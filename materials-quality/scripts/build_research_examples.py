@@ -1,15 +1,14 @@
 """Build portable eight-curve feature/statistics and spectral-band workflows."""
 
 import argparse
-import base64
 import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 from lfx.graph import Graph
 
 from components.materials_batch.batch_spectrum_analyzer import BatchSpectrumAnalyzer
-from components.materials_sources.science_fixture_bundle import ScienceFixtureBundle
 from materials_quality.science.catalog import component_class
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,8 +44,13 @@ def _science(key, suffix, **values):
 
 
 def _source_and_spectra(suffix):
-    bundle = base64.b64encode(json.dumps({"records": synthetic_records()}).encode()).decode()
-    source = _id(ScienceFixtureBundle(), suffix).set(bundle_base64=bundle)
+    data_dir = ROOT / "examples" / "science" / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = data_dir / f"research-{suffix}.csv"
+    pd.DataFrame(synthetic_records()).to_csv(csv_path, index=False)
+    source = _id(component_class("io.table_import")(), suffix).set(
+        cfg_path=csv_path.relative_to(ROOT).as_posix()
+    )
     analyzer = _id(BatchSpectrumAnalyzer(), suffix).set(
         input_table=source.build_table,
         x_column="wavelength_nm",

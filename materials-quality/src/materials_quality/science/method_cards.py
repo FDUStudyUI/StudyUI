@@ -48,7 +48,7 @@ def load_cards():
 CATALOG = [
     {
         "key": "lit.method_recommend",
-        "title": "有依据的方法建议",
+        "title": "方法建议",
         "function": "materials_quality.science.method_cards:recommend_methods",
         "category": "literature",
         "requirement": "文献方法检索与适用条件检查",

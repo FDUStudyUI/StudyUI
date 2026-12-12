@@ -20,15 +20,17 @@ def _sidecar_app(tmp_path):
         "<title>StudyUI Workbench</title></head><body>Canvas</body></html>",
         encoding="utf-8",
     )
-    return create_app(tmp_path / "agent.sqlite3", workflows, components, frontend)
+    return create_app(None, workflows, components, frontend, internal_token="test-internal")
 
 
 def test_sidecar_has_no_legacy_workbench_page(tmp_path):
     app = _sidecar_app(tmp_path)
-    with TestClient(app, base_url="http://127.0.0.1:8030") as client:
+    with TestClient(
+        app, base_url="http://127.0.0.1:8030", headers={"Authorization": "Bearer test-internal"}
+    ) as client:
         health = client.get("/api/health")
         assert health.status_code == 200
-        assert health.json()["canvas_url"] == "/canvas"
+        assert health.json()["service"] == "materials"
         # The legacy workbench page was removed; only API/canvas remain on the sidecar.
         assert client.get("/").status_code == 404
         canvas = client.get("/canvas/")
@@ -36,64 +38,6 @@ def test_sidecar_has_no_legacy_workbench_page(tmp_path):
         assert "StudyUI Workbench" in canvas.text
         assert client.get("/canvas/health_check").json() == {"status": "ok"}
         assert client.get("/canvas/api/v1/version").json()["package"] == "StudyUI"
-
-
-def test_governance_apis_available_without_legacy_ui(tmp_path):
-    app = _sidecar_app(tmp_path)
-    with TestClient(app, base_url="http://127.0.0.1:8030") as client:
-        scope = client.get("/api/governance/scope")
-        assert scope.status_code == 200
-        scope_data = scope.json()
-        assert scope_data["summary"]["error_count"] == 0
-        assert "StudyUI" in scope_data["markdown"]
-        assert len(scope_data["workflows"]) >= 5
-        assert len(scope_data["roles"]) >= 3
-
-        evo = client.get("/api/governance/evolution")
-        assert evo.status_code == 200
-        evo_data = evo.json()
-        assert evo_data["mode"] == "manual"
-        assert evo_data["pending"] == []
-        assert evo_data["applied"] == []
-
-        collect = client.post("/api/governance/evolution/collect", json={})
-        assert collect.status_code == 200
-        collect_data = collect.json()
-        assert "collected_items" in collect_data
-        assert "proposed_patches" in collect_data
-
-        missing_rb = client.post("/api/governance/evolution/nonexistent-patch/rollback", json={})
-        assert missing_rb.status_code == 404
-
-        from materials_quality.evolution.editor import KnowledgePatch
-
-        harness = app.state.harness
-        session_id = harness.new_session("治理回滚测试")
-        k_node = sorted(harness.asset_graph.by_type("K"), key=lambda item: item.id)[0]
-        patch = KnowledgePatch(
-            patch_id="patch_test_rollback_1",
-            target_asset_id=k_node.id,
-            target_asset_type="K",
-            field="known_limitations",
-            operation="append_unique",
-            values=("Test limitation from governance endpoint",),
-            evidence_ids=("ev_test_1",),
-            rationale="test rollback",
-        )
-        submitted = harness.evolution.submit_patch(
-            patch, harness._mutable_asset_graph(), session_id=session_id
-        )
-        assert submitted["status"] == "pending_approval"
-        harness.store.decide_approval(submitted["approval_id"], "approved")
-        applied = harness.evolution.apply_approved_patch(patch.patch_id, harness._mutable_asset_graph())
-        assert applied["status"] == "applied"
-
-        evo_after_apply = client.get("/api/governance/evolution").json()
-        assert [p["patch_id"] for p in evo_after_apply["applied"]] == [patch.patch_id]
-
-        rb = client.post(f"/api/governance/evolution/{patch.patch_id}/rollback", json={})
-        assert rb.status_code == 200
-        assert rb.json()["status"] == "rolled_back"
 
 
 def test_launcher_keeps_one_public_port_and_an_internal_sidecar():

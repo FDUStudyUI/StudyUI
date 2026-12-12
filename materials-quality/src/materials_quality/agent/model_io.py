@@ -13,7 +13,7 @@ import threading
 import time
 from contextvars import ContextVar, copy_context
 
-from .tasks import TaskCancelled, checkpoint
+from .execution_control import TaskCancelled, checkpoint
 
 _slots = threading.BoundedSemaphore(8)
 _transport = ContextVar("studyui_model_transport", default=None)

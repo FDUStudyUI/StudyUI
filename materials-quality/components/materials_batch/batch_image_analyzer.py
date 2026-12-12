@@ -18,7 +18,7 @@ from materials_quality.science.image_batch import analyze_images
 
 
 class BatchImageAnalyzer(Component):
-    display_name = "材料批量·显微图像分析"
+    display_name = "显微图像"
     description = "多图逐项阈值分割与连通区域尺寸分布；物理尺寸需要显式标定，未标定时使用 px。"
     name = "BatchImageAnalyzer"
     icon = "Images"
@@ -76,7 +76,7 @@ class BatchImageAnalyzer(Component):
         DropdownInput(name="on_error", display_name="单图出错时", options=["stop", "continue"], value="stop"),
     ]
     outputs = [
-        Output(name=n, display_name=d, method=m, group_outputs=True)
+        Output(name=n, display_name=d, method=m, group_outputs=False)
         for n, d, m in [
             ("features", "逐区域真实尺寸特征", "build_features"),
             ("images", "逐图统计与状态", "build_images"),

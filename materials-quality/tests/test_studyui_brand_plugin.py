@@ -4,7 +4,25 @@ from materials_quality.agent import dsh_web
 
 
 def _profile(tmp_path, monkeypatch):
-    monkeypatch.setenv("STUDYUI_DSH_HOME", str(tmp_path / "dsh-home"))
+    for name in ("dsh-base", "dsh-web-app"):
+        bundle = tmp_path / "webui/node_modules/@deepseek-ai" / name / "cordis.patch.yml"
+        bundle.parent.mkdir(parents=True)
+        bundle.write_text("- insert: []\n", encoding="utf-8")
+    for package in dsh_web.CLIENT_ONLY_WEB_PACKAGES.values():
+        root = tmp_path / "webui/node_modules" / package
+        root.mkdir(parents=True)
+        (root / "package.json").write_text(
+            json.dumps(
+                {
+                    "name": package,
+                    "version": dsh_web.WEB_VERSION,
+                    "exports": {"./client": "./client.js"},
+                    "dsh": {"client": {"platform": "web"}},
+                }
+            ),
+            encoding="utf-8",
+        )
+        (root / "client.js").write_text("// browser fixture\n", encoding="utf-8")
     settings = tmp_path / "studyui-settings.json"
     return dsh_web.ensure_web_profile(settings), settings
 
@@ -14,18 +32,17 @@ def test_install_copies_plugin_and_enables_it(tmp_path, monkeypatch):
 
     target = dsh_web.install_studyui_plugin(settings)
 
-    assert target == profile / "node_modules" / "studyui-dsh"
+    assert target.resolve() == (profile / "node_modules" / "studyui-dsh").resolve()
     assert (target / "lib" / "client.js").is_file()
     assert (target / "lib" / "index.js").is_file()
     assert (target / "assets" / "manifest.webmanifest").is_file()
     package = json.loads((target / "package.json").read_text(encoding="utf-8"))
     assert package["dsh"]["client"]["platform"] == "web"
     patch = (profile / "cordis.patch.yml").read_text(encoding="utf-8")
-    assert "# StudyUI brand plugin" in patch
     assert "studyui-dsh" in patch
-    assert "ui-brand-official" in patch and "disabled: true" in patch
-    assert "# StudyUI MCP server" in patch
-    assert "dsh-mcp-client" in patch
+    assert "ui-brand-official" not in patch
+    assert "zcode-agent-loop/ui-mcp" in patch
+    assert "dsh-mcp-client" not in patch
     assert "materials_quality.agent.mcp_server" in patch
 
 
@@ -39,16 +56,19 @@ def test_install_is_idempotent(tmp_path, monkeypatch):
     assert (profile / "cordis.patch.yml").read_text(encoding="utf-8") == first
 
 
-def test_install_removes_the_shipped_empty_yaml_list(tmp_path, monkeypatch):
+def test_refresh_rebuilds_managed_profile_without_changing_models(tmp_path, monkeypatch):
     profile, settings = _profile(tmp_path, monkeypatch)
     patch = profile / "cordis.patch.yml"
     patch.write_text("# shipped profile\n[]\n", encoding="utf-8")
 
-    dsh_web.install_studyui_plugin(settings)
+    models = tmp_path / "zcode/models.json"
+    saved = models.read_bytes()
+    dsh_web.ensure_web_profile(settings)
 
     text = patch.read_text(encoding="utf-8")
     assert all(line.strip() != "[]" for line in text.splitlines())
-    assert "studyui-brand" in text
+    assert "studyui-dsh" in text
+    assert models.read_bytes() == saved
 
 
 def test_client_bundle_declares_brand_slots_and_title_guard():
@@ -121,7 +141,7 @@ def test_canvas_client_bundle_panel_and_run_bridge():
         "GovernanceDialog",
         "studyui-material",
         "示例数据 · 五案例",
-        "交给 DSH",
+        "开始分析",
         "个任务组",
         "示例数据：",
         "我想做材料任务",

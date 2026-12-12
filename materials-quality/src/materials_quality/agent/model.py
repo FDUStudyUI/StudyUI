@@ -12,8 +12,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from .execution_control import TaskCancelled
 from .model_io import transport_checkpoint as checkpoint
-from .tasks import TaskCancelled
 
 _MAX_RESPONSE_BYTES = 16_000_000
 _MAX_STREAM_LINE = 256_000

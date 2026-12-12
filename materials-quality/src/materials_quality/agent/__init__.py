@@ -1,12 +1,11 @@
-"""StudyUI's application-level research agent.
+"""Scientific services. Importing the package never starts or loads a kernel."""
 
-LFX is one of StudyUI's internal tools: it supplies the workflow canvas and
-execution engine while StudyUI owns dialogue, tools, policy, approval, and memory.
-"""
+__all__ = ["FileWorkflowClient"]
 
-from __future__ import annotations
 
-from .file_workflow_client import FileWorkflowClient
-from .harness import StudyUIAgent
+def __getattr__(name):
+    if name == "FileWorkflowClient":
+        from .file_workflow_client import FileWorkflowClient
 
-__all__ = ["FileWorkflowClient", "StudyUIAgent"]
+        return FileWorkflowClient
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

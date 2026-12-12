@@ -14,7 +14,6 @@ import pandas as pd
 from lfx.graph import Graph
 from PIL import Image
 
-from components.materials_sources.science_fixture_bundle import ScienceFixtureBundle
 from materials_quality.science.catalog import PAPER_OPERATIONS, component_class, entries
 from materials_quality.science.ui_config_import import config_to_form
 from materials_quality.science.ui_schema import REPORT_COLLECTION_KEYS, contract_for, fields_for
@@ -40,9 +39,12 @@ class Flow:
                 "base64": base64.b64encode(raw).decode("ascii"),
                 "sha256": hashlib.sha256(raw).hexdigest(),
             }
-        packed = base64.b64encode(encoded(bundle).encode("utf-8")).decode("ascii")
-        self.source = ScienceFixtureBundle().set(bundle_base64=packed)
-        self.source.set_id(f"ScienceFixtureBundle-{slug}")
+        data_dir = ROOT / "examples" / "science" / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        csv_path = data_dir / f"science-{slug}.csv"
+        pd.DataFrame(bundle["records"]).to_csv(csv_path, index=False)
+        self.source = component_class("io.table_import")().set(cfg_path=csv_path.relative_to(ROOT).as_posix())
+        self.source.set_id(f"ScienceIoTableImport-{slug}")
         self.nodes = {}
         self.depth = {self.source.get_id(): 0}
         self.operations = {}
@@ -73,7 +75,7 @@ class Flow:
         data_node = self.nodes[upstream] if upstream else self.source
         inputs = {
             **config_to_form(key, config, task=task),
-            "input_data": data_node.build_report if upstream else self.source.build_data,
+            "input_data": data_node.build_report if upstream else self.source.build_report,
         }
         parents = [data_node]
         if table is not None:
@@ -512,7 +514,7 @@ def verify_flow(path):
     source = None
     for node in payload["data"]["nodes"]:
         cls = node["data"]["type"]
-        if cls == "ScienceFixtureBundle":
+        if cls == "ScienceIoTableImport":
             source = node
             continue
         alias = node["id"].removeprefix(cls + "-")

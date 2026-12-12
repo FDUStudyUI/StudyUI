@@ -16,7 +16,7 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceStatsMultiple(ScienceFormMixin, Component):
-    display_name = "材料科学·多重比较"
+    display_name = "多重比较"
     description = "可追溯的多重比较；具体方法与前提见随仓库提供的手册。"
     name = "ScienceStatsMultiple"
     icon = "ListChecks"

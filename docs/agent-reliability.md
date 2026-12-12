@@ -1,5 +1,9 @@
 # StudyUI 执行状态、证据与界面验收
 
+本文保留 2026-11-06 的旧 Python Harness 验收记录，不作为当前启动和会话恢复说明。本文的 `tasks.sqlite3`、旧消息接口、Docker Skill 沙箱和浏览器测试入口属于历史实现。
+
+当前会话、权限、工具与上下文由 ZCode 原生内核负责，部署和验收请参见 [ZCode 内核](zcode-kernel.md)、[界面控制与验收](zcode-ui-controls.md) 和 [Linux / WSL 部署](linux-deployment.md)。旧记录中的通过数不代表当前版本测试结果。
+
 StudyUI 将模型建议、实际检查和工作流执行结果分别记录。以下约定适用于研究对话与画布运行按钮。
 
 ## 运行和恢复

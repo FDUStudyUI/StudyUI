@@ -67,7 +67,15 @@ def _settings(config):
     available = {f.name for f in font_manager.fontManager.ttflist}
     fonts = [
         f
-        for f in ("DejaVu Sans", "Microsoft YaHei", "Noto Sans CJK SC", "SimHei", "WenQuanYi Zen Hei")
+        for f in (
+            "DejaVu Sans",
+            "Microsoft YaHei",
+            "Noto Sans CJK SC",
+            "Noto Sans CJK JP",
+            "Noto Sans CJK TC",
+            "SimHei",
+            "WenQuanYi Zen Hei",
+        )
         if f in available
     ]
     return {

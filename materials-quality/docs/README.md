@@ -2,9 +2,11 @@
 
 首次使用可从[组件安装与连接](../README.md)、[表单操作指南](node-usability.md)和[上传练习](../examples/form_flows/README.md)开始。
 
+[执行架构](../../docs/agent-harness.md) · [材料服务与 MCP](../../docs/material-service.md) · [原生内核评测](harness-evaluation.md)
+
 ## 使用手册
 
-[材料任务：真实仪器数据、方法检查与复现](material-tasks.md) · [升级更改与审核记录](../../docs/agent-stability-review.md)
+[材料任务：真实仪器数据、方法检查与复现](material-tasks.md) · [内核迁移与验收记录](../../docs/zcode-migration-acceptance.md)
 
 | 任务 | 手册 |
 |---|---|

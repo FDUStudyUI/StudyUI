@@ -79,6 +79,7 @@ const API_REWRITE = `<script id="studyui-api-rewrite">
     if (value.startsWith("/ws")) return "/studyui" + value;
     return value;
   };
+  const sessionId = new URL(location.href).searchParams.get('studyui_session_id');
   const rewriteValue = (value) => {
     if (typeof value !== "string") return value;
     const direct = rewrite(value);
@@ -101,17 +102,28 @@ const API_REWRITE = `<script id="studyui-api-rewrite">
         const next = rewrite(url.pathname + url.search);
         if (next !== url.pathname + url.search) input = new Request(new URL(next, location.href), input);
       }
+      const requestUrl = new URL(input instanceof Request ? input.url : input, location.href);
+      if (sessionId && requestUrl.origin === location.origin) {
+        const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : {}));
+        headers.set('X-StudyUI-Session', sessionId);
+        init = { ...init, headers };
+      }
       return fetchOriginal(input, init);
     };
   }
   const openOriginal = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function (method, url, ...rest) {
-    return openOriginal.call(this, method, rewriteValue(url), ...rest);
+    const rewritten = rewriteValue(url);
+    const result = openOriginal.call(this, method, rewritten, ...rest);
+    if (sessionId && new URL(rewritten, location.href).origin === location.origin) this.setRequestHeader('X-StudyUI-Session', sessionId);
+    return result;
   };
   const EventSourceOriginal = window.EventSource;
   if (EventSourceOriginal) {
     window.EventSource = function (url, config) {
-      return new EventSourceOriginal(rewriteValue(url), config);
+      const next = new URL(rewriteValue(url), location.href);
+      if (sessionId && next.origin === location.origin) next.searchParams.set('studyui_session_id', sessionId);
+      return new EventSourceOriginal(next.toString(), config);
     };
     window.EventSource.prototype = EventSourceOriginal.prototype;
   }
@@ -121,6 +133,7 @@ const API_REWRITE = `<script id="studyui-api-rewrite">
       construct(target, args) {
         const url = new URL(args[0], location.href);
         if (url.pathname.startsWith("/ws")) url.pathname = "/studyui" + url.pathname;
+        if (sessionId && url.host === location.host) url.searchParams.set('studyui_session_id', sessionId);
         args[0] = url.toString();
         return new target(...args);
       },
@@ -382,6 +395,9 @@ function proxy(req, res, ctx, sourcePrefix, targetPrefix) {
   const headers = { ...req.headers, host: backend.host };
   delete headers.cookie;
   delete headers.authorization;
+  headers.authorization = `Bearer ${process.env.STUDYUI_KERNEL_TOKEN || ''}`;
+  const sessionId = req.headers['x-studyui-session'] || url.searchParams.get('studyui_session_id');
+  if (sessionId) headers['x-studyui-session'] = sessionId;
   // The sidecar enforces same-Origin equality; the DSH port differs from the
   // sidecar port, so let the trusted loopback proxy speak for itself.
   delete headers.origin;
@@ -432,6 +448,9 @@ function proxyUpgrade(ctx, req, socket, head) {
         upstream.write(`${key}: ${Array.isArray(value) ? value.join(', ') : value}\r\n`);
       }
     }
+    upstream.write(`Authorization: Bearer ${process.env.STUDYUI_KERNEL_TOKEN || ''}\r\n`);
+    const sessionId = url.searchParams.get('studyui_session_id');
+    if (sessionId && !/[\r\n]/.test(sessionId)) upstream.write(`X-StudyUI-Session: ${sessionId}\r\n`);
     upstream.write('\r\n');
     if (head.length > 0) upstream.write(head);
     socket.pipe(upstream).pipe(socket);
@@ -445,6 +464,16 @@ export const inject = ['webServer', 'connection'];
 export function apply(ctx) {
   ctx.effect(() => ctx.webServer.tapIndex(rewriteIndex), 'studyui-brand: index');
   const routes = [
+    {
+      path: '/studyui/modules/kernel-mcp-panel.js',
+      body: readFileSync(new URL('./kernel-mcp-panel.js', import.meta.url)),
+      type: 'text/javascript; charset=utf-8',
+    },
+    {
+      path: '/studyui/modules/kernel-runtime-panel.js',
+      body: readFileSync(new URL('./kernel-runtime-panel.js', import.meta.url)),
+      type: 'text/javascript; charset=utf-8',
+    },
     {
       path: MANIFEST_PATH,
       body: asset('manifest.webmanifest'),

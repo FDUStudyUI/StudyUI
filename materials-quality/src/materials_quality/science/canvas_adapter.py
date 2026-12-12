@@ -91,7 +91,7 @@ def node_outputs(key=None, config=None):
 
         return science_outputs(key, config)
     return [
-        Output(name=name, display_name=label, method=method, group_outputs=True)
+        Output(name=name, display_name=label, method=method, group_outputs=False)
         for name, label, method in [
             ("table", "结果表格", "build_table"),
             ("report", "结果与追溯", "build_report"),
@@ -435,6 +435,20 @@ def _restore_contract(table, upstream):
     if candidate_key in invalid_bindings:
         raise ValueError(f"conflicting output unit/binding metadata: {invalid_bindings[candidate_key]}")
     return restored
+
+
+def stats_analysis(table=None, *, config=None, data=None, tables=None):
+    """Dispatch the merged statistics node to its selected operation."""
+    from .catalog import get
+
+    config = dict(config or {})
+    method = str(config.pop("method", "grouped"))
+    key = f"stats.{method}"
+    sub_method = config.pop(f"{method}_method", None)
+    if sub_method is not None:
+        config["method"] = sub_method
+    operation = get(key)["callable"]
+    return operation(table, config=config, data=data, tables=tables)
 
 
 def execute(component, key):

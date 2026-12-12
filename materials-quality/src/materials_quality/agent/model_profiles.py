@@ -8,7 +8,6 @@ import uuid
 from urllib.parse import urlsplit
 
 from .model import DEFAULT_MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS_LIMIT
-from .permissions import PermissionStore
 
 KEYRING_SERVICE = "StudyUI"
 DEEPSEEK_FLASH_CONTEXT = 1_048_576
@@ -23,7 +22,9 @@ def _known_context_window(base_url, model):
 
 class ModelProfiles:
     def __init__(self, settings_path):
-        self.settings = PermissionStore(settings_path)
+        from .settings import SettingsStore
+
+        self.settings = SettingsStore(settings_path)
 
     @staticmethod
     def _keyring():

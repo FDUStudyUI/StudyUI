@@ -325,18 +325,3 @@ def test_asset_graph_registers_matOS_tools_with_provenance_and_availability():
 
     planner_mounts = {edge.target for edge in graph.edges_from("R:workflow_planner", kinds=("MOUNT",))}
     assert {node.id for node in matos_nodes} <= planner_mounts
-
-
-def test_governance_scope_payload_exposes_matOS_tools_and_markdown_section():
-    from materials_quality.agent.server import _governance_scope_payload
-
-    graph = build_default_asset_graph()
-    payload = _governance_scope_payload(SimpleNamespace(asset_graph=graph))
-    assert len(payload["matos_tools"]) == 18
-    assert payload["summary"]["by_type"]["T"] == 105
-    mp_query = next(item for item in payload["matos_tools"] if item["id"] == "T:matos.mp-query")
-    assert mp_query["source_ref"] == "tool:mp-query"
-    assert mp_query["availability"] == "requires_matos_cli"
-    assert "## 四、MatOS 外部工具接入（可选）" in payload["markdown"]
-    assert "`T:matos.agent-orchestration`" in payload["markdown"]
-    assert "matos_runtime_only" in payload["markdown"]

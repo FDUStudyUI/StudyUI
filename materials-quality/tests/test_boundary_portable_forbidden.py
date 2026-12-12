@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-BUILDER = ROOT / "scripts" / "build_portable.py"
+BUILDER = ROOT / "scripts" / "package_sources.py"
 
 
 def load_builder():

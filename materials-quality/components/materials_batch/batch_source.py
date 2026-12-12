@@ -25,7 +25,7 @@ from materials_quality.science.io_nodes import table_import
 
 
 class MaterialBatchInput(Component):
-    display_name = "材料批量·文件与样品入口"
+    display_name = "文件入口"
     description = "多选文件或按样品列拆分完整数据；一份文件或一组样品作为独立任务。"
     name = "MaterialBatchInput"
     icon = "Files"
@@ -99,9 +99,9 @@ class MaterialBatchInput(Component):
         IntInput(name="max_bytes", display_name="单文件最大字节数", value=DEFAULT_MAX_BYTES, advanced=True),
     ]
     outputs = [
-        Output(name="batch", display_name="批次数据", method="build_batch", group_outputs=True),
-        Output(name="manifest", display_name="样品与文件清单", method="build_manifest", group_outputs=True),
-        Output(name="summary", display_name="运行摘要", method="build_summary", group_outputs=True),
+        Output(name="batch", display_name="批次数据", method="build_batch", group_outputs=False),
+        Output(name="manifest", display_name="样品与文件清单", method="build_manifest", group_outputs=False),
+        Output(name="summary", display_name="运行摘要", method="build_summary", group_outputs=False),
     ]
 
     def to_frontend_node(self, *args, **kwargs):

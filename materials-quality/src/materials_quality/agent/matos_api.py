@@ -14,10 +14,10 @@ from materials_quality.matos import (
     runtime_status,
 )
 
-from .task_api import require_local_request
+from .local_request import require_local_request
 
 
-def create_matos_router() -> APIRouter:
+def create_matos_router(authorizer=None) -> APIRouter:
     """Create the MatOS REST router.
 
     The POST body is the MatOS tool's input object itself, matching
@@ -65,6 +65,8 @@ def create_matos_router() -> APIRouter:
             raise HTTPException(422, "Request body must be a JSON object") from None
         if not isinstance(payload, dict):
             raise HTTPException(422, "Request body must be a JSON object")
+        if authorizer:
+            await run_in_threadpool(authorizer, tool, payload, request.headers.get("x-studyui-session"))
         try:
             return await run_in_threadpool(run_matos_tool, tool, payload, timeout_seconds=timeout_seconds)
         except MatOSToolNotFound as exc:

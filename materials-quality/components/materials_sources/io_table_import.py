@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceIoTableImport(ScienceFormMixin, Component):
-    display_name = "材料科学·表格文件导入"
-    description = "可追溯的表格文件导入；具体方法与前提见随仓库提供的手册。"
+    display_name = "表格导入"
+    description = "可追溯的表格导入；具体方法与前提见随仓库提供的手册。"
     name = "ScienceIoTableImport"
     icon = "FileSpreadsheet"
     ui_contract_version = 2

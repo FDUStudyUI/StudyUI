@@ -415,35 +415,6 @@ def test_canvas_exposes_dsh_canonical_handles_without_changing_saved_graph(legac
     assert flow["data"]["edges"][0]["data"]["sourceHandle"]["dataType"] == "Table"
 
 
-def test_agent_and_canvas_share_projects_and_preserve_existing_sessions(tmp_path):
-    from fastapi.testclient import TestClient
-
-    from materials_quality.agent.store import SessionStore
-    from materials_quality.agent.workbench import create_app
-
-    root = tmp_path / "workflows"
-    frontend = tmp_path / "ui"
-    (frontend / "assets").mkdir(parents=True)
-    (frontend / "index.html").write_text("StudyUI", encoding="utf-8")
-    components = tmp_path / "components"
-    components.mkdir()
-    database = tmp_path / "sessions.db"
-    old = SessionStore(database)
-    old_project = old.create_project("Existing discussion")
-    session = old.create_session("Existing session", old_project)
-    canvas = TestClient(create_app(root, components, frontend))
-    shared = SessionStore(database, workspace_file=tmp_path / "workspace.json", workflow_root=root)
-    assert old_project in {p["id"] for p in shared.list_projects()}
-    assert old_project in {p["id"] for p in canvas.get("/api/v1/projects/").json()}
-    new_project = shared.create_project("Shared project")
-    assert new_project in {p["id"] for p in canvas.get("/api/v1/projects/").json()}
-    assert canvas.patch("/api/v1/projects/" + new_project, json={"name": "Renamed"}).status_code == 200
-    assert next(p for p in shared.list_projects() if p["id"] == new_project)["title"] == "Renamed"
-    shared.delete_project(old_project)
-    assert next(s for s in shared.list_sessions() if s["id"] == session)["project_id"] is None
-    assert old_project not in {p["id"] for p in canvas.get("/api/v1/projects/").json()}
-
-
 @pytest.mark.parametrize("changed_field", ["name", "folder_id"])
 @pytest.mark.parametrize("external", [True, False])
 def test_external_run_rejects_a_replaced_snapshot(tmp_path, monkeypatch, changed_field, external):

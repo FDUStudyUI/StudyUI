@@ -21,7 +21,7 @@ from materials_quality.science.table_contract import contract_identity, read_con
 
 
 class PymatgenXrdScreening(Component):
-    display_name = "材料分析·CIF 理论 XRD 候选筛查 (pymatgen)"
+    display_name = "CIF 理论 XRD 候选筛查 (pymatgen)"
     description = (
         "基于晶体结构 CIF 计算理论粉晶衍射峰位，并与可选实测 XRD 峰表进行候选比对"
         "（仅作候选筛查，不替代 Rietveld 精修；缺少 pymatgen 时优雅降级）。"
@@ -78,7 +78,7 @@ class PymatgenXrdScreening(Component):
         ),
     ]
     outputs = [
-        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=True, cache=False)
+        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=False, cache=False)
         for name, label in (
             ("table", "理论衍射峰表"),
             ("report", "结果与追溯"),

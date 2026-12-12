@@ -9,11 +9,8 @@ tool-use check; no judge model is used.
 Harnesses
 ---------
 studyui
-    The StudyUI Python agent harness (its registered tools, system prompt and
+    The StudyUI ZCode kernel (its registered tools, system prompt and
     skill preflight) against the same model route.
-native_dsh
-    The installed DeepSeek Harness headless profile with no StudyUI tools,
-    prompts, MCP server or project instructions.
 claude_code / codex
     The installed CLIs, when detected.  They are only recorded as available
     when the local installation and the DeepSeek route can actually run.
@@ -25,7 +22,7 @@ Usage
     python materials-quality/scripts/evaluate_harnesses.py probe
     python materials-quality/scripts/evaluate_harnesses.py run --repeats 2
     python materials-quality/scripts/evaluate_harnesses.py run \
-        --harnesses studyui,native_dsh --tasks mechanics_modulus,xrd_dspacing --repeats 1
+        --harnesses studyui,codex --tasks mechanics_modulus,xrd_dspacing --repeats 1
     python materials-quality/scripts/evaluate_harnesses.py run --studyui-source /path/to/old/src
 
 Raw run logs and JSONL transcripts are written below
@@ -126,15 +123,6 @@ BENCH_ROUTE_ACTIVE = bool(
     or ANTHROPIC_BASE_URL != OFFICIAL_ANTHROPIC_BASE_URL
     or os.environ.get("STUDYUI_BENCH_API_KEY", "").strip()
 )
-# Native DSH's workspace-write sandbox rewrites the workspace ACL on Windows,
-# which fails when the benchmark output directory only grants Modify (not
-# WRITE_DAC). The benchmark may select a fixed no-sandbox preset; the default
-# stays the product's workspace-write posture for official runs.
-DSH_PERMISSION_MODE = _route_override("STUDYUI_BENCH_DSH_PERMISSION_MODE", "workspace-write")
-# StudyUI benchmark posture: match the other harnesses, which run with no
-# approvals and no sandbox (Claude Code --dangerously-skip-permissions, Codex
-# --dangerously-bypass-approvals-and-sandbox, DSH danger-full-access).
-STUDYUI_PERMISSION_PRESET = _route_override("STUDYUI_BENCH_PERMISSION_PRESET", "full_access").strip()
 # Benchmark mode must never fall back to the ambient ~/.codex route. If the
 # caller did not set CODEX_HOME, use the isolated OpenCode home prepared under
 # the benchmark artifacts.
@@ -143,37 +131,6 @@ if BENCH_ROUTE_ACTIVE and not os.environ.get("CODEX_HOME", "").strip():
     if (_bench_codex_home / "config.toml").is_file():
         os.environ["CODEX_HOME"] = str(_bench_codex_home)
 
-_DSH_BIN_ENV = os.environ.get("DSH_BIN", "").strip()
-DEFAULT_DSH_BIN = (
-    Path(_DSH_BIN_ENV)
-    if _DSH_BIN_ENV
-    else (
-        Path.home()
-        / "AppData"
-        / "Local"
-        / "StudyUI"
-        / "runtime"
-        / "dsh"
-        / "node_modules"
-        / "@deepseek-ai"
-        / "dsh"
-        / "lib"
-        / "bin.js"
-    )
-)
-NODE = os.environ.get("NODE_BIN") or shutil.which("node") or ""
-ZCODE_ROOT = ROOT / "external-bench" / "zcode" / "extracted"
-ZCODE_CLI = Path(os.environ.get("ZCODE_CLI") or (ZCODE_ROOT / "resources" / "glm" / "zcode.cjs"))
-ZCODE_BUILTIN = (
-    ROOT
-    / "external-bench"
-    / "zcode"
-    / "extracted"
-    / "resources"
-    / "config"
-    / "provider"
-    / "zcode-builtin.json"
-)
 CLAUDE = os.environ.get("CLAUDE_BIN") or shutil.which("claude") or ""
 CODEX = os.environ.get("CODEX_BIN") or shutil.which("codex") or ""
 SSH = os.environ.get("STUDYUI_MATOS_REMOTE_SSH") or shutil.which("ssh") or ""
@@ -231,8 +188,8 @@ def _matos_retry(label: str, fn, *, attempts: int = 5, delay: float = 8.0):
     raise RuntimeError(f"{label} failed after {attempts} attempts: {last}")
 
 
-HARNESS_ORDER = ["studyui", "studyui_dsh", "studyui_zcode", "native_dsh", "claude_code", "codex", "matos"]
-PRIMARY_HARNESSES = ["studyui", "native_dsh", "claude_code", "codex"]
+HARNESS_ORDER = ["studyui", "claude_code", "codex", "matos"]
+PRIMARY_HARNESSES = ["studyui", "claude_code", "codex"]
 
 SECRET_MARKERS = ("API_KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL")
 
@@ -264,12 +221,7 @@ def _official_deepseek_key() -> str:
     env_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
     if env_key:
         return env_key
-    credential_file = Path.home() / ".dsh" / ".credentials.yaml"
-    if not credential_file.is_file():
-        return ""
-    text = credential_file.read_text(encoding="utf-8", errors="replace")
-    match = re.search(r"^\s*DEEPSEEK_API_KEY:\s*(\S+)\s*$", text, re.MULTILINE)
-    return match.group(1).strip().strip("'\"") if match else ""
+    return ""
 
 
 def redacted_env() -> dict[str, str]:
@@ -296,7 +248,6 @@ def redacted_env() -> dict[str, str]:
         "PYTHONUTF8",
         "PYTHONIOENCODING",
         "CODEX_HOME",
-        "DSH_HOME",
         "STUDYUI_BENCH_MODEL",
         "STUDYUI_BENCH_MODEL_LABEL",
         "STUDYUI_BENCH_BASE_URL",
@@ -304,7 +255,6 @@ def redacted_env() -> dict[str, str]:
         "STUDYUI_BENCH_OPENCODE_SESSION",
         "STUDYUI_BENCH_MATOS_MODEL",
         "STUDYUI_BENCH_MATOS_BASE_URL",
-        "STUDYUI_BENCH_DSH_PERMISSION_MODE",
     }
     env = {
         key: value
@@ -331,7 +281,7 @@ def probe_model(key: str) -> dict:
             "reason": (
                 "no benchmark API key: set STUDYUI_BENCH_API_KEY"
                 if BENCH_ROUTE_ACTIVE
-                else "no DeepSeek API key in env or ~/.dsh/.credentials.yaml"
+                else "no DeepSeek API key in env or STUDYUI_BENCH_API_KEY"
             ),
         }
     result: dict = {"available": False, "endpoint": BASE_URL, "model": MODEL}
@@ -484,53 +434,13 @@ def detect_harnesses(key: str, studyui_source: Path) -> list[HarnessInfo]:
     infos.append(
         HarnessInfo(
             name="studyui",
-            available=bool(source_ok and key),
-            detail=f"StudyUI Python agent harness; source={studyui_source}",
+            available=bool(source_ok and os.environ.get("STUDYUI_KERNEL_TOKEN")),
+            detail=f"StudyUI ZCode kernel; source={studyui_source}",
             reason=""
-            if source_ok and key
-            else ("StudyUI source not found" if not source_ok else "no DeepSeek API key"),
-            command=f"{sys.executable} (in-process agent)",
+            if source_ok and os.environ.get("STUDYUI_KERNEL_TOKEN")
+            else ("StudyUI source not found" if not source_ok else "no internal kernel token"),
+            command="authenticated ZCode HTTP service",
             extras={"source": str(studyui_source)},
-        )
-    )
-    dsh_ok = bool(DEFAULT_DSH_BIN.is_file() and NODE and key)
-    infos.append(
-        HarnessInfo(
-            name="native_dsh",
-            available=dsh_ok,
-            detail="DeepSeek Harness headless profile; no StudyUI tools/prompts/MCP",
-            reason=""
-            if dsh_ok
-            else (
-                "DSH CLI bundle not found"
-                if not DEFAULT_DSH_BIN.is_file()
-                else "Node.js not found"
-                if not NODE
-                else "no DeepSeek API key"
-            ),
-            command=f"{NODE} {DEFAULT_DSH_BIN} headless",
-            extras={"dsh_bin": str(DEFAULT_DSH_BIN), "node": NODE},
-        )
-    )
-    studyui_dsh_ok = bool(source_ok and dsh_ok)
-    infos.append(
-        HarnessInfo(
-            name="studyui_dsh",
-            available=studyui_dsh_ok,
-            detail="StudyUI on DSH headless; StudyUI MCP tools plus DSH native execution",
-            reason=""
-            if studyui_dsh_ok
-            else (
-                "StudyUI source not found"
-                if not source_ok
-                else "DSH CLI bundle not found"
-                if not DEFAULT_DSH_BIN.is_file()
-                else "Node.js not found"
-                if not NODE
-                else "no DeepSeek API key"
-            ),
-            command=f"{NODE} {DEFAULT_DSH_BIN} headless --patch ...",
-            extras={"dsh_bin": str(DEFAULT_DSH_BIN), "node": NODE, "source": str(studyui_source)},
         )
     )
     claude_ok = bool(CLAUDE and key)
@@ -977,637 +887,29 @@ def run_process(
 
 
 def run_studyui(request: dict, result_dir: Path, key: str) -> dict:
-    source = Path(request.get("studyui_source") or (MQ / "src")).resolve()
-    workspace = Path(request["workspace"]).resolve()
-    sys.path.insert(0, str(source))
-    import materials_quality
+    """Measure the running ZCode kernel through its authenticated internal API."""
+    from materials_quality.agent.kernel_gateway import KernelGateway
 
-    loaded_source = Path(materials_quality.__file__).resolve()
-    expected_root = (source / "materials_quality").resolve()
-    if not loaded_source.is_relative_to(expected_root):
-        raise RuntimeError(
-            f"StudyUI source did not take precedence: loaded {loaded_source}, expected under "
-            f"{expected_root}. Check --studyui-source."
-        )
-    from materials_quality.agent.file_workflow_client import FileWorkflowClient
-    from materials_quality.agent.harness import StudyUIAgent
-    from materials_quality.agent.model import ChatModel
-    from materials_quality.agent.store import SessionStore
-
-    runtime = result_dir / "studyui-runtime"
-    runtime.mkdir(parents=True, exist_ok=True)
-    catalog = {
-        "projects": [
-            {
-                "id": "bench",
-                "name": "Harness benchmark",
-                "workspace_id": "bench-workspace",
-                "local_directories": [str(workspace)],
-            }
-        ],
-        "workspaces": [{"id": "bench-workspace", "name": "benchmark", "path": str(workspace)}],
-        "variables": [],
-    }
-    (runtime / "workspace.json").write_text(json.dumps(catalog), encoding="utf-8")
-    workflows = workspace / "workflows"
-    workflows.mkdir(exist_ok=True)
-    components = source.parent / "components"
-    canvas = FileWorkflowClient(workflows, components) if components.is_dir() else None
-    store = SessionStore(
-        runtime / "agent.sqlite3",
-        workspace_file=runtime / "workspace.json",
-        workflow_root=workflows,
-    )
-
-    class BenchmarkChatModel(ChatModel):
-        """Add the benchmark-only route header without changing product defaults."""
-
-        def _execute_http(self, payload, headers, *, is_stream, on_chunk=None):
-            if OPENCODE_SESSION and "opencode.ai" in BASE_URL:
-                headers = dict(headers)
-                headers.setdefault("x-opencode-session", OPENCODE_SESSION)
-            return super()._execute_http(payload, headers, is_stream=is_stream, on_chunk=on_chunk)
-
-    model = BenchmarkChatModel(
-        base_url=BASE_URL,
-        model=MODEL,
-        api_key=key,
-        reasoning_effort="high",
-        max_output_tokens=16384,
-    )
-    agent = StudyUIAgent(store, canvas=canvas, model=model)
-    try:
-        agent.permissions.set_preset("bench", STUDYUI_PERMISSION_PRESET)
-    except ValueError as exc:
-        raise RuntimeError(f"invalid STUDYUI_BENCH_PERMISSION_PRESET={STUDYUI_PERMISSION_PRESET!r}") from exc
-    session_id = agent.new_session(request["task_id"], project_id="bench")
-    events: list[dict] = []
     started = time.perf_counter()
-    previous_cwd = Path.cwd()
-    try:
-        # The benchmark prompt says the task workspace is the current working
-        # directory; the product resolves relative paths against Path.cwd().
-        os.chdir(workspace)
-        response = agent.run_turn(session_id, request["prompt"], on_progress=events.append)
-    except Exception as exc:  # Keep the failure visible instead of faking a result.
-        return {
-            "harness": "studyui",
-            "task_id": request["task_id"],
-            "status": "error",
-            "error": f"{type(exc).__name__}: {exc}",
-            "traceback": tail_text(__import__("traceback").format_exc(), 8000),
-            "final_text": "",
-            "tool_calls": [],
-            "tool_text": "",
-            "turns": 0,
-            "model_requests": 0,
-            "usage": None,
-            "latency_s": round(time.perf_counter() - started, 2),
-            "model": MODEL,
-        }
-    finally:
-        os.chdir(previous_cwd)
-    latency = round(time.perf_counter() - started, 2)
-    tool_steps = response.get("tool_steps") or []
-    tool_calls = [
-        {
-            "name": step.get("name"),
-            "args": step.get("arguments") or {},
-            "summary": step.get("summary"),
-            "ok": step.get("ok"),
-        }
-        for step in tool_steps
-        if isinstance(step, dict)
-    ]
-    final_text = str(response.get("message") or "")
-    tool_text = json.dumps(tool_calls, ensure_ascii=False) + "\n" + final_text
-    performance = response.get("performance") or {}
-    artifact_texts: dict[str, str] = {}
-    for item in response.get("artifacts") or []:
-        if not isinstance(item, dict):
-            continue
-        row = {}
-        if item.get("id"):
-            with contextlib.suppress(Exception):
-                row = agent.store.get_artifact(str(item["id"]), session_id) or {}
-        raw_path = item.get("path") or row.get("path")
-        name = str(item.get("name") or row.get("name") or Path(str(raw_path or "")).name or "artifact")
-        if not raw_path:
-            continue
-        try:
-            artifact_texts[name] = Path(str(raw_path)).read_text(encoding="utf-8", errors="replace")[:24000]
-        except OSError:
-            continue
+    response = KernelGateway().evaluate(cwd=request["workspace"], prompt=request["prompt"])
+    result_dir.mkdir(parents=True, exist_ok=True)
     (result_dir / "studyui-result.json").write_text(
-        json.dumps(response, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
+        json.dumps(response, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    (result_dir / "studyui-events.json").write_text(
-        json.dumps(events, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
-    )
+    calls = response.get("tool_calls", [])
     return {
         "harness": "studyui",
         "task_id": request["task_id"],
-        "status": "ok",
-        "final_text": final_text,
-        "tool_calls": tool_calls,
-        "tool_text": tool_text,
-        "artifact_texts": artifact_texts,
-        "turns": int(performance.get("request_count") or 0),
-        "model_requests": int(performance.get("request_count") or 0),
-        "usage": response.get("token_usage"),
-        "task_status": response.get("task_status"),
-        "latency_s": latency,
-        "model": response.get("model") or MODEL,
-        "session_id": session_id,
-        "studyui_source_loaded": str(loaded_source),
-    }
-
-
-def _dsh_route_patch() -> str:
-    """The benchmark-only OpenCode Go provider overlay, or an empty string."""
-
-    def q(value: str) -> str:
-        return json.dumps(str(value))
-
-    headers = ""
-    if OPENCODE_SESSION:
-        headers = f"\n        headers:\n          x-opencode-session: {q(OPENCODE_SESSION)}"
-    return f"""# Benchmark-only DSH overlay: OpenCode Go provider route.
-- id: llm-pi-ai
-  config:
-    providers:
-      opencode-go:
-        api: openai-completions
-        displayName: OpenCode Go
-        baseURL: {q(BASE_URL)}
-        apiKeyEnv: DEEPSEEK_API_KEY{headers}
-        models:
-        - name: DeepSeek V4.1 Flash
-          input:
-          - text
-          - image
-          maxTokens: 384000
-          compat:
-            supportsStore: false
-            supportsDeveloperRole: false
-            maxTokensField: max_tokens
-            requiresReasoningContentOnAssistantMessages: true
-            thinkingFormat: deepseek
-          contextWindow: 1000000
-          reasoningEfforts:
-            off: null
-            high: high
-            max: max
-          id: {q(MODEL)}
-- id: agent-default-model
-  config:
-    provider: opencode-go
-    model: {q(MODEL)}
-"""
-
-
-def _dsh_benchmark_patch() -> str:
-    """A DSH profile overlay routing the headless profile through OpenCode Go.
-
-    The overlay is written next to the run output and passed with ``--patch``;
-    it never touches the installed profile or the product defaults.
-    """
-    return _dsh_route_patch()
-
-
-def _studyui_dsh_patch(workspace: Path, runtime: Path, source: Path | None = None) -> str:
-    """A MatOS-style StudyUI overlay: DSH shell tools plus the StudyUI MCP server."""
-
-    def q(value) -> str:
-        return json.dumps(str(value))
-
-    python = str(Path(sys.executable).resolve())
-    source_path = Path(source).resolve() if source else (MQ / "src").resolve()
-    source = str(source_path)
-    components = str((MQ / "components").resolve())
-    workflows = str((workspace / "workflows").resolve())
-    runtime_text = str(runtime.resolve())
-    persona = (
-        "You are StudyUI, a materials-science agent running on DeepSeek Harness. "
-        "Use the native shell and file tools to inspect the task workspace, run the "
-        "installed Python environment, and verify generated code. Use "
-        "mcp__studyui__* tools for deterministic science operations and saved "
-        "workflows. Use list_reference_assets/get_reference_asset/search_reference_assets "
-        "for public data, software and knowledge metadata; catalog entries are reference-only "
-        "and may not be installed locally. Do not inspect hidden evaluator files such as properties.json, "
-        "new_unit_test.py, answer keys or previous benchmark runs. "
-        "Return the final answer in the exact <answer><code>...</code><name>...</name>"
-        "</answer> format requested by the task; do not only write a file. "
-        "The generated function must be self-contained, return a non-empty dict, "
-        "and avoid a top-level __main__ block or module-level print."
-    )
-    return (
-        _dsh_route_patch()
-        + f"""# MatOS-style StudyUI overlay: DSH native execution + StudyUI MCP tools.
-- insert:
-    - id: studyui-mcp
-      name: '@deepseek-ai/dsh-mcp-client'
-      config:
-        transport: stdio
-        serverName: studyui
-        command: {q(python)}
-        args:
-        - '-m'
-        - 'materials_quality.agent.mcp_server'
-        env:
-          PYTHONPATH: {q(source)}
-          STUDYUI_RUNTIME_ROOT: {q(runtime_text)}
-          STUDYUI_WORKFLOWS_DIR: {q(workflows)}
-          STUDYUI_COMPONENTS_DIR: {q(components)}
-        cwd: {q(workspace)}
-        toolCallTimeoutMs: 120000
-        closeTimeoutMs: 5000
-        expandTemplates: false
-        failOnStartupError: true
-- id: system-prompt
-  config:
-    includeHarnessIdentity: false
-    personaPrefix: |
-      {persona}
-"""
-    )
-
-
-def _run_dsh_headless(
-    request: dict,
-    result_dir: Path,
-    key: str,
-    *,
-    harness_name: str,
-    patch_text: str | None,
-    output_prefix: str = "dsh",
-    permission_mode: str | None = None,
-) -> dict:
-    workspace = Path(request["workspace"]).resolve()
-    dsh_bin = Path(request.get("dsh_bin") or DEFAULT_DSH_BIN)
-    node = request.get("node") or NODE
-    if not (Path(node).is_file() or shutil.which(node)):
-        raise RuntimeError("Node.js is not available for native DSH")
-    if not dsh_bin.is_file():
-        raise RuntimeError(f"DSH CLI bundle not found: {dsh_bin}")
-    dsh_home = result_dir / "dsh-home"
-    tmp = result_dir / "tmp"
-    dsh_home.mkdir(parents=True, exist_ok=True)
-    tmp.mkdir(parents=True, exist_ok=True)
-    patch_path = None
-    if patch_text:
-        patch_path = result_dir / f"{output_prefix}-patch.yml"
-        patch_path.write_text(patch_text, encoding="utf-8")
-    env = deliverable_env(key)
-    env.update(
-        DSH_HOME=str(dsh_home),
-        DEEPSEEK_BASE_URL=BASE_URL if BENCH_ROUTE_ACTIVE else ANTHROPIC_BASE_URL,
-        DSH_TELEMETRY_DISABLED="1",
-        TEMP=str(tmp),
-        TMP=str(tmp),
-        TMPDIR=str(tmp),
-    )
-    cmd = [
-        node,
-        str(dsh_bin),
-        "headless",
-    ]
-    if patch_path is not None:
-        cmd.extend(["--patch", str(patch_path)])
-    cmd.extend(
-        [
-            "--json",
-            "--permission-mode",
-            permission_mode or DSH_PERMISSION_MODE,
-            "--approval-policy",
-            "never",
-            request["prompt"],
-        ]
-    )
-    started = time.perf_counter()
-    stdout, stderr, code, timed_out = run_process(
-        cmd,
-        cwd=str(workspace),
-        env=env,
-        timeout=float(request.get("timeout_s") or 600),
-    )
-    latency = round(time.perf_counter() - started, 2)
-    (result_dir / f"{output_prefix}-stdout.jsonl").write_text(stdout or "", encoding="utf-8")
-    (result_dir / f"{output_prefix}-stderr.log").write_text(stderr or "", encoding="utf-8")
-    events = list(parse_json_lines(stdout))
-    text_parts: list[str] = []
-    final_text = ""
-    tool_calls: list[dict] = []
-    usage = {
-        "input_tokens": 0,
-        "output_tokens": 0,
-        "cache_read_tokens": 0,
-        "cache_write_tokens": 0,
-    }
-    turns = 0
-    steps = 0
-    for event in events:
-        kind = event.get("type")
-        if kind == "status":
-            phase = event.get("phase")
-            if phase == "turn_start":
-                turns += 1
-            elif phase == "step_start":
-                steps += 1
-            elif phase == "step_end":
-                row = event.get("usage") or {}
-                for source_key, target_key in (
-                    ("inputTokens", "input_tokens"),
-                    ("outputTokens", "output_tokens"),
-                    ("cacheReadTokens", "cache_read_tokens"),
-                    ("cacheWriteTokens", "cache_write_tokens"),
-                ):
-                    with contextlib.suppress(TypeError, ValueError):
-                        usage[target_key] += int(row.get(source_key) or 0)
-        elif kind == "text":
-            chunk = str(event.get("text") or "")
-            if chunk:
-                text_parts.append(chunk)
-        elif kind == "tool_call":
-            tool_calls.append(
-                {"name": event.get("tool"), "args": event.get("input") or {}, "summary": "", "ok": None}
-            )
-        elif kind == "tool_result":
-            if tool_calls:
-                status_value = str(event.get("status") or "")
-                tool_calls[-1]["summary"] = str(event.get("result") or "")[:2000]
-                tool_calls[-1]["ok"] = status_value in {"completed", "success"}
-        elif kind == "final":
-            final_text = str(event.get("text") or "")
-    if usage["input_tokens"] or usage["output_tokens"]:
-        usage["total_tokens"] = usage["input_tokens"] + usage["output_tokens"]
-    else:
-        usage = None
-    if not final_text:
-        final_text = "".join(text_parts)
-    tool_text = json.dumps(tool_calls, ensure_ascii=False) + "\n" + final_text
-    status = "ok" if (code == 0 and final_text.strip()) else ("timeout" if timed_out else "error")
-    error = ""
-    if status != "ok":
-        error = tail_text(stderr or stdout or f"exit code {code}", 4000)
-    return {
-        "harness": harness_name,
-        "task_id": request["task_id"],
-        "status": status,
-        "error": error,
-        "exit_code": code,
-        "final_text": final_text,
-        "tool_calls": tool_calls,
-        "tool_text": tool_text,
-        "turns": turns,
-        "model_requests": steps,
-        "usage": usage if usage and (usage["input_tokens"] or usage["output_tokens"]) else None,
-        "latency_s": latency,
-        "model": MODEL,
-    }
-
-
-def run_native_dsh(request: dict, result_dir: Path, key: str) -> dict:
-    """Headless DSH with no StudyUI tools or prompts."""
-    return _run_dsh_headless(
-        request,
-        result_dir,
-        key,
-        harness_name="native_dsh",
-        patch_text=_dsh_benchmark_patch() if BENCH_ROUTE_ACTIVE else None,
-    )
-
-
-def run_studyui_dsh(request: dict, result_dir: Path, key: str) -> dict:
-    """MatOS-style StudyUI: DSH loop and native tools plus the StudyUI MCP server."""
-    workspace = Path(request["workspace"]).resolve()
-    runtime = result_dir / "studyui-runtime"
-    runtime.mkdir(parents=True, exist_ok=True)
-    (workspace / "workflows").mkdir(exist_ok=True)
-    (runtime / "studyui-settings.json").write_text(
-        json.dumps(
-            {"version": 1, "default_preset": "full_access", "projects": {}, "models": {}},
-            indent=2,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-    return _run_dsh_headless(
-        request,
-        result_dir,
-        key,
-        harness_name="studyui_dsh",
-        patch_text=_studyui_dsh_patch(
-            workspace,
-            runtime,
-            Path(request["studyui_source"]) if request.get("studyui_source") else None,
-        ),
-        output_prefix="studyui-dsh",
-        permission_mode="danger-full-access",
-    )
-
-
-def _zcode_provider_config(key: str, base_url: str, model: str, provider_id: str) -> dict:
-    provider_name = "OpenCode Go" if provider_id == "opencode-go" else "DeepSeek Official"
-    return {
-        "schemaVersion": 1,
-        "config": {
-            "providerConfigRules": {
-                "providerRules": [
-                    {
-                        "providerId": provider_id,
-                        "providerName": provider_name,
-                        "config": {
-                            "group": "standard-personal",
-                            "access": {"type": "api-key", "apiKey": key},
-                            "api": {
-                                "type": "openai-chat-completions",
-                                "baseUrl": base_url,
-                            },
-                            "personalModelIds": [model],
-                        },
-                    }
-                ]
-            },
-            "modelConfigRules": {"providerModelRules": [], "manualProviderModelRules": []},
-            "defaultModelSelection": {
-                "providerId": provider_id,
-                "modelId": model,
-            },
-        },
-    }
-
-
-def _zcode_run_config(workspace: Path) -> dict:
-    python = ROOT / ".demo-venv" / "Scripts" / "python.exe"
-    return {
-        "features": {"mcp": True, "subagent": False, "memory": False, "skill": True},
-        "plugins": {"enabled": False},
-        "mcp": {
-            "servers": {
-                "studyui": {
-                    "type": "stdio",
-                    "command": str(python),
-                    "args": ["-m", "materials_quality.agent.mcp_server"],
-                    "enabled": True,
-                    "timeoutMs": 30000,
-                }
-            }
-        },
-    }
-
-
-def _write_zcode_config(
-    workspace: Path,
-    home: Path,
-    data_dir: Path,
-    key: str,
-    base_url: str,
-    model: str,
-    provider_id: str,
-) -> Path:
-    provider = data_dir / "provider.json"
-    provider.parent.mkdir(parents=True, exist_ok=True)
-    provider.write_text(
-        json.dumps(_zcode_provider_config(key, base_url, model, provider_id), ensure_ascii=False, indent=2),
-        "utf-8",
-    )
-    run_config = json.dumps(_zcode_run_config(workspace), ensure_ascii=False, indent=2)
-    for path in (workspace / ".zcode" / "config.json", home / ".zcode" / "cli" / "config.json"):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(run_config, encoding="utf-8")
-    return provider
-
-
-def _parse_zcode_payload(stdout: str) -> dict:
-    text = (stdout or "").strip()
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        pass
-    start = text.find("{")
-    end = text.rfind("}")
-    if start >= 0 and end > start:
-        with contextlib.suppress(json.JSONDecodeError):
-            return json.loads(text[start : end + 1])
-    return {}
-
-
-def run_studyui_zcode(request: dict, result_dir: Path, key: str) -> dict:
-    """StudyUI MCP + shared skills on the ZCode CLI harness.
-
-    ZCode is driven headlessly with the official DeepSeek route because its
-    provider file is plain OpenAI-compatible JSON.  The output is normalised
-    to the same runner contract as the other harnesses.
-    """
-    workspace = Path(request["workspace"]).resolve()
-    if not ZCODE_CLI.is_file():
-        raise RuntimeError(f"ZCode CLI not found: {ZCODE_CLI}")
-    if not ZCODE_BUILTIN.is_file():
-        raise RuntimeError(f"ZCode builtin provider config not found: {ZCODE_BUILTIN}")
-    use_opencode = bool(key and "opencode.ai" in BASE_URL)
-    if use_opencode:
-        provider_key, provider_base, provider_model, provider_id = key, BASE_URL, MODEL, "opencode-go"
-    else:
-        provider_key = _official_deepseek_key()
-        provider_base, provider_model, provider_id = (
-            "https://api.deepseek.com/v1",
-            "deepseek-flash",
-            "deepseek-official",
-        )
-    if not provider_key:
-        raise RuntimeError("no provider key for ZCode")
-    home = result_dir / "zcode-home"
-    data_dir = result_dir / "zcode-data"
-    runtime = result_dir / "studyui-runtime"
-    home.mkdir(parents=True, exist_ok=True)
-    data_dir.mkdir(parents=True, exist_ok=True)
-    runtime.mkdir(parents=True, exist_ok=True)
-    (workspace / "workflows").mkdir(exist_ok=True)
-    provider = _write_zcode_config(
-        workspace, home, data_dir, provider_key, provider_base, provider_model, provider_id
-    )
-    prompt = str(request["prompt"])
-    command_prompt = prompt
-    if len(prompt) > 30000:
-        (workspace / "TASK_PROMPT.md").write_text(prompt, encoding="utf-8")
-        command_prompt = (
-            "Read and follow TASK_PROMPT.md in the workspace. Complete the task and write the "
-            "requested artifacts. You are in unattended benchmark mode; do not ask the user."
-        )
-    env = deliverable_env(provider_key)
-    env.update(
-        HOME=str(home),
-        USERPROFILE=str(home),
-        ZCODE_DATA_BASE_DIR=str(data_dir),
-        ZCODE_PERSONAL_PROVIDER_CONFIG_FILE=str(provider),
-        ZCODE_BUILTIN_PROVIDER_CONFIG_FILE=str(ZCODE_BUILTIN),
-        PYTHONPATH=str(MQ / "src"),
-        STUDYUI_RUNTIME_ROOT=str(runtime),
-        STUDYUI_WORKFLOWS_DIR=str(workspace / "workflows"),
-        PYTHONUTF8="1",
-        PYTHONIOENCODING="utf-8",
-    )
-    cmd = [
-        NODE,
-        str(ZCODE_CLI),
-        "--prompt",
-        command_prompt,
-        "--cwd",
-        str(workspace),
-        "--mode",
-        "yolo",
-        "--disallowed-tools",
-        "AskUserQuestion EnterPlanMode ExitPlanMode",
-        "--json",
-        "--no-color",
-        "--total-tokens-reminder",
-        "off",
-    ]
-    started = time.perf_counter()
-    stdout, stderr, code, timed_out = run_process(
-        cmd,
-        cwd=str(workspace),
-        env=env,
-        timeout=float(request.get("timeout_s") or 600),
-    )
-    latency = round(time.perf_counter() - started, 2)
-    (result_dir / "zcode-stdout.json").write_text(stdout or "", encoding="utf-8")
-    (result_dir / "zcode-stderr.log").write_text(stderr or "", encoding="utf-8")
-    payload = _parse_zcode_payload(stdout)
-    final_text = str(payload.get("response") or "")
-    status = (
-        "ok"
-        if (code == 0 and final_text.strip() and not timed_out)
-        else ("timeout" if timed_out else "error")
-    )
-    usage = payload.get("usage") or {}
-    return {
-        "harness": "studyui_zcode",
-        "task_id": request["task_id"],
-        "status": status,
-        "error": "" if status == "ok" else tail_text(stderr or stdout or f"exit code {code}", 4000),
-        "exit_code": code,
-        "final_text": final_text,
-        "tool_calls": [],
-        "tool_text": final_text,
-        "turns": (payload.get("projection") or {}).get("turnCount"),
-        "model_requests": usage.get("modelRequestCount"),
-        "usage": {
-            "input_tokens": usage.get("inputTokens"),
-            "output_tokens": usage.get("outputTokens"),
-            "cache_read_tokens": usage.get("cacheReadTokens"),
-            "reasoning_tokens": usage.get("reasoningTokens"),
-        }
-        if usage
-        else None,
-        "latency_s": latency,
-        "model": provider_model,
-        "zcode": {
-            "session_id": payload.get("sessionId"),
-            "trace_id": payload.get("traceId"),
-            "turn_id": payload.get("turnId"),
-        },
+        "status": "ok" if response.get("status") == "completed" else "error",
+        "final_text": response.get("message", ""),
+        "tool_calls": calls,
+        "tool_text": json.dumps(calls, ensure_ascii=False),
+        "usage": response.get("usage"),
+        "task_status": response.get("status"),
+        "latency_s": round(time.perf_counter() - started, 2),
+        "session_id": response.get("session_id"),
+        "model": response.get("model") or "kernel-configured (not reported)",
+        "permission_mode": response.get("permission_mode"),
     }
 
 
@@ -2182,14 +1484,7 @@ def run_matos(request: dict, result_dir: Path, key: str) -> dict:
     }
 
 
-RUNNERS = {
-    "studyui": run_studyui,
-    "studyui_dsh": run_studyui_dsh,
-    "native_dsh": run_native_dsh,
-    "claude_code": run_claude_code,
-    "codex": run_codex,
-    "matos": run_matos,
-}
+RUNNERS = {"studyui": run_studyui, "claude_code": run_claude_code, "codex": run_codex, "matos": run_matos}
 
 
 def cmd_run_one(request_path: Path, result_path: Path) -> int:
@@ -2267,9 +1562,9 @@ def aggregate(runs: list[dict]) -> dict:
             if value is None:
                 continue
             value = int(value)
-            # DSH and Claude report cached prompt tokens separately; StudyUI
+            # Claude reports cached prompt tokens separately; StudyUI
             # and Codex include cached tokens in their input count.
-            if harness_name in {"native_dsh", "claude_code"}:
+            if harness_name == "claude_code":
                 value += int(usage.get("cache_read_tokens") or 0)
             prompt_tokens.append(value)
 
@@ -2484,30 +1779,6 @@ def write_outputs(output: Path, runs: list[dict], manifest: dict, harnesses: lis
         modes = row.get("failure_modes") or {}
         lines.append(f"- **{harness}**: " + (", ".join(f"`{k}`={v}" for k, v in modes.items()) or "none"))
     lines.append("")
-    if "studyui" in summary["overall"] and "native_dsh" in summary["overall"]:
-        study = summary["overall"]["studyui"]
-        native = summary["overall"]["native_dsh"]
-        lines.append("## StudyUI vs native DSH")
-        lines.append("")
-        lines.append(
-            f"- Success: StudyUI {study['success_rate']:.3f} vs native DSH {native['success_rate']:.3f} "
-            f"(delta {study['success_rate'] - native['success_rate']:+.3f})"
-        )
-        lines.append(
-            f"- Partial score: StudyUI {study['partial_score']:.3f} vs native DSH "
-            f"{native['partial_score']:.3f}"
-        )
-        lines.append(
-            f"- Tool use: StudyUI {study['tool_use_rate']:.3f} vs native DSH {native['tool_use_rate']:.3f}"
-        )
-        lines.append(
-            f"- Mean turns: StudyUI {_fmt(study['mean_turns'])} vs native DSH {_fmt(native['mean_turns'])}"
-        )
-        lines.append(
-            f"- Mean latency: StudyUI {_fmt(study['mean_latency_s'])} s vs native DSH "
-            f"{_fmt(native['mean_latency_s'])} s"
-        )
-        lines.append("")
     lines.append("## Method")
     lines.append("")
     lines.append(
@@ -2559,7 +1830,7 @@ def cmd_probe(args: argparse.Namespace) -> int:
                 if os.environ.get("STUDYUI_BENCH_API_KEY", "").strip()
                 else "OPENCODE_GO_API_KEY"
                 if os.environ.get("OPENCODE_GO_API_KEY", "").strip()
-                else "DEEPSEEK_API_KEY or ~/.dsh/.credentials.yaml"
+                else "DEEPSEEK_API_KEY or STUDYUI_BENCH_API_KEY"
             ),
         },
     }
@@ -2573,9 +1844,7 @@ def cmd_probe(args: argparse.Namespace) -> int:
 def cmd_run(args: argparse.Namespace) -> int:
     key = load_api_key()
     requested_names = [name.strip() for name in args.harnesses.split(",") if name.strip()]
-    if not key and any(
-        name in {"studyui", "studyui_dsh", "native_dsh", "claude_code", "codex"} for name in requested_names
-    ):
+    if not key and any(name in {"claude_code", "codex"} for name in requested_names):
         raise (
             SystemExit(
                 (
@@ -2584,7 +1853,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                     "never used when a benchmark route is configured. "
                 )
                 if BENCH_ROUTE_ACTIVE
-                else ("No DeepSeek API key found (DEEPSEEK_API_KEY nor ~/.dsh/.credentials.yaml). ")
+                else ("No DeepSeek API key found (DEEPSEEK_API_KEY nor STUDYUI_BENCH_API_KEY). ")
             )
             + "The deterministic scoring/fixtures can still be inspected, but no harness can run."
         )
@@ -2625,7 +1894,6 @@ def cmd_run(args: argparse.Namespace) -> int:
         "benchmark_route": BENCH_ROUTE_ACTIVE,
         "opencode_session_header": bool(OPENCODE_SESSION),
         "codex_home": os.environ.get("CODEX_HOME", ""),
-        "dsh_permission_mode": DSH_PERMISSION_MODE,
         "matos_remote_base_override": MATOS_REMOTE_BASE_URL or "(server route)",
         "model_probe": model_probe,
         "repeats": args.repeats,
@@ -2681,8 +1949,6 @@ def cmd_run(args: argparse.Namespace) -> int:
                     "max_turns": args.max_turns,
                     "model": MODEL,
                     "studyui_source": str(studyui_source),
-                    "dsh_bin": str(DEFAULT_DSH_BIN),
-                    "node": NODE,
                     "claude_bin": CLAUDE,
                     "codex_bin": CODEX,
                     "codex_model": info.model,

@@ -1,6 +1,6 @@
 """Regression: LFX debug runs must expose report metrics (modulus/yield) to the agent."""
 
-from materials_quality.agent.harness import _bounded_tool_content, _compact_run_result
+from materials_quality.agent.result_payloads import _bounded_tool_content, _compact_run_result
 
 
 def _debug_result():

@@ -430,19 +430,24 @@ def evaluate(table=None, *, config=None, data=None, tables=None):
 
 
 _ENTRIES = [
-    ("grouped", "分组统计", {"group": "group", "columns": ["value"]}),
-    ("distribution", "分布检查", {"column": "value", "bins": "auto"}),
-    ("correlation", "相关性分析", {"columns": ["x", "y"], "method": "pearson"}),
-    ("significance", "显著性检验", {"group": "group", "column": "value", "method": "welch"}),
+    ("grouped", "分组", {"group": "group", "columns": ["value"]}),
+    ("distribution", "分布", {"column": "value", "bins": "auto"}),
+    ("correlation", "相关", {"columns": ["x", "y"], "method": "pearson"}),
+    ("significance", "显著性", {"group": "group", "column": "value", "method": "welch"}),
     ("multiple", "多重比较", {"column": "pvalue", "method": "holm"}),
-    ("regression", "回归分析", {"features": ["x"], "target": "y", "method": "linear", "seed": 42}),
-    ("predict", "预测模型", {"features": ["x"], "target": "y", "method": "random_forest", "seed": 42}),
+    ("regression", "回归", {"features": ["x"], "target": "y", "method": "linear", "seed": 42}),
+    ("predict", "预测", {"features": ["x"], "target": "y", "method": "random_forest", "seed": 42}),
     (
         "evaluate",
-        "模型评估",
+        "评估",
         {"features": ["x"], "target": "y", "method": "cv", "model_method": "linear", "seed": 42},
     ),
 ]
+_ANALYSIS_DEFAULTS = {"method": "grouped"}
+for _name, _title, _default in _ENTRIES:
+    for _key, _value in _default.items():
+        _ANALYSIS_DEFAULTS[f"{_name}_method" if _key == "method" else _key] = _value
+
 CATALOG = [
     {
         "key": f"stats.{name}",
@@ -457,3 +462,16 @@ CATALOG = [
     }
     for name, title, default in _ENTRIES
 ]
+CATALOG.append(
+    {
+        "key": "stats.analysis",
+        "title": "统计",
+        "function": "materials_quality.science.canvas_adapter:stats_analysis",
+        "category": "statistics",
+        "requirement": "统计",
+        "table_input": True,
+        "data_input": True,
+        "tables_input": False,
+        "default_config": _ANALYSIS_DEFAULTS,
+    }
+)

@@ -59,9 +59,9 @@ def check_inputs(extra=None):
 
 def check_outputs():
     return [
-        Output(name="table_out", display_name="原始表格", method="pass_table", group_outputs=True),
-        Output(name="findings", display_name="问题明细", method="build_findings", group_outputs=True),
-        Output(name="report", display_name="检查报告", method="build_report", group_outputs=True),
+        Output(name="table_out", display_name="原始表格", method="pass_table", group_outputs=False),
+        Output(name="findings", display_name="问题明细", method="build_findings", group_outputs=False),
+        Output(name="report", display_name="检查报告", method="build_report", group_outputs=False),
     ]
 
 

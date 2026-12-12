@@ -12,7 +12,11 @@ vendor runtime distribution.
 
 ## DeepSeek Harness
 
-StudyUI's chat presentation adapts interaction patterns and component styling from DeepSeek Harness, including compact tool rows, per-turn token usage, composer statistics, context occupancy, and stable incremental conversation rendering.
+StudyUI uses the pinned DeepSeek Harness WebUI distribution and Cordis plugin
+host for chat rendering, workspace navigation, and browser controls. The active
+profile replaces its Agent execution services with native ZCode adapters. The
+installer applies version-checked changes to asynchronous UI controllers and
+exports the terminal renderer; those changes are in `scripts/patch_webui_async.mjs`.
 
 - Project: [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness)
 - License: MIT
@@ -39,6 +43,18 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## ZCode execution kernel
+
+StudyUI builds and imports the native execution core from ZCode. It does not
+bundle or launch the ZCode desktop client, Web client, TUI, or CLI entry point.
+StudyUI's WebUI adapters and deployment scripts are maintained in this repository.
+
+- Project: [zai-org/ZCode](https://github.com/zai-org/ZCode)
+- License: Apache License 2.0
+- Pinned source: `82a618d43999f50b22115cfba5d602ec2c6b9e8b`
+- Build entry: `scripts/build_zcode_kernel.mjs`
+- The runtime build retains the upstream `LICENSE` and stages upstream third-party notices.
 
 ## MatOS tool catalog
 

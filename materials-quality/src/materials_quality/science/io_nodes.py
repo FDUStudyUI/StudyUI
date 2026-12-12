@@ -422,7 +422,18 @@ def table_import(table=None, *, config=None, data=None, tables=None):
     config = dict(config or {})
     from materials_quality.common import json_value
 
-    path = read_path(config, data)
+    embedded = str(config.get("embedded") or "").strip()
+    if embedded:
+        import base64
+        import tempfile
+
+        payload = json.loads(base64.b64decode(embedded))
+        records = payload.get("records") or (payload.get("data") or {}).get("records") or []
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, newline="") as handle:
+            pd.DataFrame(records).to_csv(handle.name, index=False)
+        path = Path(handle.name)
+    else:
+        path = read_path(config, data)
     metadata = {
         "file_path": str(path),
         "range": config.get("range"),
@@ -453,6 +464,12 @@ def table_import(table=None, *, config=None, data=None, tables=None):
         )
     frame, schema, header_diagnostics = _headers(_rectangle(frame, config.get("range")), config)
     warnings = []
+    configured_warnings = config.get("warnings")
+    if configured_warnings:
+        extra = (
+            json.loads(configured_warnings) if isinstance(configured_warnings, str) else configured_warnings
+        )
+        warnings = [*extra, *warnings]
     if header_diagnostics.get("renamed_columns"):
         warnings.append(
             f"导入器为 {len(header_diagnostics['renamed_columns'])} 个空白或重复表头生成了唯一列名；"
@@ -1082,11 +1099,11 @@ CATALOG = [
         "default_config": defaults,
     }
     for key, title, defaults in [
-        ("table_import", "表格文件导入", {"path": "", "header": 0, "delimiter": "auto"}),
-        ("text_import", "文本文件导入", {"path": "", "method": "lines"}),
-        ("pdf_import", "PDF 文件导入", {"path": "", "dpi": 150}),
-        ("image_import", "图片文件导入", {"path": ""}),
-        ("instrument_import", "仪器文件导入", {"path": "", "mode": "read"}),
-        ("database_import", "数据库接入", {"method": "sqlite", "path": "", "query": "SELECT * FROM samples"}),
+        ("table_import", "表格导入", {"path": "", "header": 0, "delimiter": "auto"}),
+        ("text_import", "文本导入", {"path": "", "method": "lines"}),
+        ("pdf_import", "PDF 导入", {"path": "", "dpi": 150}),
+        ("image_import", "图片导入", {"path": ""}),
+        ("instrument_import", "仪器导入", {"path": "", "mode": "read"}),
+        ("database_import", "数据库", {"method": "sqlite", "path": "", "query": "SELECT * FROM samples"}),
     ]
 ]

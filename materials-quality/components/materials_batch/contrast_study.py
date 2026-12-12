@@ -16,7 +16,7 @@ from materials_quality.science.table_contract import contract_identity, read_con
 
 
 class ContrastStudy(Component):
-    display_name = "材料批量·实验组对照研究"
+    display_name = "对照研究"
     description = "先按实验单位平均技术重复，再输出描述统计、总体检验、两两比较、效应量及 Holm/FDR。"
     name = "ContrastStudy"
     icon = "ChartColumnIncreasing"
@@ -62,7 +62,7 @@ class ContrastStudy(Component):
         ]
     )
     outputs = [
-        Output(name=n, display_name=d, method=m, group_outputs=True, cache=False)
+        Output(name=n, display_name=d, method=m, group_outputs=False, cache=False)
         for n, d, m in [
             ("features", "两两检验与效应量", "build_features"),
             ("descriptives", "各组实验单位描述统计", "build_descriptives"),

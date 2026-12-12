@@ -25,9 +25,9 @@ def test_tool_surface_is_compact_and_named():
 
 def test_science_catalog_surface():
     result = mcp_server._list_science_operations({})
-    assert result["count"] == 48
+    assert result["count"] == 49
     described = mcp_server._describe_science_operation({"operation": "stats.distribution"})
-    assert described["definition"]["title"] == "分布检查"
+    assert described["definition"]["title"] == "分布"
     assert described["definition"]["form_fields"]
 
 
@@ -61,6 +61,7 @@ def test_task_status_summarizes_large_results_without_mutating_full_result(monke
 
     job = {
         "id": "job",
+        "session_id": "ses_status",
         "status": "completed",
         "result": {
             "run_id": "run1",
@@ -68,6 +69,7 @@ def test_task_status_summarizes_large_results_without_mutating_full_result(monke
             "outputs": [{"node_id": "n1", "outputs": {"table": {"rows": list(range(10000))}}}],
         },
     }
+    monkeypatch.setenv("STUDYUI_KERNEL_SESSION_ID", "ses_status")
     monkeypatch.setattr(mcp_server, "_workflow_queue", lambda: SimpleNamespace(get=lambda _: job))
     brief = mcp_server._task_status({"task_id": "job"})
     full = mcp_server._task_status({"task_id": "job", "include_full_result": True})
@@ -78,7 +80,7 @@ def test_task_status_summarizes_large_results_without_mutating_full_result(monke
     assert len(full["result"]["outputs"][0]["outputs"]["table"]["rows"]) == 10000
 
 
-def test_get_workflow_defaults_to_existing_summary_and_can_return_definition(monkeypatch):
+def test_get_workflow_keeps_topology_but_never_embedded_component_source(monkeypatch):
     from types import SimpleNamespace
 
     flow = {
@@ -107,7 +109,9 @@ def test_get_workflow_defaults_to_existing_summary_and_can_return_definition(mon
     assert brief["workflow"]["nodes"][0]["config"]["column"] == "strain"
     assert not brief["definition_included"]
     assert len(json.dumps(brief)) < 2000
-    assert full["workflow"] == flow and full["definition_included"]
+    assert full["workflow"] == brief["workflow"] and not full["definition_included"]
+    assert "x" * 100 not in json.dumps(full)
+    assert len(json.dumps(full)) < 2500
 
 
 def test_demo_datasets_are_listed():
@@ -122,12 +126,68 @@ def test_demo_datasets_are_listed():
     }
 
 
-def test_load_demo_dataset_copies_into_workspace(tmp_path):
+def test_load_demo_dataset_copies_into_workspace(tmp_path, monkeypatch):
+    from materials_quality.agent.kernel_gateway import KernelGateway
+
+    monkeypatch.setenv("STUDYUI_KERNEL_SESSION_ID", "ses_demo")
+    monkeypatch.setattr(
+        KernelGateway,
+        "get_context",
+        lambda self, sid: {
+            "session_id": sid,
+            "project_id": "project",
+            "cwd": str(tmp_path),
+        },
+    )
+    authorizations = []
+    monkeypatch.setattr(
+        KernelGateway, "authorize", lambda self, **kw: authorizations.append(kw) or {"decision": "allow"}
+    )
     result = mcp_server._load_demo_dataset({"dataset_id": "ti64_tensile", "directory": str(tmp_path)})
     path = Path(result["path"])
     assert path.is_file()
     assert path.parent == tmp_path
     assert path.read_bytes()
+    assert len(authorizations) == 1
+    assert authorizations[0]["action"] == "file.write"
+    assert authorizations[0]["resource"]["path"] == str(path)
+
+
+def test_mcp_annotations_match_tool_side_effects():
+    tools = {tool.name: tool for tool in mcp_server.TOOLS}
+    for name, tool in tools.items():
+        assert tool.annotations is not None
+        assert tool.annotations.readOnlyHint == (name in mcp_server.READ_ONLY_TOOLS)
+    for name in (
+        "build_material_workflow",
+        "edit_workflow",
+        "load_demo_dataset",
+        "run_workflow",
+        "run_science_operation",
+    ):
+        assert tools[name].annotations.readOnlyHint is False
+    assert tools["edit_workflow"].annotations.destructiveHint
+    assert not tools["list_material_tasks"].annotations.openWorldHint
+    assert tools["run_matos_tool"].annotations.openWorldHint
+
+
+def test_denied_demo_copy_leaves_workspace_untouched(tmp_path, monkeypatch):
+    from materials_quality.agent.kernel_gateway import KernelGateway
+
+    monkeypatch.setenv("STUDYUI_KERNEL_SESSION_ID", "ses_demo")
+    monkeypatch.setattr(
+        KernelGateway,
+        "get_context",
+        lambda self, sid: {
+            "session_id": sid,
+            "project_id": "project",
+            "cwd": str(tmp_path),
+        },
+    )
+    monkeypatch.setattr(KernelGateway, "authorize", lambda self, **kw: {"decision": "deny"})
+    with pytest.raises(PermissionError):
+        mcp_server._load_demo_dataset({"dataset_id": "ti64_tensile", "directory": str(tmp_path / "new")})
+    assert list(tmp_path.iterdir()) == []
 
 
 def _read_json_line(lines: queue.Queue, msg_id: int, timeout: float = 60) -> tuple[dict, list[str]]:
@@ -144,9 +204,16 @@ def _read_json_line(lines: queue.Queue, msg_id: int, timeout: float = 60) -> tup
 
 def test_copy_workflow_creates_an_independent_flow(tmp_path, monkeypatch):
     from materials_quality.agent.workflow_files import WorkflowFileStore
+    from materials_quality.agent.workspace_catalog import session_project
 
-    monkeypatch.setenv("STUDYUI_WORKFLOWS_DIR", str(tmp_path))
-    store = WorkflowFileStore(tmp_path)
+    root = tmp_path / "workflows"
+    monkeypatch.setenv("STUDYUI_WORKFLOWS_DIR", str(root))
+    monkeypatch.setenv("STUDYUI_KERNEL_SESSION_ID", "ses_copy")
+    monkeypatch.setattr(
+        "materials_quality.agent.kernel_gateway.KernelGateway.get_context",
+        lambda self, sid: {"session_id": sid, "project_id": "workspace-copy", "cwd": str(tmp_path)},
+    )
+    store = WorkflowFileStore(root)
     template = {
         "id": "11111111-1111-1111-1111-111111111111",
         "name": "模板",
@@ -163,6 +230,8 @@ def test_copy_workflow_creates_an_independent_flow(tmp_path, monkeypatch):
     assert result["name"] == "副本"
     copied, _ = store.read(result["flow_id"])
     assert copied["data"] == template["data"]
+    assert copied["folder_id"] == session_project(root, "ses_copy")["id"]
+    assert store.read(template["id"])[0] == template
 
 
 def test_stdio_transport_keeps_stdout_as_json(tmp_path):
@@ -238,7 +307,10 @@ def test_stdio_transport_keeps_stdout_as_json(tmp_path):
 
 
 def test_mcp_workflow_reuses_cooperative_queue(monkeypatch):
-    from materials_quality.agent.tasks import checkpoint
+    from types import SimpleNamespace
+
+    from materials_quality.agent.execution_control import checkpoint
+    from materials_quality.agent.materials_service import MaterialsService
 
     started, release = threading.Event(), threading.Event()
     later_steps = []
@@ -250,32 +322,117 @@ def test_mcp_workflow_reuses_cooperative_queue(monkeypatch):
         later_steps.append("must not run")
 
     monkeypatch.setattr(mcp_server, "_WORKFLOW_QUEUE", None)
+    monkeypatch.setenv("STUDYUI_KERNEL_SESSION_ID", "ses_queue")
+    monkeypatch.setattr(mcp_server, "_workflow_client", lambda *args: None)
+    monkeypatch.setattr(
+        MaterialsService, "prepare_run", lambda *args, **kw: SimpleNamespace(session_id=kw["session_id"])
+    )
+    monkeypatch.setattr(MaterialsService, "authorize", lambda *args, **kw: {"decision": "allow"})
     monkeypatch.setattr(mcp_server, "_run_workflow_sync", run)
     task = mcp_server._run_workflow({"flow_id": "test-flow"})
     assert started.wait(5)
-    assert mcp_server._cancel_task(task)["status"] == "cancelled"
+    assert mcp_server._cancel_task(task)["status"] == "cancelling"
+    assert mcp_server._task_status(task)["finished_at"] is None
     release.set()
     mcp_server._workflow_queue()._queue.join()
+    assert mcp_server._task_status(task)["status"] == "cancelled"
     assert later_steps == []
     assert mcp_server._task_status(task)["result"] is None
 
 
-def test_mcp_workflow_respects_project_read_only(tmp_path, monkeypatch):
+def test_mcp_workflow_authorizes_before_queue_and_binds_status_to_session(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from materials_quality.agent.permissions import PermissionStore
+    from materials_quality.agent.kernel_gateway import KernelGateway
+    from materials_quality.agent.materials_service import PreparedMaterialRun
 
-    settings = tmp_path / "studyui-settings.json"
-    settings.write_text(json.dumps({"default_preset": "read_only"}), encoding="utf-8")
-    assert PermissionStore(settings).get_preset("project") == "read_only"
-    monkeypatch.setenv("STUDYUI_RUNTIME_ROOT", str(tmp_path))
+    flow = {"id": "flow", "folder_id": "project", "data": {"nodes": [], "edges": []}}
+    requests, queued = [], []
+    monkeypatch.setenv("STUDYUI_KERNEL_SESSION_ID", "ses_queue")
+    monkeypatch.setattr(
+        KernelGateway,
+        "get_context",
+        lambda self, sid: {
+            "session_id": sid,
+            "project_id": "project",
+            "cwd": str(tmp_path),
+        },
+    )
+
+    def authorize(self, **request):
+        assert not queued
+        requests.append(request)
+        return {"decision": "allow"}
+
+    monkeypatch.setattr(KernelGateway, "authorize", authorize)
+    monkeypatch.setattr(
+        mcp_server, "_workflow_client", lambda *args: SimpleNamespace(get_flow=lambda _: flow)
+    )
+    job = {"id": "job", "flow_id": "flow", "status": "queued", "session_id": "ses_queue"}
+    monkeypatch.setattr(
+        mcp_server,
+        "_workflow_queue",
+        lambda: SimpleNamespace(
+            submit=lambda fid, **kw: queued.append(kw) or job,
+            get=lambda _: job,
+        ),
+    )
+    result = mcp_server._run_workflow({"flow_id": "flow"})
+    assert result["session_id"] == "ses_queue"
+    assert len(requests) == 1 and requests[0]["action"] == "workflow.run"
+    assert queued[0]["run_options"]["session_id"] == "ses_queue"
+    assert isinstance(queued[0]["run_options"]["_prepared_run"], PreparedMaterialRun)
+    assert mcp_server._task_status({"task_id": "job"})["session_id"] == "ses_queue"
+    monkeypatch.setenv("STUDYUI_KERNEL_SESSION_ID", "ses_other")
+    with pytest.raises(PermissionError, match="another session"):
+        mcp_server._task_status({"task_id": "job"})
+
+
+def test_mcp_workflow_respects_kernel_authorization(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from materials_quality.agent.kernel_gateway import KernelGateway
+
+    monkeypatch.setenv("STUDYUI_KERNEL_SESSION_ID", "ses_test")
+    monkeypatch.setattr(
+        KernelGateway,
+        "get_context",
+        lambda self, sid: {"session_id": sid, "project_id": "project", "cwd": str(tmp_path)},
+    )
+    monkeypatch.setattr(
+        KernelGateway, "authorize", lambda self, **kw: {"decision": "deny", "reason": "kernel denied"}
+    )
     monkeypatch.setattr(
         mcp_server,
         "_workflow_client",
         lambda *a: SimpleNamespace(
-            get_flow=lambda fid: {"folder_id": "project"},
-            run_flow=lambda *a, **kw: pytest.fail("read-only flow must not execute"),
+            get_flow=lambda fid: {"folder_id": "project", "id": fid, "data": {"nodes": [], "edges": []}},
+            run_flow=lambda *a, **kw: pytest.fail("unauthorized flow must not execute"),
         ),
     )
-    with pytest.raises(mcp_server.StudyUIToolError, match="只读"):
-        mcp_server._run_workflow_sync({"flow_id": "read-only-flow"})
+    with pytest.raises(PermissionError, match="kernel denied"):
+        mcp_server._run_workflow_sync({"flow_id": "test-flow"})
+
+
+def test_mcp_session_binding_cannot_be_overridden(monkeypatch):
+    monkeypatch.setenv("STUDYUI_KERNEL_SESSION_ID", "ses_bound")
+    with pytest.raises(mcp_server.StudyUIToolError, match="does not match"):
+        mcp_server._kernel_session({"session_id": "ses_other"})
+
+
+def test_mcp_authorization_blocks_handler_before_side_effect(monkeypatch, tmp_path):
+    from materials_quality.agent.kernel_gateway import ApprovalRequired, KernelGateway
+
+    monkeypatch.setenv("STUDYUI_KERNEL_SESSION_ID", "ses_test")
+    monkeypatch.setattr(
+        KernelGateway,
+        "get_context",
+        lambda self, sid: {"session_id": sid, "project_id": "project", "cwd": str(tmp_path)},
+    )
+    monkeypatch.setattr(
+        KernelGateway,
+        "authorize",
+        lambda self, **kw: {"decision": "approval_required", "approval_id": "permit_mcp"},
+    )
+    with pytest.raises(ApprovalRequired):
+        mcp_server._authorized_call("run_science_operation", lambda _: pytest.fail("not authorized"), {})

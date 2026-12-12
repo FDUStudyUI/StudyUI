@@ -13,7 +13,7 @@ from materials_quality.quality_ui import QualityFormMixin, form_inputs, legacy_i
 
 
 class MaterialMissingCheck(QualityFormMixin, Component):
-    display_name = "材料数据·缺失检查"
+    display_name = "缺失检查"
     description = "统计缺失数量、比例、位置、分组及模式；不填补数据。"
     icon = "ScanSearch"
     name = "MaterialMissingCheck"

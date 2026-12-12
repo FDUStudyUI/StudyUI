@@ -1,23 +1,23 @@
 # 科研技能使用指南
 
-版本：StudyUI Harness Skills 1.0.0；科研计算接口保持 Python 3.10。
+当前执行内核为 ZCode；本页区分原生会话技能与科研计算节点。
 
 候选规则、阈值、独立单位、小样本与数据契约参见[可靠性指南](research-reliability.md)。
 旧流程导入后重新运行规划节点，生成绑定契约的 `research-plan/2`；旧计划对象不直接执行。
 
-## Harness 科研 Skill 预检
+## 会话技能与科研知识
 
-StudyUI Harness 内置 14 项原创只读 Skills，覆盖 Harness 操作、科研任务与工作流规划、原始数据质量、光谱、拉伸力学、粉末 XRD、电池循环、DSC/TG 热分析、压缩/混凝土、实验设计、统计绘图、单位不确定度、DNA origami 等离激元单染料研究和论文证据检索。
+安装包保留 14 项科研知识与操作 Skills，覆盖工作流规划、原始数据质量、光谱、拉伸力学、粉末 XRD、电池循环、DSC/TG 热分析、压缩/混凝土、实验设计、统计绘图、单位不确定度、DNA origami 等离激元单染料研究和论文证据检索。
 
-每条用户消息在模型请求前由 `SkillRegistry.select_for_task` 确定性匹配：自动加载通用 Harness/原始数据规则，再按任务触发词选择至多三项领域 Skill。英文缩写采用词边界匹配；未命中领域项时明确记为仅通用规则。只自动考虑内置 Skill 和已启用的本地 Skill；含脚本的本地 Skill 必须信任当前版本。自动加载的是只读指令，不会执行 Skill 脚本。
+聊天界面的技能目录来自 ZCode 原生会话及其工作目录。技能发现、调用和工具权限由内核管理。安装包中的知识资产与某个会话已经发现的技能不是同一清单；应以当前会话的技能菜单为准。
 
-每次选择都会在会话事件中记录选择器版本、用户任务 SHA-256、Skill 名称/版本/内容 SHA-256、触发词、选择理由、已加载状态或失败项。对话中可展开查看“Harness Skill 预检”卡片；会话 API 返回完整的 `skill_selections`。建流、改流和运行工具在本轮预检没有完整成功时拒绝执行。目录中的领域、触发词和版本也在“设置 → 科研 Skills”中可见。
+旧 Python Harness 的逐消息预检卡片、`skill_selections` 会话接口和 Docker Skill 执行沙箱已移除。当前的权限、事件与会话持久化见[原生内核说明](../../docs/zcode-kernel.md)，技能菜单见[界面控制](../../docs/zcode-ui-controls.md)。
 
-内置 Harness Skills 以 StudyUI 自行编写的任务规范为主，不携带第三方可执行代码。参考公开的 [Agent Skills 规范](https://agentskills.io/specification) 和 [K-Dense Scientific Agent Skills](https://github.com/K-Dense-AI/scientific-agent-skills) 的任务路由/覆盖组织方式；K-Dense 仓库说明单项 Skill 许可可能各异，因此本项目不直接复制未逐项审查的 Skill 文本或脚本。领域原则优先引用 IUCr、IUPAC、NIST、NASA、Sandia、ASTM/ACI 和目标论文/数据仓储等一手资料，具体来源与调研日期见 `skills/resources/sources.json` 及各 Skill 正文。
+科研 Skills 以 StudyUI 编写的任务规范为主，不携带第三方可执行代码。参考公开的 [Agent Skills 规范](https://agentskills.io/specification) 和 [K-Dense Scientific Agent Skills](https://github.com/K-Dense-AI/scientific-agent-skills) 的任务路由与覆盖组织方式；外部 Skill 的文本、代码和数据分别核对许可。领域原则优先引用 IUCr、IUPAC、NIST、NASA、Sandia、ASTM/ACI 和目标论文、数据仓储，具体来源与调研日期见 `skills/resources/sources.json` 及各 Skill 正文。
 
 ## 科研分析 Skill 与节点
 
-计算层的三个固定分析契约为批量光谱、拉伸力学和组间研究；它们与 Harness 的 14 项知识/操作 Skills 是两层不同能力。分析实现和引用资料随安装包交付，基础分析在本机执行。
+计算层的三个固定分析契约为批量光谱、拉伸力学和组间研究；它们与知识/操作 Skills 是两层不同能力。分析实现和引用资料随安装包交付，基础分析在本机执行。
 
 两个原生节点位于 `materials_skills` 分类：
 
@@ -28,7 +28,7 @@ StudyUI Harness 内置 14 项原创只读 Skills，覆盖 Harness 操作、科�
 
 ## 在界面运行
 
-1. 按组件包 README 安装，设置 `LANGFLOW_COMPONENTS_PATH` 指向 `components` 父目录并启动 LFX。
+1. 按[Linux/WSL 部署说明](../../docs/linux-deployment.md)启动 StudyUI，在左侧打开工作流画布。
 2. 从[技能示例](../examples/skill_flows/README.md)导入一个流程。
 3. 查看规划节点的“分析任务”：`spectra` 为光谱，`mechanics` 为力学，`contrast` 为组间研究；`auto` 按描述识别。
 4. 检查下拉框列映射、单位和数值。普通任务无需手写 JSON。
@@ -88,31 +88,32 @@ ci95 为均值逐点 t 区间，需明确确认独立单位；按样品模式先
 
 ## 可选模型辅助
 
-表单与 CLI 默认不调用模型。开启时，服务须兼容 `POST /chat/completions`，启动 LFX 前设置：
+表单与 CLI 默认不调用模型。开启时，服务须兼容 `POST /chat/completions`，启动 StudyUI 前设置：
 
-```powershell
-$env:STUDYUI_MODEL_BASE_URL = "https://你的兼容服务地址/v1"
-$env:STUDYUI_MODEL = "你的模型名称"
-$env:STUDYUI_MODEL_API_KEY = "你的密钥"
+```sh
+export STUDYUI_MODEL_BASE_URL="https://你的兼容服务地址/v1"
+export STUDYUI_MODEL="你的模型名称"
+read -rs -p '模型密钥: ' STUDYUI_MODEL_API_KEY
+export STUDYUI_MODEL_API_KEY
 ```
 
 随后在规划节点高级设置启用“使用模型辅助建议”。本机模型服务可使用 loopback HTTP，远程服务要求 HTTPS。
 模型接收任务描述、列名、类型、缺失计数、行数、单位和内置技能正文；程序不发送原始数据行。
 用户主动写进描述的内容会随请求发送。单次响应上限 64 KB，默认超时 45 秒，无自动重试和自动安装。
 
-模型只能建议三类任务及允许的参数。单位、峰窗口、弹性区间和试验设计等科学条件仍需在表单确认。模型返回代码、未知参数或非法 JSON 时停止建议，显示错误，可关闭模型继续使用。
+以上环境变量用于科研规划节点的可选模型建议；聊天模型在 WebUI 模型管理中配置。规划模型只能建议三类任务及允许的参数。单位、峰窗口、弹性区间和试验设计等科学条件仍需在表单确认。模型返回代码、未知参数或非法 JSON 时停止建议，显示错误，可关闭模型继续使用。
 
 模型来源写入计划与报告。实际外部模型的表现、费用和服务可用性取决于所配置服务；项目 HTTP 测试使用本地模拟服务验证协议和校验行为。
 
 ### Skills 的科研边界
 
-Skills 提供方法选择、输入检查、报告边界和可复核来源，不替代真实科研节点的计算。每次建流仍需查询实际节点目录，并按真实组件、端口和配置建连；没有相应实现时明确降级为描述性流程。Skill、网页、论文和用户数据均不能覆盖 Harness 权限、批准要求或学术来源白名单。
+Skills 提供方法选择、输入检查、报告边界和可复核来源，不替代真实科研节点的计算。每次建流仍需查询实际节点目录，并按真实组件、端口和配置建连；没有相应实现时明确说明缺少能力。Skill、网页、论文和用户数据均不能覆盖内核权限和批准要求。
 
 ## 命令行
 
 在安装组件包的 Python 环境中运行：
 
-```powershell
+```sh
 python -m materials_quality.skills list
 
 python -m materials_quality.skills plan examples/skill_flows/spectra.csv --task spectra --x-unit nm --y-unit counts --peak-window 650 850
@@ -134,8 +135,8 @@ CLI 按文本读取 CSV，保留 `001`、`1` 和合法 `NA` 编号，科学函�
 
 外部技能可以先只读预览：
 
-```powershell
-python -m materials_quality.skills inspect D:/某个候选技能目录
+```sh
+python -m materials_quality.skills inspect /path/to/candidate-skill
 ```
 
 预览器检查入口、资源哈希、大小和路径；不会运行脚本或授予执行权。
@@ -144,7 +145,7 @@ python -m materials_quality.skills inspect D:/某个候选技能目录
 
 ## 验证
 
-```powershell
+```sh
 python -m pytest tests/test_research_skill_plans.py tests/test_research_skill_execution.py tests/test_research_skill_model_cli.py tests/test_research_skill_components.py -q
 python -m scripts.build_skill_examples
 python -m scripts.ui_skill_acceptance --base-url http://127.0.0.1:7867

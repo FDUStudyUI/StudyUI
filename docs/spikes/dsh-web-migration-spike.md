@@ -1,5 +1,7 @@
 # DSH Web 迁移 P0 去风险 Spike
 
+本文是 2026-11-26 的历史实验记录。当前部署及内核以 [Linux / WSL 部署](../linux-deployment.md) 和 [ZCode 内核](../zcode-kernel.md) 为准，本文中的 Windows 启动命令不再适用。
+
 - 日期：2026-11-26
 - 目标：在改产品代码前，验证「StudyUI 前端切换为 DSH Web」的四个硬假设
 - 环境：Windows 11 / `@deepseek-ai/dsh` **0.2.2-rc.5** / Node **24.22.1** / Python `mcp` **1.30.0** / Playwright Chromium

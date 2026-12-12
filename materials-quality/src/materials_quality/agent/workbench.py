@@ -34,11 +34,10 @@ if __package__ is None or __package__ == "":
 import contextlib
 
 from .file_workflow_client import FileWorkflowClient
-from .permissions import PermissionStore
-from .store import validate_workspace_catalog
 from .workflow_api import create_workflow_router
 from .workflow_files import WorkflowFileStore
 from .workflow_host import create_file_execution_router
+from .workspace_catalog import validate_workspace_catalog
 
 
 def _batch_spectrum_form_class():
@@ -56,11 +55,39 @@ def _batch_spectrum_form_class():
     return module.BatchSpectrumAnalyzer
 
 
-def create_app(root: Path, components: Path, frontend: Path, *, workflow_run_handler=None) -> FastAPI:
+# Replaced by one node with a method selector; kept installed so saved flows load.
+LEGACY_PALETTE_TYPES = {
+    "ScienceStatsGrouped",
+    "ScienceStatsDistribution",
+    "ScienceStatsCorrelation",
+    "ScienceStatsSignificance",
+    "ScienceStatsMultiple",
+    "ScienceStatsRegression",
+    "ScienceStatsPredict",
+    "ScienceStatsEvaluate",
+}
+
+CATEGORY_LABELS = {
+    "materials_analysis": "分析",
+    "materials_batch": "批量",
+    "materials_extraction": "提取",
+    "materials_literature": "文献",
+    "materials_preprocessing": "预处理",
+    "materials_quality": "质量",
+    "materials_skills": "技能",
+    "materials_sources": "数据源",
+    "materials_statistics": "统计",
+    "materials_visualization": "可视化",
+}
+
+
+def create_app(
+    root: Path, components: Path, frontend: Path, *, workflow_run_handler=None, permission_store=None
+) -> FastAPI:
     root, components, frontend = root.resolve(), components.resolve(), frontend.resolve()
     store = WorkflowFileStore(root)
     client = FileWorkflowClient(root, components)
-    permissions = PermissionStore(components.parent / "studyui-settings.json")
+    permissions = permission_store
 
     # The first canvas open pays the LFX component-catalog build; warm it while
     # the sidecar is starting so opening a workflow is not an 8-second blank.
@@ -183,7 +210,12 @@ def create_app(root: Path, components: Path, frontend: Path, *, workflow_run_han
         # LFX remains the graph/runtime engine; its stock node library is not exposed.
         from .node_layout import compact_component_catalog
 
-        return compact_component_catalog(client.component_catalog())
+        labeled = {}
+        for group_name, group in compact_component_catalog(client.component_catalog()).items():
+            kept = {name: component for name, component in group.items() if name not in LEGACY_PALETTE_TYPES}
+            if kept:
+                labeled[CATEGORY_LABELS.get(group_name, group_name)] = kept
+        return labeled
 
     @app.get("/api/v1/projects/")
     async def projects():
@@ -378,16 +410,28 @@ def create_app(root: Path, components: Path, frontend: Path, *, workflow_run_han
 
     @app.post("/api/v1/files/upload/{flow_id}", status_code=201)
     async def upload_flow_file(flow_id: uuid.UUID, request: Request):
+        from .http_execution import run_with_browser_lifetime
+
+        form = await request.form()
         try:
-            flow, _ = store.read(str(flow_id))
+            flow, revision = store.read(str(flow_id))
         except FileNotFoundError:
             raise HTTPException(404, "Workflow not found") from None
-        decision = permissions.authorize(
-            project_id=flow.get("folder_id"), action="workflow.edit", task_authorized=True
+        decision = (
+            await run_with_browser_lifetime(
+                request,
+                permissions.authorize,
+                project_id=flow.get("folder_id"),
+                action="workflow.edit",
+                task_authorized=True,
+            )
+            if permissions
+            else {"allowed": True}
         )
         if not decision["allowed"]:
             raise HTTPException(403, decision.get("reason") or "当前权限档位不允许上传项目文件。")
-        form = await request.form()
+        if store.read(str(flow_id))[1] != revision:
+            raise HTTPException(409, "Workflow was changed by another editor")
         uploaded = form.get("file")
         if uploaded is None or not getattr(uploaded, "filename", None):
             raise HTTPException(422, "File required")
@@ -415,10 +459,8 @@ def create_app(root: Path, components: Path, frontend: Path, *, workflow_run_han
     app.include_router(
         create_workflow_router(
             store,
-            # The browser canvas is the human surface: explicit user actions
-            # (create/edit/copy) are not agent tool calls and must not be
-            # blocked by the agent's per_action/read_only preset.
-            permission_store=None,
+            # Canvas mutations share native permission decisions with the chat.
+            permission_store=permissions,
             component_catalog=client.component_catalog,
             run_handler=workflow_run_handler,
         )

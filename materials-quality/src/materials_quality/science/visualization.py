@@ -466,7 +466,10 @@ def spectra(table=None, *, config=None, data=None, tables=None):
             ha="center",
             arrowprops={"arrowstyle": "-", "lw": 0.6},
         )
-    labels = {"x": _label(x, c), "y": c.get("y_label", "Intensity")}
+    labels = {
+        "x": _label(x, c),
+        "y": c.get("y_label") or (_label(columns[0], c) if len(columns) == 1 else "Intensity"),
+    }
     ax.set(xlabel=labels["x"], ylabel=labels["y"], title=str(c.get("title", "Spectrum / diffraction")))
     legend(ax)
     return _finish(
@@ -886,17 +889,17 @@ def export_report(table=None, *, config=None, data=None, tables=None):
 
 
 _ENTRIES = [
-    ("viz.performance", "性能对比图", "performance", {"method": "scatter", "x": "x", "y": "y"}),
-    ("viz.spectra", "光谱或衍射图", "spectra", {"method": "overlay", "x": "x", "columns": ["intensity"]}),
+    ("viz.performance", "性能图", "performance", {"method": "scatter", "x": "x", "y": "y"}),
+    ("viz.spectra", "光谱图", "spectra", {"method": "overlay", "x": "x", "columns": ["intensity"]}),
     (
         "viz.mechanics",
-        "应力—应变图",
+        "应力图",
         "mechanics",
         {"method": "overlay", "x": "strain", "y": "stress", "sample": "sample_id"},
     ),
-    ("viz.statistics", "统计图表", "statistics_plot", {"method": "histogram", "column": "value"}),
-    ("export.table", "结果表导出", "export_table", {"format": "csv"}),
-    ("export.report", "分析报告生成", "export_report", {"format": "html"}),
+    ("viz.statistics", "统计图", "statistics_plot", {"method": "histogram", "column": "value"}),
+    ("export.table", "表格导出", "export_table", {"format": "csv"}),
+    ("export.report", "报告", "export_report", {"format": "html"}),
 ]
 CATALOG = [
     {

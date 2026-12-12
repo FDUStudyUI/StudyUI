@@ -13,7 +13,7 @@ from materials_quality.quality_ui import QualityFormMixin, form_inputs, legacy_i
 
 
 class MaterialOutlierCheck(QualityFormMixin, Component):
-    display_name = "材料数据·异常值标记"
+    display_name = "异常值"
     description = "按明确范围、IQR或MAD标记可疑值；统计离群不等于实验错误。"
     icon = "ChartScatter"
     name = "MaterialOutlierCheck"

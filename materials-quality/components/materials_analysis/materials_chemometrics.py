@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceMaterialsChemometrics(ScienceFormMixin, Component):
-    display_name = "材料科学·PCA/PLS 化学计量学"
-    description = "可追溯的PCA/PLS 化学计量学；具体方法与前提见随仓库提供的手册。"
+    display_name = "PCA/PLS"
+    description = "可追溯的PCA/PLS；具体方法与前提见随仓库提供的手册。"
     name = "ScienceMaterialsChemometrics"
     icon = "ChartScatter"
     ui_contract_version = 2
