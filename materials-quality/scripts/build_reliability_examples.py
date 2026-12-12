@@ -1,7 +1,6 @@
 """Portable synthetic lessons for candidate rules, independent units and failures."""
 
 import argparse
-import base64
 import json
 from pathlib import Path
 
@@ -92,8 +91,12 @@ def build_examples(destination=None):
     output = {}
     for case, frame in fixtures().items():
         records = frame.to_dict("records")
+        data_dir = ROOT / "examples" / "science" / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        csv_path = data_dir / f"reliability-{case}.csv"
+        pd.DataFrame(records).to_csv(csv_path, index=False)
         source = _id(component_class("io.table_import")(), case).set(
-            cfg_embedded=base64.b64encode(json.dumps({"records": records}).encode()).decode()
+            cfg_path=csv_path.relative_to(ROOT).as_posix()
         )
         planner = _id(ResearchSkillPlanner(), case).set(
             input_table=source.build_table, data_kind="synthetic", **settings[case]

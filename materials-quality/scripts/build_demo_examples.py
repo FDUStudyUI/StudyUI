@@ -9,6 +9,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pandas as pd
+
 from components.materials_batch.batch_spectrum_analyzer import BatchSpectrumAnalyzer
 from components.materials_batch.contrast_study import ContrastStudy
 from materials_quality.demos.catalog import ROOT, list_datasets, read_demo_bytes
@@ -45,10 +47,14 @@ def _build(info):
             },
         },
     }
+    data_dir = ROOT / "examples" / "science" / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = data_dir / f"demo-{case}.csv"
+    pd.DataFrame(bundle.get("records") or []).to_csv(csv_path, index=False)
     source = _science(
         "io.table_import",
         case + "-source",
-        cfg_embedded=base64.b64encode(json.dumps(bundle, ensure_ascii=False).encode()).decode(),
+        cfg_path=csv_path.relative_to(ROOT).as_posix(),
     )
     config = {"path": "@asset:" + info["filename"]}
     if case == "zirconia_xrd":

@@ -1,7 +1,6 @@
 """Portable form-based lessons for specimen joins, calibration and new analyses."""
 
 import argparse
-import base64
 import json
 from pathlib import Path
 
@@ -18,8 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _source(suffix, frame):
-    records = json.dumps({"records": frame.to_dict("records")}, allow_nan=False)
-    return _science("io.table_import", suffix, cfg_embedded=base64.b64encode(records.encode()).decode())
+    data_dir = ROOT / "examples" / "science" / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = data_dir / f"expansion-{suffix}.csv"
+    pd.DataFrame(frame.to_dict("records")).to_csv(csv_path, index=False)
+    return _science("io.table_import", suffix, cfg_path=csv_path.relative_to(ROOT).as_posix())
 
 
 def _calibration(suffix, source, **settings):

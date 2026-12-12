@@ -52,6 +52,9 @@ def numeric_matrix(table, columns):
     return values
 
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
 def read_path(config, data=None):
     config = config or {}
     path = config.get("path") or config.get("file_path")
@@ -59,7 +62,14 @@ def read_path(config, data=None):
         path = data.get("file_path")
     if not isinstance(path, (str, Path)) or not str(path).strip():
         raise ValueError("provide config.path or an upstream file_path")
-    resolved = Path(path).expanduser().resolve()
+    raw = Path(path).expanduser()
+    if raw.is_absolute():
+        resolved = raw.resolve()
+    else:
+        resolved = (REPO_ROOT / raw).resolve()
+        root = REPO_ROOT.resolve()
+        if resolved != root and root not in resolved.parents:
+            raise ValueError("relative input path must stay inside the repository")
     if not resolved.is_file():
         raise ValueError(f"input file does not exist: {resolved}")
     return resolved

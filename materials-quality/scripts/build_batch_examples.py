@@ -1,7 +1,6 @@
 """Build portable form-only batch examples and a twenty-file upload template."""
 
 import argparse
-import base64
 import json
 from pathlib import Path
 
@@ -48,8 +47,13 @@ def build_examples(destination=None):
         frame.to_csv(fixtures / f"specimen-{i + 1:02}.csv", index=False)
         frames.append(frame)
     records = pd.concat(frames, ignore_index=True).to_dict("records")
-    encoded = base64.b64encode(json.dumps({"records": records}).encode()).decode()
-    fixture = _id(component_class("io.table_import")(), "twenty").set(cfg_embedded=encoded)
+    data_dir = ROOT / "examples" / "science" / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = data_dir / "batch-twenty-specimens.csv"
+    pd.DataFrame(records).to_csv(csv_path, index=False)
+    fixture = _id(component_class("io.table_import")(), "twenty").set(
+        cfg_path=csv_path.relative_to(ROOT).as_posix()
+    )
     source = _id(MaterialBatchInput(), "twenty").set(
         source_mode="grouped", input_table=fixture.build_table, sample_column="specimen"
     )

@@ -39,8 +39,13 @@ class Flow:
                 "base64": base64.b64encode(raw).decode("ascii"),
                 "sha256": hashlib.sha256(raw).hexdigest(),
             }
-        packed = base64.b64encode(encoded(bundle).encode("utf-8")).decode("ascii")
-        self.source = component_class("io.table_import")().set(cfg_embedded=packed)
+        data_dir = ROOT / "examples" / "science" / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        csv_path = data_dir / f"science-{slug}.csv"
+        pd.DataFrame(bundle["records"]).to_csv(csv_path, index=False)
+        self.source = component_class("io.table_import")().set(
+            cfg_path=csv_path.relative_to(ROOT).as_posix()
+        )
         self.source.set_id(f"ScienceIoTableImport-{slug}")
         self.nodes = {}
         self.depth = {self.source.get_id(): 0}
