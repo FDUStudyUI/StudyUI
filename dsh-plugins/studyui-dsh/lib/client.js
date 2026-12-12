@@ -1090,7 +1090,11 @@ window.__ModuleLoader__.load({
                         marginBottom: 8,
                       },
                     },
-                    h('strong', { style: { fontSize: 13 } }, `运行结果：${selectedJob.name || selectedJob.flow_id}`),
+                    h(
+                      'strong',
+                      { style: { fontSize: 13 } },
+                      `运行结果：${selectedJob.name || selectedJob.flow_id}`,
+                    ),
                     h(
                       'button',
                       { type: 'button', style: ghostButton, onClick: () => setDetailJob(null) },
