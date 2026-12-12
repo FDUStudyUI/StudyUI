@@ -14,6 +14,8 @@ Node 为每个 MCP 进程注入 `STUDYUI_KERNEL_SESSION_ID`，并为 Node 与 Py
 
 材料服务只接受 loopback 内核地址。涉及文件、工作流或知识变更时，先查询原生上下文并请求授权。客户端 JSON 的 cwd、权限声明以及 `external_data_approved` 不能替代内核决定。会话与文件的授权测试既覆盖拒绝，也覆盖未决审批不会产生副作用。
 
+人工在画布中创建、编辑、复制、导入、删除和恢复工作流时，不再申请一次 AI 审批；这些请求仍检查项目归属和并发版本，其他会话的项目及过期版本不能被覆盖。文件上传、实际运行和智能体调用材料服务仍沿用各自的原生授权流程。
+
 Python `/api` 与 `/canvas` 由 Node 代理并加内部 bearer。浏览器画布入口为 `/studyui/canvas/flow/{id}?studyui_session_id={session_id}`，代理携带 `X-StudyUI-Session`；工作流仍使用原 UUID JSON 文件和版本冲突检测。启动器等待 Node `/studyui/api/health` 同时返回 `status=ok`、`engine=zcode` 后打开界面。
 
 ## 主要功能

@@ -49,6 +49,20 @@ def test_form_only_mechanics_executes_without_json():
     assert node.build_report().data["data"]["elastic_modulus_MPa"] == pytest.approx(200000)
 
 
+@pytest.mark.parametrize(
+    "operation,parameter,value",
+    [("materials.mechanics", "yield_offset", 0.001), ("viz.spectra", "title", "拉伸复核")],
+)
+def test_compact_controls_preserve_advanced_parameters(operation, parameter, value):
+    node = component_class(operation)()
+    assert "cfg_" + parameter in {item.name for item in node.inputs}
+    node.set(ui_mode="form", **{"cfg_" + parameter: value})
+    assert form_config(node, operation, validate=False)[parameter] == value
+    template = node.to_frontend_node()["data"]["node"]["template"]
+    assert template["cfg_" + parameter]["advanced"]
+    assert template["cfg_" + parameter]["value"] == value
+
+
 def test_form_mode_has_explicit_precedence_and_preserves_false():
     node = component_class("preprocess.filter")().set(
         ui_mode="form",

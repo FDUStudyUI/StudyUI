@@ -501,7 +501,6 @@ def _field_inputs(spec, default_config, controllers=()):
     return [StrInput(**common, value="" if default is None else default)]
 
 
-
 _DEBUG_FIELD_WORDS = (
     "内存",
     "上限",
@@ -536,8 +535,8 @@ _STYLE_FIELD_WORDS = (
 )
 
 
-def _hidden_field(spec: dict) -> bool:
-    """Debug and presentation-only fields never belong on a scientific node."""
+def _advanced_field(spec: dict) -> bool:
+    """Keep tuning controls off the compact card without removing saved inputs."""
     label = str(spec.get("label") or "")
     path = str(spec.get("path") or "").lower()
     return any(word in label or word in path for word in _DEBUG_FIELD_WORDS + _STYLE_FIELD_WORDS)
@@ -618,9 +617,7 @@ def science_inputs(key, default):
         "置信",
     )
     for spec in specs:
-        if _hidden_field(spec):
-            continue
-        if not any(word in str(spec.get("label") or "") for word in core_words):
+        if _advanced_field(spec) or not any(word in str(spec.get("label") or "") for word in core_words):
             spec = {**spec, "advanced": True}
         result.extend(_field_inputs(spec, controller_defaults, controllers))
     result.extend(

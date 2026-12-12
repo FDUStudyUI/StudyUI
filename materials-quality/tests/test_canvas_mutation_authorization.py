@@ -1,4 +1,4 @@
-"""Canvas autosaves and explicit edits share native approval without losing revisions."""
+"""Human canvas edits preserve ownership/revisions; execution uses native approval."""
 
 import json
 import uuid
@@ -12,6 +12,7 @@ def canvas(tmp_path, monkeypatch):
 
     from materials_quality.agent.file_workflow_client import FileWorkflowClient
     from materials_quality.agent.kernel_gateway import KernelGateway
+    from materials_quality.agent.request_authorization import KernelAuthorization
     from materials_quality.agent.server import create_app
 
     monkeypatch.delenv("STUDYUI_KERNEL_SESSION_ID", raising=False)
@@ -35,6 +36,17 @@ def canvas(tmp_path, monkeypatch):
     revision = store.save(flow, create_only=True)
     calls = []
     state = {"decision": "allow"}
+
+    check_project = KernelAuthorization.check_project
+
+    def check(self, project_id):
+        result = check_project(self, project_id)
+        callback = state.pop("during_check", None)
+        if callback:
+            callback()
+        return result
+
+    monkeypatch.setattr(KernelAuthorization, "check_project", check)
 
     def request(self, path, payload, **kwargs):
         calls.append(payload)
@@ -73,7 +85,7 @@ def test_opening_canvas_metadata_autosave_is_noop_and_checks_owner_and_revision(
     "operation", ["create", "edit", "copy", "import", "delete", "bulk_delete", "restore", "upload"]
 )
 @pytest.mark.parametrize("decision", ["allow", "deny"])
-def test_canvas_mutations_wait_once_and_honor_native_decision(canvas, operation, decision):
+def test_human_edits_are_direct_while_uploads_honor_native_decision(canvas, operation, decision):
     client, store, flow, revision, calls, state = canvas
     state["decision"] = decision
     base = "/canvas/api/v1/flows/"
@@ -102,11 +114,15 @@ def test_canvas_mutations_wait_once_and_honor_native_decision(canvas, operation,
         response = client.post(
             "/canvas/api/v1/files/upload/" + flow["id"], files={"file": ("data.csv", "x,y\n1,2\n")}
         )
+    denied = operation == "upload" and decision == "deny"
     assert response.status_code == (
-        403 if decision == "deny" else 201 if operation in {"create", "copy", "import", "upload"} else 200
+        403 if denied else 201 if operation in {"create", "copy", "import", "upload"} else 200
     ), response.text
-    assert len(calls) == 2 and calls[0] == calls[1]
-    if decision == "deny":
+    if operation == "upload":
+        assert len(calls) == 2 and calls[0] == calls[1]
+    else:
+        assert calls == []
+    if denied:
         assert store.list() == before
         assert not list((store.root.parent / "data").rglob("*.csv"))
     elif operation in {"create", "copy", "import"}:
@@ -124,23 +140,57 @@ def test_canvas_mutations_wait_once_and_honor_native_decision(canvas, operation,
         assert Path(response.json()["file_path"]).read_text() == "x,y\n1,2\n"
 
 
-def test_edit_cannot_overwrite_an_update_that_arrived_during_native_approval(canvas):
+def test_edit_cannot_overwrite_an_update_that_arrived_during_ownership_check(canvas):
     client, store, flow, revision, calls, state = canvas
-    state["before_approval"] = lambda: store.save({**flow, "name": "Other editor"})
+    state["during_check"] = lambda: store.save({**flow, "name": "Other editor"})
     response = client.patch(
         "/canvas/api/v1/flows/" + flow["id"], json={"name": "My edit", "version_token": revision}
     )
     assert response.status_code == 409
-    assert len(calls) == 2
+    assert calls == []
     assert store.read(flow["id"])[0]["name"] == "Other editor"
 
 
+@pytest.mark.parametrize(
+    "operation", ["create", "edit", "copy", "import", "delete", "bulk_delete", "restore"]
+)
+def test_direct_human_edits_still_reject_foreign_projects(canvas, operation):
+    client, store, flow, revision, calls, _ = canvas
+    foreign = {**flow, "folder_id": "foreign"}
+    store.save(foreign)
+    before = store.list()
+    base = "/canvas/api/v1/flows/"
+    url = base + flow["id"]
+    if operation == "create":
+        response = client.post(base, json={**foreign, "id": str(uuid.uuid4())})
+    elif operation == "edit":
+        response = client.patch(url, json={"name": "edited"})
+    elif operation == "copy":
+        response = client.post(url + "/copy", json={"name": "copied"})
+    elif operation == "import":
+        response = client.post(
+            base + "upload/",
+            params={"folder_id": "foreign"},
+            files={"file": ("flow.json", json.dumps(foreign))},
+        )
+    elif operation == "delete":
+        response = client.delete(url)
+    elif operation == "bulk_delete":
+        response = client.request("DELETE", base, json=[flow["id"]])
+    else:
+        response = client.post(url + "/restore", json={"revision": revision})
+    assert response.status_code == 403
+    assert store.list() == before
+    assert calls == []
+
+
 @pytest.mark.parametrize("operation", ["delete", "restore", "upload"])
-def test_late_project_or_revision_change_cannot_reuse_pending_canvas_approval(canvas, operation):
+def test_late_project_or_revision_change_cannot_overwrite_canvas_data(canvas, operation):
     client, store, flow, revision, calls, state = canvas
     if operation == "restore":
         store.save({**flow, "name": "Before approval"})
-    state["before_approval"] = lambda: store.save({**flow, "folder_id": "other-project"})
+    hook = "before_approval" if operation == "upload" else "during_check"
+    state[hook] = lambda: store.save({**flow, "folder_id": "other-project"})
     url = "/canvas/api/v1/flows/" + flow["id"]
     if operation == "delete":
         response = client.delete(url)
@@ -151,7 +201,7 @@ def test_late_project_or_revision_change_cannot_reuse_pending_canvas_approval(ca
             "/canvas/api/v1/files/upload/" + flow["id"], files={"file": ("x.csv", "x\n1\n")}
         )
     assert response.status_code == 409
-    assert len(calls) == 2
+    assert len(calls) == (2 if operation == "upload" else 0)
     assert store.read(flow["id"])[0]["folder_id"] == "other-project"
     assert not list((store.root.parent / "data").rglob("*.csv"))
 

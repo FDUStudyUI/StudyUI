@@ -42,12 +42,61 @@ MODULES = [
     "research_plan",
 ]
 
+# Original requirement names are stable evidence identifiers, not UI labels.
+SOURCE_REQUIREMENTS = {
+    "io.table_import": "表格文件导入",
+    "io.text_import": "文本文件导入",
+    "io.pdf_import": "PDF 文件导入",
+    "io.image_import": "图片文件导入",
+    "io.instrument_import": "仪器文件导入",
+    "io.database_import": "数据库接入",
+    "extract.pdf_text": "PDF 文本提取",
+    "extract.pdf_tables": "PDF 表格提取",
+    "extract.image_ocr": "图片文字识别",
+    "extract.image_tables": "图片表格提取",
+    "extract.chart_digitize": "图表数据提取",
+    "extract.convert_file": "文件格式转换",
+    "preprocess.filter": "行列筛选",
+    "preprocess.missing": "缺失值处理",
+    "preprocess.units": "单位换算",
+    "preprocess.reshape": "格式转换",
+    "preprocess.merge": "多表合并",
+    "preprocess.normalize": "数据归一化",
+    "materials.xrd": "XRD 数据处理",
+    "materials.spectra": "FTIR/Raman 数据处理",
+    "materials.thermal": "TG/DSC 热分析",
+    "materials.mechanics": "应力—应变分析",
+    "materials.sem_eds": "SEM/EDS 分析",
+    "materials.microstructure": "显微结构图像分析",
+    "stats.grouped": "分组统计",
+    "stats.distribution": "分布检查",
+    "stats.correlation": "相关性分析",
+    "stats.significance": "显著性检验",
+    "stats.multiple": "多重比较",
+    "stats.regression": "回归分析",
+    "stats.predict": "预测模型",
+    "stats.evaluate": "模型评估",
+    "viz.performance": "性能对比图",
+    "viz.spectra": "光谱或衍射图",
+    "viz.mechanics": "应力—应变图",
+    "viz.statistics": "统计图表",
+    "export.table": "结果表导出",
+    "export.report": "分析报告生成",
+    "lit.search": "文献搜索",
+    "lit.metadata": "文献元数据提取",
+    "lit.extract": "材料与性能信息提取",
+    "lit.compare": "多篇文献对比",
+    "lit.sources": "引文与来源记录",
+    "lit.summary": "文献综述摘要",
+}
+
 
 def build(root: Path) -> list[dict]:
     entries = []
     for module in MODULES:
         for item in import_module(f"materials_quality.science.{module}").CATALOG:
             item = dict(item)
+            item["requirement"] = SOURCE_REQUIREMENTS.get(item["key"], item["requirement"])
             prefix, _suffix = item["key"].split(".")
             directory = (
                 "materials_"

@@ -18,7 +18,7 @@
                 "override_skip": false,
                 "required": false,
                 "placeholder": "",
-                "show": false,
+                "show": true,
                 "name": "bundle_base64",
                 "value": "eyJyZWNvcmRzIjpbXSwiZGF0YSI6e30sImFzc2V0cyI6eyJtaWNyb2dyYXBoLnBuZyI6eyJiYXNlNjQiOiJpVkJPUncwS0dnb0FBQUFOU1VoRVVnQUFBQlFBQUFBVUNBQUFBQUNvNGtMUkFBQUFLRWxFUVZSNG5HTmdJQll3TWpEOGgxQklnQW1iU2lhR2dRU01DQ2JJdlJBKzhlNGNXTWRqQlFCTFh3SU43eFd1b0FBQUFBQkpSVTVFcmtKZ2dnPT0iLCJzaGEyNTYiOiI4ZDVkNTFiODIyODk1ZDYxMDc2YmJhOTRkYjAyNzBhNTQ0ZTZiNTJhMzg2ZjlmNGI2YjEzNmFjNjM3MjU4MTQ0In0sImNvbXBvc2l0aW9uLmNzdiI6eyJiYXNlNjQiOiJaV3hsYldWdWRDeDNkRjl3WlhKalpXNTBDbE5wTERRMkxqY0tUeXcxTXk0ekNnPT0iLCJzaGEyNTYiOiI3YTA1NDcxMDU2NWVhYjQ5NTM2YjQ2NGEzZmI3N2ZmMGQwMzFmN2YzM2M4ZWIyMjI3MmE2Y2Q0M2FkNTUxYWRjIn19fQ==",
                 "display_name": "内嵌数据（Base64 JSON）",
@@ -43,7 +43,7 @@
                 "list": false,
                 "show": true,
                 "multiline": true,
-                "value": "\"\"\"Source code is embedded in each exported flow, including its imports.\"\"\"\n\nimport base64\nimport hashlib\nimport json\nimport tempfile\nfrom pathlib import Path\nfrom typing import ClassVar\n\nfrom lfx.custom import Component\nfrom lfx.io import MultilineInput, Output\nfrom lfx.schema import Data, DataFrame\n\n\nclass ScienceFixtureBundle(Component):\n    display_name = \"表格导入\"\n    description = \"从文件或内嵌数据读取表格；源文件保持不变。\"\n    name = \"ScienceFixtureBundle\"\n    icon = \"FileSpreadsheet\"\n    inputs: ClassVar[list] = [\n        MultilineInput(\n            name=\"bundle_base64\",\n            display_name=\"内嵌数据（Base64 JSON）\",\n            value=\"e30=\",\n            advanced=True,\n            show=False,\n        )\n    ]\n    outputs: ClassVar[list] = [\n        Output(name=\"table\", display_name=\"样例表格\", method=\"build_table\", group_outputs=True),\n        Output(name=\"data\", display_name=\"文件与证据\", method=\"build_data\", group_outputs=True),\n    ]\n\n    def build_table(self) -> DataFrame:\n        return DataFrame(json.loads(base64.b64decode(self.bundle_base64, validate=True)).get(\"records\", []))\n\n    def build_data(self) -> Data:\n        bundle = json.loads(base64.b64decode(self.bundle_base64, validate=True))\n        root = Path(tempfile.mkdtemp(prefix=\"studyui-science-\"))\n        outputs = root / \"results\"\n        outputs.mkdir()\n        paths = {\"output\": str(outputs)}\n        for name, blob in bundle.get(\"assets\", {}).items():\n            if Path(name).name != name or name in {\"\", \".\", \"..\", \"output\", \"results\"}:\n                raise ValueError(\"Asset names must be simple unique filenames\")\n            raw = base64.b64decode(blob[\"base64\"], validate=True)\n            if hashlib.sha256(raw).hexdigest() != blob[\"sha256\"]:\n                raise ValueError(f\"Embedded asset checksum mismatch: {name}\")\n            path = root / name\n            path.write_bytes(raw)\n            paths[name] = str(path)\n        return Data(\n            data={\n                **bundle.get(\"data\", {}),\n                \"asset_paths\": paths,\n                \"synthetic\": bool(bundle.get(\"synthetic\", True)),\n            }\n        )\n",
+                "value": "\"\"\"Source code is embedded in each exported flow, including its imports.\"\"\"\n\nimport base64\nimport hashlib\nimport json\nimport tempfile\nfrom pathlib import Path\nfrom typing import ClassVar\n\nfrom lfx.custom import Component\nfrom lfx.io import MultilineInput, Output\nfrom lfx.schema import Data, DataFrame\n\n\nclass ScienceFixtureBundle(Component):\n    display_name = \"表格导入\"\n    description = \"从文件或内嵌数据读取表格；源文件保持不变。\"\n    name = \"ScienceFixtureBundle\"\n    icon = \"FileSpreadsheet\"\n    inputs: ClassVar[list] = [\n        MultilineInput(\n            name=\"bundle_base64\",\n            display_name=\"内嵌数据（Base64 JSON）\",\n            value=\"e30=\",\n            advanced=True,\n        )\n    ]\n    outputs: ClassVar[list] = [\n        Output(name=\"table\", display_name=\"样例表格\", method=\"build_table\", group_outputs=True),\n        Output(name=\"data\", display_name=\"文件与证据\", method=\"build_data\", group_outputs=True),\n    ]\n\n    def build_table(self) -> DataFrame:\n        return DataFrame(json.loads(base64.b64decode(self.bundle_base64, validate=True)).get(\"records\", []))\n\n    def build_data(self) -> Data:\n        bundle = json.loads(base64.b64decode(self.bundle_base64, validate=True))\n        root = Path(tempfile.mkdtemp(prefix=\"studyui-science-\"))\n        outputs = root / \"results\"\n        outputs.mkdir()\n        paths = {\"output\": str(outputs)}\n        for name, blob in bundle.get(\"assets\", {}).items():\n            if Path(name).name != name or name in {\"\", \".\", \"..\", \"output\", \"results\"}:\n                raise ValueError(\"Asset names must be simple unique filenames\")\n            raw = base64.b64decode(blob[\"base64\"], validate=True)\n            if hashlib.sha256(raw).hexdigest() != blob[\"sha256\"]:\n                raise ValueError(f\"Embedded asset checksum mismatch: {name}\")\n            path = root / name\n            path.write_bytes(raw)\n            paths[name] = str(path)\n        return Data(\n            data={\n                **bundle.get(\"data\", {}),\n                \"asset_paths\": paths,\n                \"synthetic\": bool(bundle.get(\"synthetic\", True)),\n            }\n        )\n",
                 "fileTypes": [],
                 "file_path": "",
                 "password": false,
@@ -2168,27 +2168,6 @@
           "node": {
             "template": {
               "_type": "Component",
-              "cfg_units": {
-                "type": "str",
-                "required": false,
-                "placeholder": "",
-                "list": false,
-                "show": true,
-                "multiline": false,
-                "value": {
-                  "area": "um^2"
-                },
-                "fileTypes": [],
-                "file_path": "",
-                "name": "cfg_units",
-                "display_name": "cfg_units",
-                "advanced": false,
-                "api_editable": false,
-                "dynamic": false,
-                "info": "",
-                "load_from_db": false,
-                "title_case": false
-              },
               "input_data": {
                 "tool_mode": false,
                 "trace_as_metadata": true,
@@ -2384,6 +2363,30 @@
                 "type": "str",
                 "_input_type": "StrInput"
               },
+              "cfg_units": {
+                "tool_mode": false,
+                "trace_as_input": true,
+                "list": false,
+                "list_add_label": "Add More",
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_units",
+                "value": {
+                  "area": "um^2"
+                },
+                "display_name": "列单位",
+                "advanced": true,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "键填实际列名，值填单位；与上游单位元数据核对。重开 CSV 时请配套使用元数据以恢复标识类型和单位。",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "dict",
+                "_input_type": "DictInput"
+              },
               "code": {
                 "type": "code",
                 "required": true,
@@ -2543,9 +2546,9 @@
               "cfg_filename",
               "cfg_output_dir",
               "cfg_id_columns",
+              "cfg_units",
               "ui_mode",
-              "config_json",
-              "cfg_units"
+              "config_json"
             ],
             "beta": false,
             "legacy": false,

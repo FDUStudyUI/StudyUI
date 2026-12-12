@@ -22,7 +22,7 @@
                 "name": "bundle_base64",
                 "value": "eyJyZWNvcmRzIjogW3sieCI6IDYwMC4wLCAieSI6IDIuMH0sIHsieCI6IDYwMi41LCAieSI6IDIuMDA3NX0sIHsieCI6IDYwNS4wLCAieSI6IDIuMDE1fSwgeyJ4IjogNjA3LjUsICJ5IjogMi4wMjI1fSwgeyJ4IjogNjEwLjAsICJ5IjogMi4wM30sIHsieCI6IDYxMi41LCAieSI6IDIuMDM3NX0sIHsieCI6IDYxNS4wLCAieSI6IDIuMDQ1fSwgeyJ4IjogNjE3LjUsICJ5IjogMi4wNTI1fSwgeyJ4IjogNjIwLjAsICJ5IjogMi4wNn0sIHsieCI6IDYyMi41LCAieSI6IDIuMDY3NX0sIHsieCI6IDYyNS4wLCAieSI6IDIuMDc1fSwgeyJ4IjogNjI3LjUsICJ5IjogMi4wODI1fSwgeyJ4IjogNjMwLjAsICJ5IjogMi4wOTAwMDAwMDAwMDAwMDF9LCB7IngiOiA2MzIuNSwgInkiOiAyLjA5NzUwMDAwMDAwMDAwODZ9LCB7IngiOiA2MzUuMCwgInkiOiAyLjEwNTAwMDAwMDAwMDA1N30sIHsieCI6IDYzNy41LCAieSI6IDIuMTEyNTAwMDAwMDAwMzY0NH0sIHsieCI6IDY0MC4wLCAieSI6IDIuMTIwMDAwMDAwMDAyMjE3fSwgeyJ4IjogNjQyLjUsICJ5IjogMi4xMjc1MDAwMDAwMTI3NTZ9LCB7IngiOiA2NDUuMCwgInkiOiAyLjEzNTAwMDAwMDA2OTQzOTR9LCB7IngiOiA2NDcuNSwgInkiOiAyLjE0MjUwMDAwMDM1NzU3NjN9LCB7IngiOiA2NTAuMCwgInkiOiAyLjE1MDAwMDAwMTc0MTgxMn0sIHsieCI6IDY1Mi41LCAieSI6IDIuMTU3NTAwMDA4MDI2MTQwNH0sIHsieCI6IDY1NS4wLCAieSI6IDIuMTY1MDAwMDM0OTg1MjN9LCB7IngiOiA2NTcuNSwgInkiOiAyLjE3MjUwMDE0NDI1NjQ1M30sIHsieCI6IDY2MC4wLCAieSI6IDIuMTgwMDAwNTYyNjc1ODczNn0sIHsieCI6IDY2Mi41LCAieSI6IDIuMTg3NTAyMDc2MTI2NzY1Nn0sIHsieCI6IDY2NS4wLCAieSI6IDIuMTk1MDA3MjQ2Mzk0NDM1NX0sIHsieCI6IDY2Ny41LCAieSI6IDIuMjAyNTIzOTI1NTg2OTYwNn0sIHsieCI6IDY3MC4wLCAieSI6IDIuMjEwMDc0NzI2NjkyNjI0fSwgeyJ4IjogNjcyLjUsICJ5IjogMi4yMTc3MjA3ODA4NzQ3Mzg2fSwgeyJ4IjogNjc1LjAsICJ5IjogMi4yMjU2MTcwNDkwMjA0MzM3fSwgeyJ4IjogNjc3LjUsICJ5IjogMi4yMzQxMzEzNjIyNjkwMTU4fSwgeyJ4IjogNjgwLjAsICJ5IjogMi4yNDQwNzk5MzkxNzUzNjA3fSwgeyJ4IjogNjgyLjUsICJ5IjogMi4yNTcxNTIyNzA2ODExMzg0fSwgeyJ4IjogNjg1LjAsICJ5IjogMi4yNzY2MDExOTczNzA0N30sIHsieCI6IDY4Ny41LCAieSI6IDIuMzA4MjI5NzM1MTkyMTM5NX0sIHsieCI6IDY5MC4wLCAieSI6IDIuMzYxNTc4MTk0NDQzNjcxfSwgeyJ4IjogNjkyLjUsICJ5IjogMi40NTA5ODM0MjgyMzA3ODIzfSwgeyJ4IjogNjk1LjAsICJ5IjogMi41OTU4ODI2MjAxMTA1ODE2fSwgeyJ4IjogNjk3LjUsICJ5IjogMi44MTk0OTYxMjI4MDkzMjJ9LCB7IngiOiA3MDAuMCwgInkiOiAzLjE0NTA2NjU3NzAzMDMzfSwgeyJ4IjogNzAyLjUsICJ5IjogMy41ODkzNzg3ODM0MzIwNjE0fSwgeyJ4IjogNzA1LjAsICJ5IjogNC4xNTQzOTcyMDU4NTcyMTJ9LCB7IngiOiA3MDcuNSwgInkiOiA0LjgxOTI1ODk0Mjk5NjM4MX0sIHsieCI6IDcxMC4wLCAieSI6IDUuNTM1OTAxOTQyMTQ5NzczfSwgeyJ4IjogNzEyLjUsICJ5IjogNi4yMzE1MDM5MTUzNTcwMjR9LCB7IngiOiA3MTUuMCwgInkiOiA2LjgxOTE5NjU4NDA3MTg0ODV9LCB7IngiOiA3MTcuNSwgInkiOiA3LjIxNTUyMjM4NTU4MTc0Mn0sIHsieCI6IDcyMC4wLCAieSI6IDcuMzU5OTk5OTk5OTk5OTk5fSwgeyJ4IjogNzIyLjUsICJ5IjogNy4yMzA1MjIzODU1ODE3NDF9LCB7IngiOiA3MjUuMCwgInkiOiA2Ljg0OTE5NjU4NDA3MTg0OX0sIHsieCI6IDcyNy41LCAieSI6IDYuMjc2NTAzOTE1MzU3MDI0fSwgeyJ4IjogNzMwLjAsICJ5IjogNS41OTU5MDE5NDIxNDk3NzN9LCB7IngiOiA3MzIuNSwgInkiOiA0Ljg5NDI1ODk0Mjk5NjM4fSwgeyJ4IjogNzM1LjAsICJ5IjogNC4yNDQzOTcyMDU4NTcyMTE1fSwgeyJ4IjogNzM3LjUsICJ5IjogMy42OTQzNzg3ODM0MzIwNjF9LCB7IngiOiA3NDAuMCwgInkiOiAzLjI2NTA2NjU3NzAzMDMzfSwgeyJ4IjogNzQyLjUsICJ5IjogMi45NTQ0OTYxMjI4MDkzMjE2fSwgeyJ4IjogNzQ1LjAsICJ5IjogMi43NDU4ODI2MjAxMTA1ODE1fSwgeyJ4IjogNzQ3LjUsICJ5IjogMi42MTU5ODM0MjgyMzA3ODIzfSwgeyJ4IjogNzUwLjAsICJ5IjogMi41NDE1NzgxOTQ0NDM2NzEzfSwgeyJ4IjogNzUyLjUsICJ5IjogMi41MDMyMjk3MzUxOTIxMzkzfSwgeyJ4IjogNzU1LjAsICJ5IjogMi40ODY2MDExOTczNzA0N30sIHsieCI6IDc1Ny41LCAieSI6IDIuNDgyMTUyMjcwNjgxMTM4NX0sIHsieCI6IDc2MC4wLCAieSI6IDIuNDg0MDc5OTM5MTc1MzYwNX0sIHsieCI6IDc2Mi41LCAieSI6IDIuNDg5MTMxMzYyMjY5MDE1N30sIHsieCI6IDc2NS4wLCAieSI6IDIuNDk1NjE3MDQ5MDIwNDMzN30sIHsieCI6IDc2Ny41LCAieSI6IDIuNTAyNzIwNzgwODc0NzM4N30sIHsieCI6IDc3MC4wLCAieSI6IDIuNTEwMDc0NzI2NjkyNjIzOH0sIHsieCI6IDc3Mi41LCAieSI6IDIuNTE3NTIzOTI1NTg2OTYwNn0sIHsieCI6IDc3NS4wLCAieSI6IDIuNTI1MDA3MjQ2Mzk0NDM1NX0sIHsieCI6IDc3Ny41LCAieSI6IDIuNTMyNTAyMDc2MTI2NzY1NH0sIHsieCI6IDc4MC4wLCAieSI6IDIuNTQwMDAwNTYyNjc1ODczNX0sIHsieCI6IDc4Mi41LCAieSI6IDIuNTQ3NTAwMTQ0MjU2NDUzfSwgeyJ4IjogNzg1LjAsICJ5IjogMi41NTUwMDAwMzQ5ODUyM30sIHsieCI6IDc4Ny41LCAieSI6IDIuNTYyNTAwMDA4MDI2MTR9LCB7IngiOiA3OTAuMCwgInkiOiAyLjU3MDAwMDAwMTc0MTgxMjN9LCB7IngiOiA3OTIuNSwgInkiOiAyLjU3NzUwMDAwMDM1NzU3NjN9LCB7IngiOiA3OTUuMCwgInkiOiAyLjU4NTAwMDAwMDA2OTQzOTV9LCB7IngiOiA3OTcuNSwgInkiOiAyLjU5MjUwMDAwMDAxMjc1NjN9LCB7IngiOiA4MDAuMCwgInkiOiAyLjYwMDAwMDAwMDAwMjIxN30sIHsieCI6IDgwMi41LCAieSI6IDIuNjA3NTAwMDAwMDAwMzY0NX0sIHsieCI6IDgwNS4wLCAieSI6IDIuNjE1MDAwMDAwMDAwMDU3fSwgeyJ4IjogODA3LjUsICJ5IjogMi42MjI1MDAwMDAwMDAwMDg1fSwgeyJ4IjogODEwLjAsICJ5IjogMi42MzAwMDAwMDAwMDAwMDEyfSwgeyJ4IjogODEyLjUsICJ5IjogMi42Mzc1fSwgeyJ4IjogODE1LjAsICJ5IjogMi42NDV9LCB7IngiOiA4MTcuNSwgInkiOiAyLjY1MjV9LCB7IngiOiA4MjAuMCwgInkiOiAyLjY2fSwgeyJ4IjogODIyLjUsICJ5IjogMi42Njc1fSwgeyJ4IjogODI1LjAsICJ5IjogMi42NzV9LCB7IngiOiA4MjcuNSwgInkiOiAyLjY4MjV9LCB7IngiOiA4MzAuMCwgInkiOiAyLjY5fSwgeyJ4IjogODMyLjUsICJ5IjogMi42OTc1fSwgeyJ4IjogODM1LjAsICJ5IjogMi43MDV9LCB7IngiOiA4MzcuNSwgInkiOiAyLjcxMjV9LCB7IngiOiA4NDAuMCwgInkiOiAyLjcxOTk5OTk5OTk5OTk5OTh9LCB7IngiOiA4NDIuNSwgInkiOiAyLjcyNzV9LCB7IngiOiA4NDUuMCwgInkiOiAyLjczNX0sIHsieCI6IDg0Ny41LCAieSI6IDIuNzQyNX0sIHsieCI6IDg1MC4wLCAieSI6IDIuNzV9XX0=",
                 "display_name": "内嵌数据（Base64 JSON）",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [
                   "Message"
@@ -43,7 +43,7 @@
                 "list": false,
                 "show": true,
                 "multiline": true,
-                "value": "\"\"\"Source code is embedded in each exported flow, including its imports.\"\"\"\n\nimport base64\nimport hashlib\nimport json\nimport tempfile\nfrom pathlib import Path\n\nfrom lfx.custom import Component\nfrom lfx.io import MultilineInput, Output\nfrom lfx.schema import Data, DataFrame\n\n\nclass ScienceFixtureBundle(Component):\n    display_name = \"内嵌数据包\"\n    description = \"读取流程内嵌的表格、文件和来源信息，核对 SHA-256 后写入本次运行的临时目录。\"\n    name = \"ScienceFixtureBundle\"\n    icon = \"FlaskConical\"\n    inputs = [MultilineInput(name=\"bundle_base64\", display_name=\"内嵌数据（Base64 JSON）\", value=\"e30=\")]\n    outputs = [\n        Output(name=\"table\", display_name=\"样例表格\", method=\"build_table\", group_outputs=True),\n        Output(name=\"data\", display_name=\"文件与证据\", method=\"build_data\", group_outputs=True),\n    ]\n\n    def build_table(self) -> DataFrame:\n        return DataFrame(json.loads(base64.b64decode(self.bundle_base64, validate=True)).get(\"records\", []))\n\n    def build_data(self) -> Data:\n        bundle = json.loads(base64.b64decode(self.bundle_base64, validate=True))\n        root = Path(tempfile.mkdtemp(prefix=\"studyui-science-\"))\n        outputs = root / \"results\"\n        outputs.mkdir()\n        paths = {\"output\": str(outputs)}\n        for name, blob in bundle.get(\"assets\", {}).items():\n            if Path(name).name != name or name in {\"\", \".\", \"..\", \"output\", \"results\"}:\n                raise ValueError(\"Asset names must be simple unique filenames\")\n            raw = base64.b64decode(blob[\"base64\"], validate=True)\n            if hashlib.sha256(raw).hexdigest() != blob[\"sha256\"]:\n                raise ValueError(f\"Embedded asset checksum mismatch: {name}\")\n            path = root / name\n            path.write_bytes(raw)\n            paths[name] = str(path)\n        return Data(\n            data={\n                **bundle.get(\"data\", {}),\n                \"asset_paths\": paths,\n                \"synthetic\": bool(bundle.get(\"synthetic\", True)),\n            }\n        )\n",
+                "value": "\"\"\"Source code is embedded in each exported flow, including its imports.\"\"\"\n\nimport base64\nimport hashlib\nimport json\nimport tempfile\nfrom pathlib import Path\nfrom typing import ClassVar\n\nfrom lfx.custom import Component\nfrom lfx.io import MultilineInput, Output\nfrom lfx.schema import Data, DataFrame\n\n\nclass ScienceFixtureBundle(Component):\n    display_name = \"表格导入\"\n    description = \"从文件或内嵌数据读取表格；源文件保持不变。\"\n    name = \"ScienceFixtureBundle\"\n    icon = \"FileSpreadsheet\"\n    inputs: ClassVar[list] = [\n        MultilineInput(\n            name=\"bundle_base64\",\n            display_name=\"内嵌数据（Base64 JSON）\",\n            value=\"e30=\",\n            advanced=True,\n        )\n    ]\n    outputs: ClassVar[list] = [\n        Output(name=\"table\", display_name=\"样例表格\", method=\"build_table\", group_outputs=True),\n        Output(name=\"data\", display_name=\"文件与证据\", method=\"build_data\", group_outputs=True),\n    ]\n\n    def build_table(self) -> DataFrame:\n        return DataFrame(json.loads(base64.b64decode(self.bundle_base64, validate=True)).get(\"records\", []))\n\n    def build_data(self) -> Data:\n        bundle = json.loads(base64.b64decode(self.bundle_base64, validate=True))\n        root = Path(tempfile.mkdtemp(prefix=\"studyui-science-\"))\n        outputs = root / \"results\"\n        outputs.mkdir()\n        paths = {\"output\": str(outputs)}\n        for name, blob in bundle.get(\"assets\", {}).items():\n            if Path(name).name != name or name in {\"\", \".\", \"..\", \"output\", \"results\"}:\n                raise ValueError(\"Asset names must be simple unique filenames\")\n            raw = base64.b64decode(blob[\"base64\"], validate=True)\n            if hashlib.sha256(raw).hexdigest() != blob[\"sha256\"]:\n                raise ValueError(f\"Embedded asset checksum mismatch: {name}\")\n            path = root / name\n            path.write_bytes(raw)\n            paths[name] = str(path)\n        return Data(\n            data={\n                **bundle.get(\"data\", {}),\n                \"asset_paths\": paths,\n                \"synthetic\": bool(bundle.get(\"synthetic\", True)),\n            }\n        )\n",
                 "fileTypes": [],
                 "file_path": "",
                 "password": false,
@@ -56,13 +56,13 @@
                 "title_case": false
               }
             },
-            "description": "读取流程内嵌的表格、文件和来源信息，核对 SHA-256 后写入本次运行的临时目录。",
-            "icon": "FlaskConical",
+            "description": "从文件或内嵌数据读取表格；源文件保持不变。",
+            "icon": "FileSpreadsheet",
             "base_classes": [
               "JSON",
               "Table"
             ],
-            "display_name": "内嵌数据包",
+            "display_name": "表格导入",
             "documentation": "",
             "minimized": false,
             "custom_fields": {},
@@ -213,7 +213,7 @@
                 "name": "cfg_filename",
                 "value": "",
                 "display_name": "报告文件名",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -289,7 +289,7 @@
                 "name": "cfg_title",
                 "value": "Materials analysis report",
                 "display_name": "报告标题",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -306,7 +306,7 @@
                 "list": false,
                 "show": true,
                 "multiline": true,
-                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceExportReport(ScienceFormMixin, Component):\n    display_name = \"材料科学·分析报告生成\"\n    description = \"可追溯的分析报告生成；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceExportReport\"\n    icon = \"FileText\"\n    ui_contract_version = 2\n    ui_operation_key = \"export.report\"\n    inputs = node_inputs(\"export.report\", {\"format\": \"html\"})\n    outputs = node_outputs(\"export.report\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"export.report\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"export.report\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"export.report\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"export.report\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"export.report\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"export.report\")\n",
+                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceExportReport(ScienceFormMixin, Component):\n    display_name = \"报告\"\n    description = \"可追溯的报告；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceExportReport\"\n    icon = \"FileText\"\n    ui_contract_version = 2\n    ui_operation_key = \"export.report\"\n    inputs = node_inputs(\"export.report\", {\"format\": \"html\"})\n    outputs = node_outputs(\"export.report\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"export.report\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"export.report\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"export.report\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"export.report\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"export.report\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"export.report\")\n",
                 "fileTypes": [],
                 "file_path": "",
                 "password": false,
@@ -377,14 +377,14 @@
                 "_input_type": "DropdownInput"
               }
             },
-            "description": "可追溯的分析报告生成；具体方法与前提见随仓库提供的手册。",
+            "description": "可追溯的报告；具体方法与前提见随仓库提供的手册。",
             "icon": "FileText",
             "base_classes": [
               "JSON",
               "Message",
               "Table"
             ],
-            "display_name": "材料科学·分析报告生成",
+            "display_name": "报告",
             "documentation": "",
             "minimized": false,
             "custom_fields": {},
@@ -581,7 +581,7 @@
                 "name": "cfg_explanation",
                 "value": "",
                 "display_name": "文献解释（待核对适用性）",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -604,7 +604,7 @@
                 "name": "cfg_hypothesis",
                 "value": "合成数据只验证算法链路；实际材料机制需要额外对照。",
                 "display_name": "待验证推测",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -669,7 +669,7 @@
                 "name": "cfg_max_rows",
                 "value": 20,
                 "display_name": "最多展示行数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -730,9 +730,9 @@
                 "placeholder": "",
                 "show": true,
                 "name": "cfg_title",
-                "value": "结果与文献证据",
+                "value": "证据",
                 "display_name": "报告标题",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -749,7 +749,7 @@
                 "list": false,
                 "show": true,
                 "multiline": true,
-                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceLitResultEvidence(ScienceFormMixin, Component):\n    display_name = \"材料科学·结果与文献证据\"\n    description = \"可追溯的结果与文献证据；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceLitResultEvidence\"\n    icon = \"Quote\"\n    ui_contract_version = 2\n    ui_operation_key = \"lit.result_evidence\"\n    inputs = node_inputs(\"lit.result_evidence\", {\"max_rows\": 20})\n    outputs = node_outputs(\"lit.result_evidence\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"lit.result_evidence\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"lit.result_evidence\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"lit.result_evidence\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"lit.result_evidence\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"lit.result_evidence\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"lit.result_evidence\")\n",
+                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceLitResultEvidence(ScienceFormMixin, Component):\n    display_name = \"证据\"\n    description = \"可追溯的证据；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceLitResultEvidence\"\n    icon = \"Quote\"\n    ui_contract_version = 2\n    ui_operation_key = \"lit.result_evidence\"\n    inputs = node_inputs(\"lit.result_evidence\", {\"max_rows\": 20})\n    outputs = node_outputs(\"lit.result_evidence\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"lit.result_evidence\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"lit.result_evidence\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"lit.result_evidence\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"lit.result_evidence\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"lit.result_evidence\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"lit.result_evidence\")\n",
                 "fileTypes": [],
                 "file_path": "",
                 "password": false,
@@ -820,14 +820,14 @@
                 "_input_type": "DropdownInput"
               }
             },
-            "description": "可追溯的结果与文献证据；具体方法与前提见随仓库提供的手册。",
+            "description": "可追溯的证据；具体方法与前提见随仓库提供的手册。",
             "icon": "Quote",
             "base_classes": [
               "JSON",
               "Message",
               "Table"
             ],
-            "display_name": "材料科学·结果与文献证据",
+            "display_name": "证据",
             "documentation": "",
             "minimized": false,
             "custom_fields": {},
@@ -977,7 +977,7 @@
                 "name": "cfg_allow_intensity_loss",
                 "value": false,
                 "display_name": "允许逐谱去除绝对强度",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1016,7 +1016,7 @@
                 "name": "cfg_area_ranges",
                 "value": [],
                 "display_name": "积分区间",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1038,7 +1038,7 @@
                 "name": "cfg_baseline_iterations",
                 "value": 20,
                 "display_name": "AsLS 最大迭代次数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1060,7 +1060,7 @@
                 "name": "cfg_baseline_lambda",
                 "value": 100000.0,
                 "display_name": "AsLS 平滑惩罚",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1115,7 +1115,7 @@
                 "name": "cfg_baseline_p",
                 "value": 0.01,
                 "display_name": "AsLS 非对称权重",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1154,7 +1154,7 @@
                 "name": "cfg_baseline_points",
                 "value": [],
                 "display_name": "基线锚点",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1176,7 +1176,7 @@
                 "name": "cfg_baseline_value",
                 "value": 0.0,
                 "display_name": "常数基线值",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1205,7 +1205,7 @@
                 "name": "cfg_derivative_order",
                 "value": "0",
                 "display_name": "SG 导数阶数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1236,7 +1236,7 @@
                 "name": "cfg_match",
                 "value": "none",
                 "display_name": "参考库匹配",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1260,7 +1260,7 @@
                 "name": "cfg_match_tolerance",
                 "value": 0.1,
                 "display_name": "峰位容差",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1282,7 +1282,7 @@
                 "name": "cfg_noise_multiplier",
                 "value": 3.0,
                 "display_name": "噪声 MAD 倍数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1304,7 +1304,7 @@
                 "name": "cfg_noise_window_max",
                 "value": 0.0,
                 "display_name": "噪声参考窗口（原始坐标单位）上限",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1326,7 +1326,7 @@
                 "name": "cfg_noise_window_min",
                 "value": 0.0,
                 "display_name": "噪声参考窗口（原始坐标单位）下限",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1357,7 +1357,7 @@
                 "name": "cfg_normalization",
                 "value": "none",
                 "display_name": "归一化",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1403,7 +1403,7 @@
                 "name": "cfg_peak_distance_x",
                 "value": 0.0,
                 "display_name": "最小峰间距（原始坐标单位）",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1431,7 +1431,7 @@
                 "name": "cfg_peak_distance_x_enabled",
                 "value": "否",
                 "display_name": "自定义最小峰间距（原始坐标单位）",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1455,7 +1455,7 @@
                 "name": "cfg_prominence",
                 "value": 0.5,
                 "display_name": "寻峰突出度",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1483,7 +1483,7 @@
                 "name": "cfg_prominence_enabled",
                 "value": "是",
                 "display_name": "自定义寻峰突出度",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1589,7 +1589,7 @@
                 "name": "cfg_smooth_window",
                 "value": 0,
                 "display_name": "平滑窗口（点数）",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1677,7 +1677,7 @@
                 "name": "cfg_x_unit",
                 "value": "nm",
                 "display_name": "光谱横坐标单位",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1743,7 +1743,7 @@
                 "name": "cfg_y_unit",
                 "value": "counts",
                 "display_name": "光谱信号单位",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1760,7 +1760,7 @@
                 "list": false,
                 "show": true,
                 "multiline": true,
-                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceMaterialsSpectra(ScienceFormMixin, Component):\n    display_name = \"材料科学·FTIR/Raman 数据处理\"\n    description = \"可追溯的FTIR/Raman 数据处理；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceMaterialsSpectra\"\n    icon = \"Waves\"\n    ui_contract_version = 2\n    ui_operation_key = \"materials.spectra\"\n    inputs = node_inputs(\"materials.spectra\", {\"x\": \"x\", \"y\": \"y\", \"normalization\": \"none\"})\n    outputs = node_outputs(\"materials.spectra\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"materials.spectra\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"materials.spectra\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"materials.spectra\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"materials.spectra\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"materials.spectra\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"materials.spectra\")\n",
+                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceMaterialsSpectra(ScienceFormMixin, Component):\n    display_name = \"FTIR/Raman\"\n    description = \"可追溯的FTIR/Raman；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceMaterialsSpectra\"\n    icon = \"Waves\"\n    ui_contract_version = 2\n    ui_operation_key = \"materials.spectra\"\n    inputs = node_inputs(\"materials.spectra\", {\"x\": \"x\", \"y\": \"y\", \"normalization\": \"none\"})\n    outputs = node_outputs(\"materials.spectra\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"materials.spectra\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"materials.spectra\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"materials.spectra\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"materials.spectra\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"materials.spectra\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"materials.spectra\")\n",
                 "fileTypes": [],
                 "file_path": "",
                 "password": false,
@@ -1831,14 +1831,14 @@
                 "_input_type": "DropdownInput"
               }
             },
-            "description": "可追溯的FTIR/Raman 数据处理；具体方法与前提见随仓库提供的手册。",
+            "description": "可追溯的FTIR/Raman；具体方法与前提见随仓库提供的手册。",
             "icon": "Waves",
             "base_classes": [
               "JSON",
               "Message",
               "Table"
             ],
-            "display_name": "材料科学·FTIR/Raman 数据处理",
+            "display_name": "FTIR/Raman",
             "documentation": "",
             "minimized": false,
             "custom_fields": {},
@@ -2031,7 +2031,7 @@
                 "name": "cfg_allow_intensity_loss",
                 "value": "unknown",
                 "display_name": "允许去除绝对强度",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2072,7 +2072,7 @@
                 "name": "cfg_area_ranges",
                 "value": [],
                 "display_name": "积分窗口",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2101,7 +2101,7 @@
                 "name": "cfg_equally_spaced",
                 "value": "unknown",
                 "display_name": "坐标是否等间距",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2173,7 +2173,7 @@
                 "name": "cfg_fit_scope",
                 "value": "unknown",
                 "display_name": "学习型变换拟合范围",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2211,7 +2211,7 @@
                 "name": "cfg_goal",
                 "value": "baseline",
                 "display_name": "分析目标",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2285,7 +2285,7 @@
                 "name": "cfg_groups_disjoint",
                 "value": "unknown",
                 "display_name": "样品与重复组是否隔离",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2334,7 +2334,7 @@
                 "name": "cfg_n_components",
                 "value": 0,
                 "display_name": "主成分/潜变量数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2362,7 +2362,7 @@
                 "name": "cfg_n_components_enabled",
                 "value": "否",
                 "display_name": "自定义主成分/潜变量数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2424,7 +2424,7 @@
                 "name": "cfg_nonzero_variance",
                 "value": "unknown",
                 "display_name": "逐谱是否有非零方差",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2455,7 +2455,7 @@
                 "name": "cfg_positive_peaks",
                 "value": "yes",
                 "display_name": "目标是否为向上的峰",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2479,7 +2479,7 @@
                 "name": "cfg_prominence",
                 "value": 0.0,
                 "display_name": "候选峰突出度",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2507,7 +2507,7 @@
                 "name": "cfg_prominence_enabled",
                 "value": "否",
                 "display_name": "自定义候选峰突出度",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2655,7 +2655,7 @@
                 "name": "cfg_signal_type",
                 "value": "raman_intensity",
                 "display_name": "测量信号定义",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2731,7 +2731,7 @@
                 "name": "cfg_smooth_window",
                 "value": 0,
                 "display_name": "SG 窗口点数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2759,7 +2759,7 @@
                 "name": "cfg_smooth_window_enabled",
                 "value": "否",
                 "display_name": "自定义SG 窗口点数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2833,7 +2833,7 @@
                 "name": "cfg_split_confirmed",
                 "value": "unknown",
                 "display_name": "是否已划分训练与测试",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2900,7 +2900,7 @@
                 "name": "cfg_top_k",
                 "value": 5,
                 "display_name": "最多显示候选",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2974,7 +2974,7 @@
                 "name": "cfg_x_unit",
                 "value": "nm",
                 "display_name": "物理坐标单位",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -3042,7 +3042,7 @@
                 "name": "cfg_y_unit",
                 "value": "counts",
                 "display_name": "信号单位",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -3059,7 +3059,7 @@
                 "list": false,
                 "show": true,
                 "multiline": true,
-                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceLitMethodRecommend(ScienceFormMixin, Component):\n    display_name = \"材料科学·有依据的方法建议\"\n    description = \"可追溯的有依据的方法建议；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceLitMethodRecommend\"\n    icon = \"BookOpenCheck\"\n    ui_contract_version = 2\n    ui_operation_key = \"lit.method_recommend\"\n    inputs = node_inputs(\"lit.method_recommend\", {\"top_k\": 5, \"signal_type\": \"unknown\", \"x_unit\": \"unknown\"})\n    outputs = node_outputs(\"lit.method_recommend\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"lit.method_recommend\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"lit.method_recommend\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"lit.method_recommend\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"lit.method_recommend\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"lit.method_recommend\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"lit.method_recommend\")\n",
+                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceLitMethodRecommend(ScienceFormMixin, Component):\n    display_name = \"方法建议\"\n    description = \"可追溯的方法建议；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceLitMethodRecommend\"\n    icon = \"BookOpenCheck\"\n    ui_contract_version = 2\n    ui_operation_key = \"lit.method_recommend\"\n    inputs = node_inputs(\"lit.method_recommend\", {\"top_k\": 5, \"signal_type\": \"unknown\", \"x_unit\": \"unknown\"})\n    outputs = node_outputs(\"lit.method_recommend\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"lit.method_recommend\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"lit.method_recommend\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"lit.method_recommend\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"lit.method_recommend\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"lit.method_recommend\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"lit.method_recommend\")\n",
                 "fileTypes": [],
                 "file_path": "",
                 "password": false,
@@ -3130,14 +3130,14 @@
                 "_input_type": "DropdownInput"
               }
             },
-            "description": "可追溯的有依据的方法建议；具体方法与前提见随仓库提供的手册。",
+            "description": "可追溯的方法建议；具体方法与前提见随仓库提供的手册。",
             "icon": "BookOpenCheck",
             "base_classes": [
               "JSON",
               "Message",
               "Table"
             ],
-            "display_name": "材料科学·有依据的方法建议",
+            "display_name": "方法建议",
             "documentation": "",
             "minimized": false,
             "custom_fields": {},
@@ -3247,12 +3247,12 @@
     ],
     "edges": [
       {
-        "source": "ScienceFixtureBundle-paper-spectrum",
-        "target": "ScienceLitMethodRecommend-paper-methods",
+        "source": "ScienceLitResultEvidence-paper-evidence",
+        "target": "ScienceExportReport-paper-spectrum-report",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-paper-spectrum",
+            "dataType": "ScienceLitResultEvidence",
+            "id": "ScienceLitResultEvidence-paper-evidence",
             "name": "table",
             "output_types": [
               "Table"
@@ -3260,7 +3260,7 @@
           },
           "targetHandle": {
             "fieldName": "input_table",
-            "id": "ScienceLitMethodRecommend-paper-methods",
+            "id": "ScienceExportReport-paper-spectrum-report",
             "inputTypes": [
               "DataFrame",
               "Table"
@@ -3287,75 +3287,6 @@
             "inputTypes": [
               "Data",
               "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceLitResultEvidence-paper-evidence",
-        "target": "ScienceExportReport-paper-spectrum-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceLitResultEvidence",
-            "id": "ScienceLitResultEvidence-paper-evidence",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceExportReport-paper-spectrum-report",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceMaterialsSpectra-paper-spectrum",
-        "target": "ScienceLitResultEvidence-paper-evidence",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceMaterialsSpectra",
-            "id": "ScienceMaterialsSpectra-paper-spectrum",
-            "name": "features",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceLitResultEvidence-paper-evidence",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceFixtureBundle-paper-spectrum",
-        "target": "ScienceMaterialsSpectra-paper-spectrum",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-paper-spectrum",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceMaterialsSpectra-paper-spectrum",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
             ],
             "type": "other"
           }
@@ -3414,6 +3345,29 @@
           "sourceHandle": {
             "dataType": "ScienceMaterialsSpectra",
             "id": "ScienceMaterialsSpectra-paper-spectrum",
+            "name": "features",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceLitResultEvidence-paper-evidence",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceMaterialsSpectra-paper-spectrum",
+        "target": "ScienceLitResultEvidence-paper-evidence",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceMaterialsSpectra",
+            "id": "ScienceMaterialsSpectra-paper-spectrum",
             "name": "report",
             "output_types": [
               "JSON"
@@ -3425,6 +3379,52 @@
             "inputTypes": [
               "Data",
               "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-paper-spectrum",
+        "target": "ScienceMaterialsSpectra-paper-spectrum",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-paper-spectrum",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceMaterialsSpectra-paper-spectrum",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceFixtureBundle-paper-spectrum",
+        "target": "ScienceLitMethodRecommend-paper-methods",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceFixtureBundle",
+            "id": "ScienceFixtureBundle-paper-spectrum",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceLitMethodRecommend-paper-methods",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
             ],
             "type": "other"
           }

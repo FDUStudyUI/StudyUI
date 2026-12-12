@@ -23,7 +23,6 @@ class ScienceFixtureBundle(Component):
             display_name="内嵌数据（Base64 JSON）",
             value="e30=",
             advanced=True,
-            show=False,
         )
     ]
     outputs: ClassVar[list] = [
