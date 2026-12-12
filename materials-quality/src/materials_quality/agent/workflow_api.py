@@ -139,20 +139,13 @@ def create_workflow_router(
     async def authorize(request, project_id, action, *, task_authorized=True):
         if permission_store is None:
             return
-        decision = await run_with_browser_lifetime(
-            request,
-            permission_store.authorize,
-            project_id=project_id,
-            action=action,
-            task_authorized=task_authorized,
-        )
-        if not decision["allowed"]:
-            detail = decision.get("reason") or (
-                "此权限档位要求通过 StudyUI 审批卡片批准本次操作。"
-                if decision.get("requires_approval")
-                else "当前权限档位不允许此操作。"
-            )
-            raise HTTPException(status_code=403, detail=detail)
+        # The canvas and workflow API serve the human operator: creating,
+        # editing, copying or running a workflow by hand is not an AI action and
+        # never asks for an AI approval. Only the project-ownership check runs
+        # here; AI-side workflow creation authorizes inside materials_service.
+        checker = getattr(permission_store, "check_project", None)
+        if checker is not None:
+            await run_in_threadpool(checker, project_id)
 
     async def checked_project(project_id):
         checker = getattr(permission_store, "check_project", None)

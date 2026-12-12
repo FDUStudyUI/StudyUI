@@ -370,12 +370,25 @@ def create_app(
             native["studyui_run"].update(flow_id=flow_id, status=result["task_status"])
             return native
 
+        session_workspace_file = Path(workflows).parent / "workspace.json"
+
+        def session_projects(session, project_id):
+            try:
+                catalog = json.loads(session_workspace_file.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return False
+            return any(
+                boundary.get("id") == project_id
+                and str(boundary.get("description") or "") == f"session:{session}"
+                for boundary in catalog.get("projects", [])
+            )
+
         canvas_app = create_workbench_app(
             workflows,
             components,
             frontend,
             workflow_run_handler=canvas_run,
-            permission_store=KernelAuthorization(service),
+            permission_store=KernelAuthorization(service, session_projects=session_projects),
         )
         for exception, handler in app.exception_handlers.items():
             canvas_app.add_exception_handler(exception, handler)

@@ -412,7 +412,7 @@ window.__ModuleLoader__.load({
           ),
         );
 
-      const CanvasPanel = ({ runWorkflow: run }) => {
+      const CanvasPanel = ({ runWorkflow: run, scopeKey }) => {
         const frame = react.useRef(null);
         const [flows, setFlows] = react.useState([]);
         const [projects, setProjects] = react.useState([]);
@@ -494,24 +494,84 @@ window.__ModuleLoader__.load({
           },
           [],
         );
+        const [scopedProjectId, setScopedProjectId] = react.useState(null);
+        const withSession = (headers = {}) => ({
+          ...headers,
+          ...(scopeKey ? { 'x-studyui-session': scopeKey } : {}),
+        });
+        const ensureSessionProject = async () => {
+          const marker = `session:${scopeKey}`;
+          const response = await fetch('/studyui/canvas/api/v1/projects/', {
+            headers: withSession({ accept: 'application/json' }),
+          });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const projectData = await response.json();
+          const list = Array.isArray(projectData) ? projectData : projectData.projects || [];
+          const found = list.find((item) => String(item.description || '') === marker);
+          if (found) return found;
+          const created = await fetch('/studyui/canvas/api/v1/projects/', {
+            method: 'POST',
+            headers: withSession({ 'content-type': 'application/json', accept: 'application/json' }),
+            body: JSON.stringify({ name: '会话工作流', description: marker }),
+          });
+          if (!created.ok) throw new Error(`创建会话工作流目录失败（HTTP ${created.status}）`);
+          return created.json();
+        };
         const load = () => {
           setLoading(true);
           setError('');
-          Promise.all([
-            fetch('/studyui/canvas/api/v1/flows/', { headers: { accept: 'application/json' } }).then(
-              (response) =>
-                response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)),
-            ),
-            fetch('/studyui/canvas/api/v1/projects/', { headers: { accept: 'application/json' } }).then(
-              (response) =>
-                response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)),
-            ),
-          ])
-            .then(([flowData, projectData]) => {
-              const flowList = Array.isArray(flowData) ? flowData : flowData.flows || [];
-              setFlows(flowList.filter((flow) => !flow.is_component));
-              setProjects(Array.isArray(projectData) ? projectData : projectData.projects || []);
-            })
+          (async () => {
+            let folderId = null;
+            if (scopeKey) {
+              const project = await ensureSessionProject();
+              folderId = project.id;
+              setScopedProjectId(project.id);
+            }
+            const flowsUrl = folderId
+              ? `/studyui/canvas/api/v1/flows/?folder_id=${encodeURIComponent(folderId)}`
+              : '/studyui/canvas/api/v1/flows/';
+            const [flowResponse, projectResponse] = await Promise.all([
+              fetch(flowsUrl, { headers: withSession({ accept: 'application/json' }) }),
+              fetch('/studyui/canvas/api/v1/projects/', { headers: withSession({ accept: 'application/json' }) }),
+            ]);
+            if (!flowResponse.ok) throw new Error(`HTTP ${flowResponse.status}`);
+            const flowData = await flowResponse.json();
+            const projectData = projectResponse.ok ? await projectResponse.json() : [];
+            const flowList = Array.isArray(flowData) ? flowData : flowData.flows || [];
+            if (scopeKey && folderId && flowList.length === 0) {
+              try {
+                const demos = await fetch('/studyui/canvas/api/v1/flows/', {
+                  headers: { accept: 'application/json' },
+                }).then((response) => (response.ok ? response.json() : []));
+                const all = Array.isArray(demos) ? demos : demos.flows || [];
+                const demo = all.find(
+                  (item) => !item.is_component && /科研技能|演示|力学性能/.test(item.name || ''),
+                );
+                if (demo) {
+                  const seeded = await fetch('/studyui/canvas/api/v1/flows/', {
+                    method: 'POST',
+                    headers: withSession({
+                      'content-type': 'application/json',
+                      accept: 'application/json',
+                    }),
+                    body: JSON.stringify({
+                      name: demo.name,
+                      description: demo.description || '',
+                      data: demo.data,
+                      is_component: false,
+                      folder_id: folderId,
+                    }),
+                  });
+                  if (seeded.ok) flowList.push(await seeded.json());
+                }
+              } catch (error) {
+                /* demo seeding is best-effort */
+              }
+            }
+            setFlows(flowList.filter((flow) => !flow.is_component));
+            const projectList = Array.isArray(projectData) ? projectData : projectData.projects || [];
+            setProjects(scopeKey && folderId ? projectList.filter((item) => item.id === folderId) : projectList);
+          })()
             .catch((failure) => setError(String(failure?.message || failure)))
             .finally(() => setLoading(false));
         };
@@ -587,10 +647,10 @@ window.__ModuleLoader__.load({
           if (creating) return;
           setCreating(true);
           setError('');
-          const folderId = projects[0]?.id || null;
+          const folderId = scopedProjectId || projects[0]?.id || null;
           fetch('/studyui/canvas/api/v1/flows/', {
             method: 'POST',
-            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            headers: withSession({ 'content-type': 'application/json', accept: 'application/json' }),
             body: JSON.stringify({
               name: '新建工作流',
               description: '',
@@ -620,7 +680,7 @@ window.__ModuleLoader__.load({
           try {
             const created = await fetch(`/studyui/canvas/api/v1/flows/${flow.id}/copy`, {
               method: 'POST',
-              headers: { 'content-type': 'application/json', accept: 'application/json' },
+              headers: withSession({ 'content-type': 'application/json', accept: 'application/json' }),
               body: JSON.stringify({ name: `${flow.name || '工作流'} 副本` }),
             });
             if (!created.ok) throw new Error((await created.text()) || `HTTP ${created.status}`);
@@ -646,7 +706,7 @@ window.__ModuleLoader__.load({
           try {
             const response = await fetch(`/studyui/api/workflows/${selected}/run`, {
               method: 'POST',
-              headers: { 'content-type': 'application/json', accept: 'application/json' },
+              headers: withSession({ 'content-type': 'application/json', accept: 'application/json' }),
               body: JSON.stringify({
                 name: selectedFlow?.name || '',
               }),
@@ -1045,9 +1105,40 @@ window.__ModuleLoader__.load({
                         '取消',
                       )
                     : h(
-                        'button',
-                        { type: 'button', style: ghostButton, onClick: () => openFlow(job.flow_id) },
-                        '打开',
+                        'div',
+                        { style: { display: 'flex', alignItems: 'center', gap: 6 } },
+                        h(
+                          'button',
+                          { type: 'button', style: ghostButton, onClick: () => openFlow(job.flow_id) },
+                          '打开',
+                        ),
+                        ...((job.result && job.result.artifacts) || []).map((artifact, index) =>
+                          h(
+                            'a',
+                            {
+                              key: index,
+                              href: artifact.url || artifact.path || '#',
+                              target: '_blank',
+                              rel: 'noreferrer',
+                              title: artifact.name || '',
+                              style: { fontSize: 11, color: colors.muted },
+                            },
+                            (artifact.media_type || '').startsWith('image/') ||
+                              /\.(png|jpe?g|svg|webp)$/i.test(artifact.name || '')
+                              ? h('img', {
+                                  src: artifact.url || artifact.path,
+                                  alt: artifact.name || '',
+                                  style: {
+                                    width: 36,
+                                    height: 36,
+                                    objectFit: 'cover',
+                                    borderRadius: 4,
+                                    display: 'block',
+                                  },
+                                })
+                              : artifact.name || '产物',
+                          ),
+                        ),
                       ),
                 ),
               ),
@@ -2715,12 +2806,6 @@ window.__ModuleLoader__.load({
           h('p', { role: 'status', 'aria-live': 'polite' }, status),
         );
       };
-      ctx.slots.inject('settings.section', () =>
-        ctx.slots.register(
-          { name: 'settings.section', id: 'models', order: 10, label: () => '模型' },
-          KernelModelsPanel,
-        ),
-      );
       import('/studyui/modules/kernel-mcp-panel.js')
         .then(({ registerKernelMcpPanel }) => registerKernelMcpPanel({ ctx, react, h, requestJson }))
         .catch((error) => console.error('MCP settings failed to load', error));
@@ -2736,20 +2821,20 @@ window.__ModuleLoader__.load({
       );
       ctx.slots.inject(`sidebar.panellist`, () =>
         ctx.slots.register(
-          { name: `sidebar.panellist`, id: CANVAS_PANEL_ID, order: 5, label: `工作流画布` },
-          CanvasIcon,
-        ),
-      );
-      ctx.slots.inject(`sidebar.panellist`, () =>
-        ctx.slots.register(
           { name: `sidebar.panellist`, id: MATERIALS_PANEL_ID, order: 6, label: `材料任务` },
           MaterialsIcon,
         ),
       );
-      ctx.slots.inject(`main`, () =>
+      ctx.slots.inject(`conversation.view`, () =>
         ctx.slots.register(
-          { name: `main`, key: CANVAS_PANEL_ID, inject: () => ({ runWorkflow }) },
-          CanvasPanel,
+          {
+            name: `conversation.view`,
+            id: `workflow`,
+            order: 20,
+            label: () => `工作流`,
+            inject: (sessionId) => ({ sessionId }),
+          },
+          ({ sessionId }) => h(CanvasPanel, { runWorkflow, scopeKey: sessionId }),
         ),
       );
       ctx.slots.inject(`main`, () =>
