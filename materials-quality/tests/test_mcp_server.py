@@ -27,7 +27,7 @@ def test_science_catalog_surface():
     result = mcp_server._list_science_operations({})
     assert result["count"] == 48
     described = mcp_server._describe_science_operation({"operation": "stats.distribution"})
-    assert described["definition"]["title"] == "分布检查"
+    assert described["definition"]["title"] == "分布"
     assert described["definition"]["form_fields"]
 
 

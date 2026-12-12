@@ -15,7 +15,6 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Header, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from .http_execution import run_with_browser_lifetime
 from .node_layout import compact_flow_templates
 from .workflow_executor import FileWorkflowExecutor
 from .workflow_files import WorkflowConflictError, WorkflowFileStore

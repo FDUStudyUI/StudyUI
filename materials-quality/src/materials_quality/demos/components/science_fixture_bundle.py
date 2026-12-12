@@ -5,6 +5,7 @@ import hashlib
 import json
 import tempfile
 from pathlib import Path
+from typing import ClassVar
 
 from lfx.custom import Component
 from lfx.io import MultilineInput, Output
@@ -16,8 +17,16 @@ class ScienceFixtureBundle(Component):
     description = "从文件或内嵌数据读取表格；源文件保持不变。"
     name = "ScienceFixtureBundle"
     icon = "FileSpreadsheet"
-    inputs = [MultilineInput(name="bundle_base64", display_name="内嵌数据（Base64 JSON）", value="e30=", advanced=True, show=False)]
-    outputs = [
+    inputs: ClassVar[list] = [
+        MultilineInput(
+            name="bundle_base64",
+            display_name="内嵌数据（Base64 JSON）",
+            value="e30=",
+            advanced=True,
+            show=False,
+        )
+    ]
+    outputs: ClassVar[list] = [
         Output(name="table", display_name="样例表格", method="build_table", group_outputs=True),
         Output(name="data", display_name="文件与证据", method="build_data", group_outputs=True),
     ]
