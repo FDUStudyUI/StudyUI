@@ -232,6 +232,13 @@ def _grid_fields(when=None):
 SPECS = {
     "io.table_import": [
         _path(),
+        field(
+            "embedded",
+            "内嵌数据（Base64 JSON）",
+            default=None,
+            advanced=True,
+            info="演示流程使用；普通导入留空。",
+        ),
         *[
             {
                 **control,

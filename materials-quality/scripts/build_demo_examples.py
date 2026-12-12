@@ -12,7 +12,6 @@ from pathlib import Path
 from components.materials_batch.batch_spectrum_analyzer import BatchSpectrumAnalyzer
 from components.materials_batch.contrast_study import ContrastStudy
 from materials_quality.demos.catalog import ROOT, list_datasets, read_demo_bytes
-from materials_quality.demos.components.science_fixture_bundle import ScienceFixtureBundle
 from materials_quality.science.ui_config_import import config_to_form
 from scripts.build_batch_examples import _dump, _id, _science
 
@@ -46,15 +45,17 @@ def _build(info):
             },
         },
     }
-    source = _id(ScienceFixtureBundle(), case + "-source").set(
-        bundle_base64=base64.b64encode(json.dumps(bundle, ensure_ascii=False).encode()).decode()
+    source = _science(
+        "io.table_import",
+        case + "-source",
+        cfg_embedded=base64.b64encode(json.dumps(bundle, ensure_ascii=False).encode()).decode(),
     )
     config = {"path": "@asset:" + info["filename"]}
     if case == "zirconia_xrd":
         config.update(delimiter=" ", range="A19:B3020", header=0)
-    imported = _node("io.table_import", case + "-import", config, input_data=source.build_data)
+    imported = _node("io.table_import", case + "-import", config, input_data=source.build_report)
     nodes = [source, imported]
-    reports = [source.build_data, imported.build_report]
+    reports = [imported.build_report]
 
     def add(key, suffix, config, **connections):
         node = _node(key, case + "-" + suffix, config, **connections)

@@ -12,7 +12,6 @@ from components.materials_batch.battery_cycles import BatteryCycles
 from components.materials_batch.electrical import ElectricalAnalysis
 from components.materials_skills.research_executor import ResearchSkillExecutor
 from components.materials_skills.research_planner import ResearchSkillPlanner
-from materials_quality.demos.components.science_fixture_bundle import ScienceFixtureBundle
 from scripts.build_batch_examples import _dump, _id, _science
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _source(suffix, frame):
     records = json.dumps({"records": frame.to_dict("records")}, allow_nan=False)
-    return _id(ScienceFixtureBundle(), suffix).set(bundle_base64=base64.b64encode(records.encode()).decode())
+    return _science("io.table_import", suffix, cfg_embedded=base64.b64encode(records.encode()).decode())
 
 
 def _calibration(suffix, source, **settings):

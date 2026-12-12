@@ -9,7 +9,7 @@ import pandas as pd
 
 from components.materials_skills.research_executor import ResearchSkillExecutor
 from components.materials_skills.research_planner import ResearchSkillPlanner
-from materials_quality.demos.components.science_fixture_bundle import ScienceFixtureBundle
+from materials_quality.science.catalog import component_class
 from scripts.build_batch_examples import _dump, _id
 from scripts.build_research_examples import synthetic_records
 
@@ -71,8 +71,8 @@ def build_examples(destination=None):
     }
     values = {}
     for task, records in fixtures().items():
-        source = _id(ScienceFixtureBundle(), task).set(
-            bundle_base64=base64.b64encode(json.dumps({"records": records}).encode()).decode()
+        source = _id(component_class("io.table_import")(), task).set(
+            cfg_embedded=base64.b64encode(json.dumps({"records": records}).encode()).decode()
         )
         planner = _id(ResearchSkillPlanner(), task).set(
             input_table=source.build_table, task=task, data_kind="synthetic", **settings[task]

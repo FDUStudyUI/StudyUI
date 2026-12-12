@@ -422,7 +422,18 @@ def table_import(table=None, *, config=None, data=None, tables=None):
     config = dict(config or {})
     from materials_quality.common import json_value
 
-    path = read_path(config, data)
+    embedded = str(config.get("embedded") or "").strip()
+    if embedded:
+        import base64
+        import tempfile
+
+        payload = json.loads(base64.b64decode(embedded))
+        records = payload.get("records") or (payload.get("data") or {}).get("records") or []
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, newline="") as handle:
+            pd.DataFrame(records).to_csv(handle.name, index=False)
+        path = Path(handle.name)
+    else:
+        path = read_path(config, data)
     metadata = {
         "file_path": str(path),
         "range": config.get("range"),
