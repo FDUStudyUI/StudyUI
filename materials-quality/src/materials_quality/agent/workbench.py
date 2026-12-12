@@ -55,6 +55,20 @@ def _batch_spectrum_form_class():
     return module.BatchSpectrumAnalyzer
 
 
+CATEGORY_LABELS = {
+    "materials_analysis": "分析",
+    "materials_batch": "批量",
+    "materials_extraction": "提取",
+    "materials_literature": "文献",
+    "materials_preprocessing": "预处理",
+    "materials_quality": "质量",
+    "materials_skills": "技能",
+    "materials_sources": "数据源",
+    "materials_statistics": "统计",
+    "materials_visualization": "可视化",
+}
+
+
 def create_app(
     root: Path, components: Path, frontend: Path, *, workflow_run_handler=None, permission_store=None
 ) -> FastAPI:
@@ -184,7 +198,10 @@ def create_app(
         # LFX remains the graph/runtime engine; its stock node library is not exposed.
         from .node_layout import compact_component_catalog
 
-        return compact_component_catalog(client.component_catalog())
+        labeled = {}
+        for group_name, group in compact_component_catalog(client.component_catalog()).items():
+            labeled[CATEGORY_LABELS.get(group_name, group_name)] = group
+        return labeled
 
     @app.get("/api/v1/projects/")
     async def projects():
