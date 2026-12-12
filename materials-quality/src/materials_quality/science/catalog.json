@@ -59,6 +59,17 @@
         "required": false
       },
       {
+        "path": "warnings",
+        "label": "运行提示（JSON）",
+        "kind": "str",
+        "default": null,
+        "choices": [],
+        "advanced": true,
+        "info": "演示流程使用；普通导入留空。",
+        "when": {},
+        "required": false
+      },
+      {
         "path": "encoding",
         "label": "文本编码",
         "kind": "choice",

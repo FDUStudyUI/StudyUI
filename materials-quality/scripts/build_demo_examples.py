@@ -9,8 +9,6 @@ import hashlib
 import json
 from pathlib import Path
 
-import pandas as pd
-
 from components.materials_batch.batch_spectrum_analyzer import BatchSpectrumAnalyzer
 from components.materials_batch.contrast_study import ContrastStudy
 from materials_quality.demos.catalog import ROOT, list_datasets, read_demo_bytes
@@ -51,19 +49,22 @@ def _build(info):
     }
     data_dir = REPO_ROOT / "examples" / "science" / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
-    csv_path = data_dir / f"demo-{case}.csv"
-    pd.DataFrame(bundle.get("records") or []).to_csv(csv_path, index=False)
+    suffix = Path(info["filename"]).suffix or ".csv"
+    source_path = data_dir / f"demo-{case}-source{suffix}"
+    source_path.write_bytes(raw)
+    relative_csv = source_path.relative_to(REPO_ROOT).as_posix()
     source = _science(
         "io.table_import",
         case + "-source",
-        cfg_path=csv_path.relative_to(REPO_ROOT).as_posix(),
+        cfg_path=relative_csv,
+        cfg_warnings=json.dumps(bundle["data"]["warnings"], ensure_ascii=False),
     )
-    config = {"path": "@asset:" + info["filename"]}
+    config = {"path": relative_csv}
     if case == "zirconia_xrd":
         config.update(delimiter=" ", range="A19:B3020", header=0)
     imported = _node("io.table_import", case + "-import", config, input_data=source.build_report)
     nodes = [source, imported]
-    reports = [imported.build_report]
+    reports = [source.build_report, imported.build_report]
 
     def add(key, suffix, config, **connections):
         node = _node(key, case + "-" + suffix, config, **connections)

@@ -239,6 +239,13 @@ SPECS = {
             advanced=True,
             info="演示流程使用；普通导入留空。",
         ),
+        field(
+            "warnings",
+            "运行提示（JSON）",
+            default=None,
+            advanced=True,
+            info="演示流程使用；普通导入留空。",
+        ),
         *[
             {
                 **control,

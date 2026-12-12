@@ -464,6 +464,14 @@ def table_import(table=None, *, config=None, data=None, tables=None):
         )
     frame, schema, header_diagnostics = _headers(_rectangle(frame, config.get("range")), config)
     warnings = []
+    configured_warnings = config.get("warnings")
+    if configured_warnings:
+        extra = (
+            json.loads(configured_warnings)
+            if isinstance(configured_warnings, str)
+            else configured_warnings
+        )
+        warnings = [*extra, *warnings]
     if header_diagnostics.get("renamed_columns"):
         warnings.append(
             f"导入器为 {len(header_diagnostics['renamed_columns'])} 个空白或重复表头生成了唯一列名；"
