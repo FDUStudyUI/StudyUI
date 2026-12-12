@@ -96,3 +96,11 @@ Thumbs.db
 
 # Local archival docs (kept on disk, not published)
 /docs/history/
+
+# Local benchmark/ops helpers (never published)
+/resume_49.sh
+/resume_49_serial.sh
+/resume_remaining.sh
+/watchdog.sh
+/temptest/
+/uv.lock

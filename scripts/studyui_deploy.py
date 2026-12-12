@@ -384,6 +384,8 @@ def start_service(values: dict, python: str) -> int:
         str(port),
         "--backend-port",
         str(values["backend_port"]),
+        "--runtime",
+        str(state_dir(values)),
     ]
     with log.open("w", encoding="utf-8", errors="replace") as handle:
         process = subprocess.Popen(

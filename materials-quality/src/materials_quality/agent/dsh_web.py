@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -22,6 +23,11 @@ CLIENT_ONLY_WEB_PACKAGES = {
 BASE_UI_ENTRIES = frozenset(
     [
         "timer",
+        "session-persistence-jsonl",
+        "sandbox",
+        "sandbox-policy",
+        "subprocess",
+        "tools",
         "plugin-manager",
         "hmr",
         "llm",
@@ -68,10 +74,7 @@ EXCLUDED_WEB_ENTRIES = frozenset(
         "ui-agent-preset",
         "ui-brand-official",
         "ui-message-feedback",
-        "ui-settings-models",
         "ui-settings-session-log",
-        "workspace-changes",
-        "deliverable-file-references",
         "ui-settings-shell",
         "ui-settings-agent-loop",
         "ui-settings-subagent",
@@ -133,6 +136,11 @@ def configured_models(settings_path: Path) -> list[dict]:
                     "apiKey": key,
                     "apiFormat": profile.get("api_format") or "openai-chat-completions",
                     "contextWindow": profile.get("context_window") or 128000,
+                    "reasoningLevel": {
+                        "values": ["off", "low", "medium", "high", "max"],
+                        "map": '{"off":null,"low":"low","medium":"medium","high":"high","max":"max"}',
+                    },
+                    "defaultReasoningLevel": profile.get("reasoning_effort") or "max",
                 }
             )
     return sorted(result, key=lambda item: item["providerId"] != settings.get("active_model_id"))
@@ -157,6 +165,46 @@ def bundle_entries(text: str) -> dict[str, str]:
     return entries
 
 
+
+def llm_pi_ai_entry(settings_path: Path) -> str:
+    """Render the native model settings provider directory from the deployment settings."""
+    settings = settings_data(settings_path)
+    providers = {}
+    for identifier, profile in (settings.get("models") or {}).items():
+        if not profile.get("base_url") or not profile.get("model"):
+            continue
+        providers[identifier] = {
+            "baseURL": profile["base_url"],
+            "name": profile.get("name") or profile["model"],
+            "model": profile["model"],
+            "context": int(profile.get("context_window") or 128000),
+            "maxTokens": int(profile.get("max_output_tokens") or 32768),
+        }
+    if not providers:
+        return ""
+    lines = ["- id: llm-pi-ai", "  name: '@deepseek-ai/dsh-llm-pi-ai'", "  config:", "    providers:"]
+    for identifier, provider in providers.items():
+        lines += [
+            f"      {identifier}:",
+            "        api: openai-completions",
+            f"        baseURL: {json.dumps(provider['baseURL'])}",
+            "        apiKeyEnv: STUDYUI_MODEL_API_KEY",
+            f"        displayName: {json.dumps(provider['name'], ensure_ascii=False)}",
+            "        models:",
+            f"          - id: {json.dumps(provider['model'])}",
+            f"            name: {json.dumps(provider['name'], ensure_ascii=False)}",
+            f"            contextWindow: {provider['context']}",
+            f"            maxTokens: {provider['maxTokens']}",
+            "            reasoningEfforts:",
+            "              off: null",
+            "              low: 'low'",
+            "              medium: 'medium'",
+            "              high: 'high'",
+            "              max: 'max'",
+        ]
+    return "\n".join(lines) + "\n"
+
+
 def compose_profile(modules: Path, config: dict) -> str:
     vendor = modules / "@deepseek-ai"
     base = bundle_entries((vendor / "dsh-base/cordis.patch.yml").read_text(encoding="utf-8"))
@@ -168,6 +216,7 @@ def compose_profile(modules: Path, config: dict) -> str:
         selected.append(f"- id: {identifier}-browser\n  name: {json.dumps(str(entry), ensure_ascii=False)}\n")
     # Host file browsing has no model tools. The kernel supplies execution tools.
     selected.append("- id: ui-filesystem\n  name: '@deepseek-ai/dsh-fs-local'\n")
+    selected.append("- id: attachment\n  name: '@deepseek-ai/dsh-attachment'\n")
     selected += [
         "- id: zcode-kernel\n  name: zcode-agent-loop\n  config: "
         + json.dumps(config, ensure_ascii=False)
@@ -218,6 +267,19 @@ def install_client_only_entries(modules: Path) -> None:
         )
 
 
+
+def deploy_python() -> str:
+    """Python that actually owns the installed package (never the controller's uv shim)."""
+    override = os.environ.get("STUDYUI_PYTHON")
+    if override and Path(override).is_file():
+        return override
+    for ancestor in Path(__file__).resolve().parents:
+        candidate = ancestor / ".demo-venv" / "bin" / "python"
+        if candidate.is_file():
+            return str(candidate)
+    return sys.executable
+
+
 def ensure_web_profile(settings_path: Path, **_unused) -> Path:
     runtime = Path(settings_path).parent
     profile = web_profile_dir(settings_path)
@@ -247,11 +309,12 @@ def ensure_web_profile(settings_path: Path, **_unused) -> Path:
             "select methods, build and run reproducible workflows. "
             "Check method validity separately from computational reproducibility."
         ),
+        "modelCatalog": False,
         "runtimeConfig": {"mode": "build", "titleGeneration": {"enabled": True}},
         "mcpServers": {
             "studyui": {
                 "type": "stdio",
-                "command": sys.executable,
+                "command": deploy_python(),
                 "args": ["-m", "materials_quality.agent.mcp_server"],
                 "env": {"STUDYUI_RUNTIME_ROOT": str(runtime)},
             }
@@ -276,6 +339,7 @@ def ensure_web_profile(settings_path: Path, **_unused) -> Path:
     )
     (profile / "cordis.yml").write_text("[]\n", encoding="utf-8")
     tree = compose_profile(modules, kernel_config)
+    tree += llm_pi_ai_entry(settings_path)
     (profile / "cordis.patch.yml").write_text(
         "- insert:\n" + "\n".join("    " + line if line else "" for line in tree.splitlines()) + "\n",
         encoding="utf-8",
@@ -315,6 +379,35 @@ def resolve_command(settings_path: Path) -> list[str] | None:
     return [json.loads(manifest.read_text(encoding="utf-8"))["node"], str(entry)]
 
 
+
+def ensure_workspace_snapshot(workspace: Path) -> None:
+    """Give the research workspace a local git baseline for change detection.
+
+    DSH's deliverable panel records what a conversation created or edited by
+    diffing git work-tree snapshots. A fresh deployment lacks that repository,
+    so initialize one (no remote, outputs ignored). Idempotent and best-effort:
+    a missing git binary only disables the panel, never the deployment.
+    """
+    if (workspace / ".git").exists():
+        return
+    git = shutil.which("git")
+    if git is None:
+        return
+    try:
+        subprocess.run([git, "init", "-q"], cwd=workspace, check=False, timeout=30)
+        subprocess.run(
+            [git, "config", "user.email", "studyui@localhost"], cwd=workspace, check=False, timeout=10
+        )
+        subprocess.run(
+            [git, "config", "user.name", "StudyUI"], cwd=workspace, check=False, timeout=10
+        )
+        (workspace / ".gitignore").write_text("outputs/\n", encoding="utf-8")
+        subprocess.run([git, "add", "-A"], cwd=workspace, check=False, timeout=60)
+        subprocess.run([git, "commit", "-qm", "workspace baseline"], cwd=workspace, check=False, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return
+
+
 def build_web_environment(settings_path: Path, *, workspace_root: Path | None = None, **_unused) -> dict:
     runtime = Path(settings_path).parent
     workspace = (workspace_root or default_workspace_root(settings_path)).resolve()
@@ -322,6 +415,7 @@ def build_web_environment(settings_path: Path, *, workspace_root: Path | None = 
     if state == workspace or state in workspace.parents or workspace in state.parents:
         raise DshWebError("WebUI state and research workspace must be separate directories")
     workspace.mkdir(parents=True, exist_ok=True)
+    ensure_workspace_snapshot(workspace)
     env = os.environ.copy()
     env.update(
         DSH_HOME=str(state),
@@ -330,6 +424,14 @@ def build_web_environment(settings_path: Path, *, workspace_root: Path | None = 
         STUDYUI_WEB_SETTINGS=str(settings_path),
         STUDYUI_ZCODE_MANIFEST=str(runtime / "zcode/kernel-manifest.json"),
     )
+    # Never route model/local traffic through a stale shell proxy: a dead
+    # http_proxy from the interactive session otherwise turns every kernel API
+    # call into ECONNREFUSED.
+    no_proxy_entries = ["127.0.0.1", "localhost", "opencode.ai", "api.deepseek.com", "api.deepseek.cn"]
+    existing = env.get("NO_PROXY") or env.get("no_proxy") or ""
+    merged = ",".join(item for item in [existing, *no_proxy_entries] if item)
+    env["NO_PROXY"] = merged
+    env["no_proxy"] = merged
     return env
 
 

@@ -3,17 +3,9 @@ import { mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 export const name = 'studyui-kernel-api';
-export const inject = [
-  'zcodeKernel',
-  'webServer',
-  'connection',
-  'agents',
-  'agentLoop',
-  'workspaceRegistry',
-  'sessionController',
-  'terminalController',
-  'workspaceFiles',
-];
+// Core services only; optional controllers are resolved lazily so the health
+// endpoint can answer before every WebUI controller has mounted.
+export const inject = ['zcodeKernel', 'webServer', 'connection'];
 
 function reply(res, code, body) {
   res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -70,18 +62,35 @@ export function createKernelHandler(ctx, token = process.env.STUDYUI_KERNEL_TOKE
     try {
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname === '/studyui/api/health' && req.method === 'GET') {
-        return reply(res, 200, { status: 'ok', engine: 'zcode' });
+        return reply(res, 200, {
+          status: 'ok',
+          engine: 'zcode',
+          services: {
+            agentLoop: Boolean(ctx.get('agentLoop')),
+            agentDefaultModel: Boolean(ctx.get('agentDefaultModel')),
+            sessionController: Boolean(ctx.get('sessionController')),
+            terminalController: Boolean(ctx.get('terminalController')),
+            workspaceRegistry: Boolean(ctx.get('workspaceRegistry')),
+            workspaceChanges: Boolean(ctx.get('workspaceChanges')),
+            workspaceFiles: Boolean(ctx.get('workspaceFiles')),
+            sandboxPolicy: Boolean(ctx.get('sandboxPolicy')),
+            sessionQuery: Boolean(ctx.get('sessionQuery')),
+          },
+        });
       }
       const internal = internalRequest(req, token);
       const modelPath = url.pathname === '/studyui/kernel/models';
-      if (!internal && (!modelPath || 'rejection' in ctx.connection.admit(req)))
+      const contextPath = /^\/studyui\/kernel\/sessions\/[^/]+\/context$/.test(url.pathname);
+      if (!internal && !contextPath && (!modelPath || 'rejection' in ctx.connection.admit(req)))
         return reply(res, 401, { error: 'Unauthorized' });
       const match = url.pathname.match(/^\/studyui\/kernel\/sessions\/([^/]+)\/context$/);
       if (match && req.method === 'GET') {
         const info = await manager.get(decodeURIComponent(match[1]));
+        const registry = ctx.get('workspaceRegistry');
+        if (registry === undefined)
+          return reply(res, 503, { error: 'Workspace service is not ready' });
         const workspace =
-          (await ctx.workspaceRegistry.resolveByPath(info.cwd)) ||
-          (await ctx.workspaceRegistry.create(info.cwd));
+          (await registry.resolveByPath(info.cwd)) || (await registry.create(info.cwd));
         return reply(res, 200, {
           session_id: info.id,
           project_id: workspace.id,
@@ -151,7 +160,10 @@ export function createKernelHandler(ctx, token = process.env.STUDYUI_KERNEL_TOKE
             })
           ).id;
         }
-        await ctx.agentLoop.ensureAttached(id);
+        const agentLoop = ctx.get('agentLoop');
+        if (agentLoop === undefined)
+          return reply(res, 503, { error: 'Agent loop is not ready' });
+        await agentLoop.ensureAttached(id);
         const before = await manager.latestEventSequence(id);
         const admission = await manager.send(id, { text: body.prompt }, { requireIdle: true });
         if (admission.kind !== 'started_turn')
@@ -222,7 +234,7 @@ export function createKernelHandler(ctx, token = process.env.STUDYUI_KERNEL_TOKE
             await rm(temporary, { force: true });
           }
           host.config.models = models;
-          ctx.agentLoop?.refreshCatalog();
+          ctx.get('agentLoop')?.refreshCatalog();
           return reply(res, 200, { saved: true, models: models.length });
         } finally {
           release();

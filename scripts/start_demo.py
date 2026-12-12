@@ -23,6 +23,7 @@ import uuid
 import webbrowser
 from pathlib import Path
 from urllib.error import URLError
+from urllib.parse import parse_qs, quote, urlsplit
 from urllib.request import ProxyHandler, build_opener
 
 
@@ -1001,16 +1002,27 @@ def stop_web(process: subprocess.Popen) -> None:
         process.wait(timeout=5)
 
 
-def wait_kernel_ready(process: subprocess.Popen, port: int, deadline: float) -> None:
+def wait_kernel_ready(
+    process: subprocess.Popen, port: int, deadline: float, url_path: Path | None = None
+) -> None:
     """The UI URL is published before all Cordis services have mounted."""
     opener = build_opener(ProxyHandler({}))
+    token = ""
+    if url_path is not None:
+        try:
+            ready = url_path.read_text(encoding="utf-8").strip()
+            query = parse_qs(urlsplit(ready).query)
+            token = (query.get("token") or [""])[0]
+        except (OSError, ValueError):
+            token = ""
+    suffix = f"?token={quote(token)}" if token else ""
     while process.poll() is None:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise RuntimeError("StudyUI native kernel did not become ready before the startup deadline")
         try:
             with opener.open(
-                f"http://127.0.0.1:{port}/studyui/api/health", timeout=min(3, remaining)
+                f"http://127.0.0.1:{port}/studyui/api/health{suffix}", timeout=min(3, remaining)
             ) as response:
                 health = json.load(response)
             if isinstance(health, dict) and health.get("status") == "ok" and health.get("engine") == "zcode":
@@ -1198,7 +1210,7 @@ def start_web(
                 )
             if time.monotonic() >= deadline:
                 raise RuntimeError(f"StudyUI WebUI did not report a ready URL; read {log_path}")
-        wait_kernel_ready(process, port, deadline)
+        wait_kernel_ready(process, port, deadline, url_path)
         url = ready_url["url"]
         print(f"StudyUI WebUI ready: {dsh_web.redact_token(url)}", flush=True)
         if open_browser:

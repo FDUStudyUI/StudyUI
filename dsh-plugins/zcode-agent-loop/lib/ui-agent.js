@@ -44,6 +44,11 @@ export class KernelUiAgent {
         this.track(async () => {
           await manager.setModel(this.id, { providerId: selection.provider, modelId: selection.model });
           if (selection.reasoningEffort) await manager.setThoughtLevel(this.id, selection.reasoningEffort);
+          this.session.append('model/selection', {
+            provider: selection.provider,
+            model: selection.model,
+            ...(selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : {}),
+          });
           await this.refresh();
         }),
     };

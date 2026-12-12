@@ -23,6 +23,7 @@ export class ZcodeKernel extends Service {
     this.config = config;
   }
   async [Service.init]() {
+    console.error('[zcode-kernel] init start');
     if (this.config.modelsConfigPath) {
       try {
         this.config.models = JSON.parse(await readFile(this.config.modelsConfigPath, 'utf8')).models;
@@ -30,9 +31,11 @@ export class ZcodeKernel extends Service {
         if (error.code !== 'ENOENT') throw error;
       }
     }
+    console.error('[zcode-kernel] models loaded:', (this.config.models || []).length);
     const manifestPath = this.config.manifestPath || process.env.STUDYUI_ZCODE_MANIFEST;
     const storageRoot = this.config.storageRoot || process.env.STUDYUI_ZCODE_STORAGE;
     const sdk = this.config.sdk ?? (await loadKernelSdk(manifestPath));
+    console.error('[zcode-kernel] sdk loaded');
     this.schedule = await createKernelSchedule({
       sdk,
       storageRoot,
@@ -52,7 +55,9 @@ export class ZcodeKernel extends Service {
       await this.schedule.close();
       throw error;
     }
+    console.error('[zcode-kernel] manager created');
     this.schedule.bind(this.manager);
+    console.error('[zcode-kernel] schedule bound');
     this.ctx.effect(
       () => async () => {
         await this.schedule.close();
@@ -60,6 +65,10 @@ export class ZcodeKernel extends Service {
       },
       'zcode-kernel.close',
     );
+    for (const svc of ['sessions', 'agents', 'llm', 'agentDefaultModel', 'attachments', 'sessionProjections', 'agentLoop', 'workspaceRegistry', 'sessionController', 'terminalController', 'workspaceFiles']) {
+      console.error('[zcode-probe]', svc, Boolean(this.ctx.get(svc)));
+    }
+    console.error('[zcode-kernel] init done');
   }
 }
 
@@ -110,6 +119,7 @@ export class ZcodeUiAgents extends Service {
     super(ctx, 'agentLoop');
   }
   async [Service.init]() {
+    console.error('[zcode-agentLoop] init start');
     this.kernelCtx = this.ctx;
     this.host = this.ctx.zcodeKernel;
     this.sessions = this.ctx.sessions;
@@ -120,9 +130,17 @@ export class ZcodeUiAgents extends Service {
     this.manager = this.ctx.zcodeKernel.manager;
     await this.ctx.sessionProjections.register(modelSelectionProjectionDefinition);
     this.handles = new Map();
+    console.error('[zcode-agentLoop] init done');
     this.attaching = new Map();
-    this.ctx.effect(() => this.ctx.agents.setFactory(this), 'zcode-ui.factory');
-    this.refreshCatalog();
+    try {
+      this.ctx.effect(() => this.ctx.agents.setFactory(this), 'zcode-ui.factory');
+      console.error('[zcode-agentLoop] factory registered');
+      this.refreshCatalog();
+      console.error('[zcode-agentLoop] catalog refreshed');
+    } catch (error) {
+      console.error('[zcode-agentLoop] post-init error', error);
+      throw error;
+    }
     // Archive membership is UI metadata. Its execution interlock applies before
     // native admission, including schedule/API calls that do not use this Agent.
     this.ctx.inject(['workspaceRegistry'], (archiveCtx) => {
@@ -157,7 +175,8 @@ export class ZcodeUiAgents extends Service {
   refreshCatalog() {
     this.catalogHandle?.();
     const models = this.manager.models();
-    this.catalogHandle = models.length
+    const enabled = this.ctx.zcodeKernel?.config?.modelCatalog !== false;
+    this.catalogHandle = enabled && models.length
       ? this.llm.registerAdapter(
           [...new Set(models.map((m) => m.providerId))],
           new KernelModelCatalog(models),
