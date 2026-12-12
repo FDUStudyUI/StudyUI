@@ -81,16 +81,14 @@ export function createKernelHandler(ctx, token = process.env.STUDYUI_KERNEL_TOKE
       const internal = internalRequest(req, token);
       const modelPath = url.pathname === '/studyui/kernel/models';
       const contextPath = /^\/studyui\/kernel\/sessions\/[^/]+\/context$/.test(url.pathname);
-      if (!internal && !contextPath && (!modelPath || 'rejection' in ctx.connection.admit(req)))
+      if (!internal && (!(modelPath || contextPath) || 'rejection' in ctx.connection.admit(req)))
         return reply(res, 401, { error: 'Unauthorized' });
       const match = url.pathname.match(/^\/studyui\/kernel\/sessions\/([^/]+)\/context$/);
       if (match && req.method === 'GET') {
         const info = await manager.get(decodeURIComponent(match[1]));
         const registry = ctx.get('workspaceRegistry');
-        if (registry === undefined)
-          return reply(res, 503, { error: 'Workspace service is not ready' });
-        const workspace =
-          (await registry.resolveByPath(info.cwd)) || (await registry.create(info.cwd));
+        if (registry === undefined) return reply(res, 503, { error: 'Workspace service is not ready' });
+        const workspace = (await registry.resolveByPath(info.cwd)) || (await registry.create(info.cwd));
         return reply(res, 200, {
           session_id: info.id,
           project_id: workspace.id,
@@ -161,8 +159,7 @@ export function createKernelHandler(ctx, token = process.env.STUDYUI_KERNEL_TOKE
           ).id;
         }
         const agentLoop = ctx.get('agentLoop');
-        if (agentLoop === undefined)
-          return reply(res, 503, { error: 'Agent loop is not ready' });
+        if (agentLoop === undefined) return reply(res, 503, { error: 'Agent loop is not ready' });
         await agentLoop.ensureAttached(id);
         const before = await manager.latestEventSequence(id);
         const admission = await manager.send(id, { text: body.prompt }, { requireIdle: true });

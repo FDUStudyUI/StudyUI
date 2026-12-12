@@ -222,9 +222,10 @@ def _copy_workflow(arguments: dict) -> dict:
     flow, _revision = store.read(template_id)
     from .materials_service import MaterialsService
 
-    context = MaterialsService(None).context(_kernel_session(arguments))
+    service = MaterialsService(_workflow_client(workflows_dir(), components_dir()))
+    project = service.session_project(_kernel_session(arguments))
     duplicate = copy.deepcopy(flow)
-    duplicate["folder_id"] = context["project_id"]
+    duplicate["folder_id"] = project["id"]
     duplicate["id"] = str(uuid.uuid4())
     duplicate["name"] = str(arguments.get("name") or (flow.get("name") or "工作流") + " 副本")[:160]
     now = datetime.now(timezone.utc).isoformat()

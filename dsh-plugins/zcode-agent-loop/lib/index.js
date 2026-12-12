@@ -65,7 +65,19 @@ export class ZcodeKernel extends Service {
       },
       'zcode-kernel.close',
     );
-    for (const svc of ['sessions', 'agents', 'llm', 'agentDefaultModel', 'attachments', 'sessionProjections', 'agentLoop', 'workspaceRegistry', 'sessionController', 'terminalController', 'workspaceFiles']) {
+    for (const svc of [
+      'sessions',
+      'agents',
+      'llm',
+      'agentDefaultModel',
+      'attachments',
+      'sessionProjections',
+      'agentLoop',
+      'workspaceRegistry',
+      'sessionController',
+      'terminalController',
+      'workspaceFiles',
+    ]) {
       console.error('[zcode-probe]', svc, Boolean(this.ctx.get(svc)));
     }
     console.error('[zcode-kernel] init done');
@@ -176,12 +188,12 @@ export class ZcodeUiAgents extends Service {
     this.catalogHandle?.();
     const models = this.manager.models();
     const enabled = this.ctx.zcodeKernel?.config?.modelCatalog !== false;
-    this.catalogHandle = enabled && models.length
-      ? this.llm.registerAdapter(
-          [...new Set(models.map((m) => m.providerId))],
-          new KernelModelCatalog(models),
-        )
-      : null;
+    const registered = new Set(this.llm.listProviders().map((provider) => provider.id));
+    const providers = [...new Set(models.map((m) => m.providerId))].filter((id) => !registered.has(id));
+    this.catalogHandle =
+      enabled && providers.length
+        ? this.llm.registerAdapter(providers, new KernelModelCatalog(models))
+        : null;
   }
   async ensureAttached(id) {
     const live = this.agents.get(id);

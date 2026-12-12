@@ -34,6 +34,15 @@ export async function createKernelUiSnapshot({
       return event.seq;
     },
   });
+  // Empty/forked sessions may have metadata without a matching event in this log.
+  if (info.title)
+    projection.write('session/title', { title: info.title, messageSeqs: [], source: { kind: 'user' } });
+  if (info.model?.modelId)
+    projection.write('model/selection', {
+      provider: info.model.providerId,
+      model: info.model.modelId,
+      ...(info.model.options?.reasoningLevel ? { reasoningEffort: info.model.options.reasoningLevel } : {}),
+    });
   if (child && appendPluginRecord)
     projection.record('plugin:zcode/subagent-identity', { label: info.title || 'Subagent' });
   if (!child && manager.inheritedHistory) {

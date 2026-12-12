@@ -204,14 +204,16 @@ def _read_json_line(lines: queue.Queue, msg_id: int, timeout: float = 60) -> tup
 
 def test_copy_workflow_creates_an_independent_flow(tmp_path, monkeypatch):
     from materials_quality.agent.workflow_files import WorkflowFileStore
+    from materials_quality.agent.workspace_catalog import session_project
 
-    monkeypatch.setenv("STUDYUI_WORKFLOWS_DIR", str(tmp_path))
+    root = tmp_path / "workflows"
+    monkeypatch.setenv("STUDYUI_WORKFLOWS_DIR", str(root))
     monkeypatch.setenv("STUDYUI_KERNEL_SESSION_ID", "ses_copy")
     monkeypatch.setattr(
         "materials_quality.agent.kernel_gateway.KernelGateway.get_context",
         lambda self, sid: {"session_id": sid, "project_id": "workspace-copy", "cwd": str(tmp_path)},
     )
-    store = WorkflowFileStore(tmp_path)
+    store = WorkflowFileStore(root)
     template = {
         "id": "11111111-1111-1111-1111-111111111111",
         "name": "模板",
@@ -228,7 +230,7 @@ def test_copy_workflow_creates_an_independent_flow(tmp_path, monkeypatch):
     assert result["name"] == "副本"
     copied, _ = store.read(result["flow_id"])
     assert copied["data"] == template["data"]
-    assert copied["folder_id"] == "workspace-copy"
+    assert copied["folder_id"] == session_project(root, "ses_copy")["id"]
     assert store.read(template["id"])[0] == template
 
 

@@ -336,6 +336,10 @@ def create_app(
         service.context(current)
         return {"jobs": [job for job in jobs.list() if job.get("session_id") == current]}
 
+    @app.post("/api/session-project")
+    def ensure_session_project():
+        return service.session_project(request_session.get())
+
     @app.get("/api/workflows/jobs/{job_id}")
     def get_job(job_id: str):
         return owned_job(job_id)

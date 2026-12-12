@@ -1,5 +1,6 @@
 /** Rebuildable DSH display events from the canonical ZCode kernel event log. */
 import { createHash } from 'node:crypto';
+import { isAbsolute } from 'node:path';
 import { nativeGoalRecord } from './ui-goal.js';
 import { TODO_RECORD, nativeTodoResult } from './ui-teams.js';
 import { nativeQuestionRecord } from './ui-user-questions.js';
@@ -400,7 +401,12 @@ export class KernelUiProjection {
       case 'tool_call_scheduled': {
         const step = this.startStep(event);
         if (this.calls.has(p.toolCallId)) break;
-        this.calls.set(p.toolCallId, { turn: step.turn, step: step.number, name: p.toolName });
+        this.calls.set(p.toolCallId, {
+          turn: step.turn,
+          step: step.number,
+          name: p.toolName,
+          input: p.input,
+        });
         this.write('tool/call', {
           turn: step.turn,
           step: step.number,
@@ -416,6 +422,30 @@ export class KernelUiProjection {
         if (!call) throw new Error(`Kernel result has no preceding tool call: ${p.toolCallId}`);
         const result = p.result || {};
         const failed = event.type === 'tool_call_error' || result.success === false;
+        if (!failed) {
+          let content = result.content;
+          try {
+            content = typeof content === 'string' ? JSON.parse(content) : content;
+          } catch {}
+          const artifacts = content?.artifacts || content?.result?.artifacts || [];
+          const files = new Map();
+          for (const item of Array.isArray(artifacts) ? artifacts : []) {
+            if (typeof item?.path === 'string' && isAbsolute(item.path))
+              files.set(item.path, { path: item.path, description: item.name || '' });
+          }
+          let input = call.input;
+          try {
+            input = typeof input === 'string' ? JSON.parse(input) : input;
+          } catch {}
+          if (['Write', 'Edit'].includes(call.name) && typeof input?.file_path === 'string')
+            files.set(input.file_path, { path: input.file_path });
+          if (files.size)
+            this.write('deliverables/presented', {
+              turn: call.turn,
+              callId: p.toolCallId,
+              files: [...files.values()],
+            });
+        }
         if (!failed && call.name === 'TodoWrite') {
           const output = nativeTodoResult(result.content);
           if (output) this.record(TODO_RECORD, output);

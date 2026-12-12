@@ -10,6 +10,9 @@ function fixture(manager, admitted = false, config = {}) {
   const handler = createKernelHandler(
     {
       zcodeKernel: { manager, config },
+      get(name) {
+        return this[name];
+      },
       workspaceRegistry: { resolveByPath: async () => ({ id: 'shared-workspace' }) },
       connection: { admit: () => (admitted ? { identity: 'browser' } : { rejection: 401 }) },
     },
@@ -33,10 +36,11 @@ function fixture(manager, admitted = false, config = {}) {
 
 test('only the explicit health endpoint is public', async () => {
   const request = fixture({});
-  assert.deepEqual(await request('/studyui/api/health'), {
-    code: 200,
-    body: { status: 'ok', engine: 'zcode' },
-  });
+  const health = await request('/studyui/api/health');
+  assert.equal(health.code, 200);
+  assert.equal(health.body.status, 'ok');
+  assert.equal(health.body.engine, 'zcode');
+  assert.equal(health.body.services.workspaceRegistry, true);
   for (const path of ['/studyui/kernel/models', '/studyui/kernel/sessions/s/context']) {
     assert.equal((await request(path)).code, 401);
     assert.equal((await request(path, { token: 'wrong' })).code, 401);

@@ -27,6 +27,52 @@ function fixture() {
   return { projection, records, frames };
 }
 
+test('native successful tools publish durable turn-scoped deliverables, never failed outputs', () => {
+  const { projection, records } = fixture();
+  const events = [
+    event(1, 'turn_started', { input: 'plot' }),
+    event(2, 'tool_call_scheduled', {
+      toolCallId: 'plot',
+      toolName: 'mcp__studyui__run_workflow',
+      input: {},
+    }),
+    event(3, 'tool_call_result', {
+      toolCallId: 'plot',
+      result: {
+        success: true,
+        content: JSON.stringify({
+          artifacts: [
+            { path: '/workspace/curve.png', name: '应力应变' },
+            { path: '/workspace/report.html' },
+            { path: '/workspace/curve.png' },
+            { path: 'https://example.test/not-a-file' },
+          ],
+        }),
+      },
+    }),
+    event(4, 'turn_complete', { resultType: 'success' }),
+    event(5, 'turn_started', { input: 'edit' }, 'turn-2'),
+    event(
+      6,
+      'tool_call_scheduled',
+      { toolCallId: 'edit', toolName: 'Write', input: { file_path: '/workspace/code.py' } },
+      'turn-2',
+    ),
+    event(7, 'tool_call_result', { toolCallId: 'edit', result: { success: false } }, 'turn-2'),
+  ];
+  events.forEach((e) => projection.accept(e));
+  const cards = records.filter((e) => e.type === 'deliverables/presented');
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].data.turn, 1);
+  assert.deepEqual(
+    cards[0].data.files.map((f) => f.path),
+    ['/workspace/curve.png', '/workspace/report.html'],
+  );
+  const restored = fixture();
+  events.forEach((e) => restored.projection.accept(e));
+  assert.deepEqual(restored.records, records);
+});
+
 test('native zero-based turn numbers produce distinct browser turns', () => {
   const { projection, records } = fixture();
   projection.accept(event(1, 'turn_started', { turnNumber: 0, input: 'first' }, 'first'));

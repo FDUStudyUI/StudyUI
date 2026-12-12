@@ -167,7 +167,7 @@ test(
     const { agent } = handle;
     assert.deepEqual(
       ctx.sessionProjections.snapshot(agent.session, ['modelSelection']).values.modelSelection,
-      { lastUsed: null, next: null },
+      { lastUsed: null, next: { provider: 'fixture', model: 'scientist', reasoningEffort: 'none' } },
     );
     assert(setup && committed);
     const frames = [];
@@ -203,6 +203,10 @@ test(
     const restored = await ctx.agentLoop.ensureAttached(firstId);
     assert.equal(restored.session.snapshotEvents().filter((e) => e.type === 'assistant/message').length, 1);
     assert.equal(ctx.sessionTitle.get(restored.session).title, '拉伸实验');
+    assert.equal(
+      ctx.sessionProjections.snapshot(restored.session, ['modelSelection']).values.modelSelection.next.model,
+      'scientist',
+    );
     assert.equal(await ctx.agentLoop.ensureAttached(firstId), restored);
     await child.dispose();
   },

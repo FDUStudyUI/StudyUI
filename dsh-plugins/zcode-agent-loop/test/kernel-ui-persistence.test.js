@@ -81,6 +81,11 @@ test('cold history is projected from native events with stable time, slices and 
   assert.equal(listed[0].header.id, 'a');
   const handle = await persistence.open('a', 'read');
   const all = await handle.read();
+  assert.equal(all.events.find((e) => e.type === 'session/title').data.title, '材料');
+  assert.deepEqual(all.events.find((e) => e.type === 'model/selection').data, {
+    provider: 'test',
+    model: 'model',
+  });
   assert(all.events.some((e) => e.type === 'user/message' && e.data.content[0].text === '材料复核'));
   assert(all.events.some((e) => e.type === 'assistant/message' && e.data.message.content[0].text === '完成'));
   assert.deepEqual((await handle.read()).events, all.events);

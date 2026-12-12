@@ -73,10 +73,11 @@ def test_flow_link_uses_host_canvas_route_and_preserves_session(service):
     assert parse_qs(url.query) == {"studyui_session_id": ["ses+example"]}
 
 
-def test_foreign_project_workflow_never_reaches_executor(service):
+def test_foreign_project_workflow_never_reaches_executor(service, tmp_path):
     from types import SimpleNamespace
 
     service.canvas = SimpleNamespace(
+        store=SimpleNamespace(root=tmp_path / "workflows"),
         get_flow=lambda fid: {"id": fid, "folder_id": "foreign-project"},
         run_flow=lambda *a, **kw: pytest.fail("Foreign flow executed"),
     )

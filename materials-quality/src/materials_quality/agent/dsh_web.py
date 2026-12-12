@@ -23,7 +23,6 @@ CLIENT_ONLY_WEB_PACKAGES = {
 BASE_UI_ENTRIES = frozenset(
     [
         "timer",
-        "session-persistence-jsonl",
         "sandbox",
         "sandbox-policy",
         "subprocess",
@@ -165,7 +164,6 @@ def bundle_entries(text: str) -> dict[str, str]:
     return entries
 
 
-
 def llm_pi_ai_entry(settings_path: Path) -> str:
     """Render the native model settings provider directory from the deployment settings."""
     settings = settings_data(settings_path)
@@ -267,7 +265,6 @@ def install_client_only_entries(modules: Path) -> None:
         )
 
 
-
 def deploy_python() -> str:
     """Python that actually owns the installed package (never the controller's uv shim)."""
     override = os.environ.get("STUDYUI_PYTHON")
@@ -309,7 +306,7 @@ def ensure_web_profile(settings_path: Path, **_unused) -> Path:
             "select methods, build and run reproducible workflows. "
             "Check method validity separately from computational reproducibility."
         ),
-        "modelCatalog": False,
+        "modelCatalog": True,
         "runtimeConfig": {"mode": "build", "titleGeneration": {"enabled": True}},
         "mcpServers": {
             "studyui": {
@@ -379,7 +376,6 @@ def resolve_command(settings_path: Path) -> list[str] | None:
     return [json.loads(manifest.read_text(encoding="utf-8"))["node"], str(entry)]
 
 
-
 def ensure_workspace_snapshot(workspace: Path) -> None:
     """Give the research workspace a local git baseline for change detection.
 
@@ -398,9 +394,7 @@ def ensure_workspace_snapshot(workspace: Path) -> None:
         subprocess.run(
             [git, "config", "user.email", "studyui@localhost"], cwd=workspace, check=False, timeout=10
         )
-        subprocess.run(
-            [git, "config", "user.name", "StudyUI"], cwd=workspace, check=False, timeout=10
-        )
+        subprocess.run([git, "config", "user.name", "StudyUI"], cwd=workspace, check=False, timeout=10)
         (workspace / ".gitignore").write_text("outputs/\n", encoding="utf-8")
         subprocess.run([git, "add", "-A"], cwd=workspace, check=False, timeout=60)
         subprocess.run([git, "commit", "-qm", "workspace baseline"], cwd=workspace, check=False, timeout=120)

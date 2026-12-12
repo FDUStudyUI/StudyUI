@@ -96,6 +96,23 @@ test('prompt admission is delegated once with stable browser request identity', 
   assert.equal(f.calls[0].options.queueDelivery, 'queue');
 });
 
+test('real Session validates native output cards and preserves their turn membership', async (t) => {
+  const f = await fixture(t);
+  f.emit('turn_started', { input: 'plot' });
+  f.emit('tool_call_scheduled', { toolCallId: 'plot', toolName: 'mcp__studyui__run_workflow', input: {} });
+  f.emit('tool_call_result', {
+    toolCallId: 'plot',
+    result: { success: true, content: JSON.stringify({ artifacts: [{ path: '/research/plot.png' }] }) },
+  });
+  f.emit('turn_complete', { resultType: 'success' });
+  await f.agent.whenIdle();
+  const cards = f.session.snapshotEvents().filter((e) => e.type === 'deliverables/presented');
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].data.turn, 1);
+  assert.equal(cards[0].surfaceOp, undefined);
+  assert.deepEqual(cards[0].data.files, [{ path: '/research/plot.png', description: '' }]);
+});
+
 test('native cancellation settles admission without a host unhandled rejection', async (t) => {
   const f = await fixture(t);
   f.manager.send = async () => ({

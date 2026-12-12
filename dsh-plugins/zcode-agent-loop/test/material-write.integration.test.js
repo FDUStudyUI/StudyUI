@@ -106,7 +106,13 @@ test(
     });
     host.manager = manager;
     gatewayHandler = createKernelHandler(
-      { zcodeKernel: host, workspaceRegistry: { resolveByPath: async () => ({ id: 'project-fixture' }) } },
+      {
+        zcodeKernel: host,
+        get(name) {
+          return this[name];
+        },
+        workspaceRegistry: { resolveByPath: async () => ({ id: 'project-fixture' }) },
+      },
       'test-only-token',
     );
     await manager.create({ id: 'write-test', cwd: root, mode: 'build', model });

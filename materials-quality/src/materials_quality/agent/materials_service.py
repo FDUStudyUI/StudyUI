@@ -25,6 +25,7 @@ from .material_protocols import PROTOCOL_SCHEMA, compile_material_protocol, load
 from .material_workbench import evaluate_spec_guards
 from .result_payloads import compact_run_result, strict_json_value
 from .workflow import flow_digest, sanitize_installed_components
+from .workspace_catalog import session_project
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,17 @@ class MaterialsService:
         if decision.get("decision") != "allow":
             raise PermissionError(decision.get("reason") or "当前会话不允许此操作。")
         return decision
+
+    def session_project(self, session_id):
+        self.context(session_id)
+        return session_project(self.canvas.store.root, session_id, create=True)
+
+    def _owns_flow(self, session_id, flow, context):
+        # Existing workspace-level flows remain explicitly shared assets.
+        if flow.get("folder_id") == context["project_id"]:
+            return True
+        project = session_project(self.canvas.store.root, session_id)
+        return project is not None and flow.get("folder_id") == project["id"]
 
     def _file(self, session_id, raw_path, action="file.read", parameters=None):
         context = self.context(session_id)
@@ -179,7 +191,7 @@ class MaterialsService:
             "id": str(uuid.uuid4()),
             "name": name,
             "description": description,
-            "folder_id": context["project_id"],
+            "folder_id": self.session_project(session_id)["id"],
             "is_component": False,
             "created_at": now,
             "updated_at": now,
@@ -280,7 +292,7 @@ class MaterialsService:
         flow = sanitize_installed_components(load_reference_flow(dataset_id), self.canvas.component_catalog())
         flow.update(
             id=str(uuid.uuid4()),
-            folder_id=context["project_id"],
+            folder_id=self.session_project(session_id)["id"],
             studyui_demo={"dataset_id": dataset_id, "source_sha256": item["sha256"]},
         )
         self.canvas.store.save(flow, create_only=True)
@@ -297,7 +309,7 @@ class MaterialsService:
     def authorized_flow(self, session_id, flow_id, action="workflow.run"):
         context = self.context(session_id)
         flow = self.canvas.get_flow(flow_id)
-        if flow.get("folder_id") != context["project_id"]:
+        if not self._owns_flow(session_id, flow, context):
             raise PermissionError("工作流不属于当前会话的项目。")
         self.authorize(session_id, action, {"type": "workflow", "id": flow_id}, {"digest": flow_digest(flow)})
         return flow
@@ -310,7 +322,7 @@ class MaterialsService:
     def prepare_run(self, flow_id, *, session_id, tweaks=None, input_value=""):
         context = self.context(session_id)
         flow = self.canvas.get_flow(flow_id)
-        if flow.get("folder_id") != context["project_id"]:
+        if not self._owns_flow(session_id, flow, context):
             raise PermissionError("工作流不属于当前会话的项目。")
         self.authorize(
             session_id,
@@ -348,7 +360,7 @@ class MaterialsService:
             raise TypeError("A completed native run authorization is required")
         session_id, flow = prepared.session_id, prepared.flow
         context = self.context(session_id)
-        if flow.get("folder_id") != context["project_id"]:
+        if not self._owns_flow(session_id, flow, context):
             raise PermissionError("工作流不属于当前会话的项目。")
         flow_id, tweaks, input_value = flow["id"], prepared.tweaks, prepared.input_value
         checkpoint()

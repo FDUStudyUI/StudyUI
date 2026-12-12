@@ -204,7 +204,7 @@ window.__ModuleLoader__.load({
       const fetch = (url, options = {}) => {
         const headers = new Headers(options.headers);
         const sessionId = currentSessionId();
-        if (sessionId) headers.set('X-StudyUI-Session', sessionId);
+        if (sessionId && !headers.has('X-StudyUI-Session')) headers.set('X-StudyUI-Session', sessionId);
         return window.fetch(url, { ...options, headers });
       };
 
@@ -500,22 +500,12 @@ window.__ModuleLoader__.load({
           ...(scopeKey ? { 'x-studyui-session': scopeKey } : {}),
         });
         const ensureSessionProject = async () => {
-          const marker = `session:${scopeKey}`;
-          const response = await fetch('/studyui/canvas/api/v1/projects/', {
+          const response = await fetch('/studyui/api/session-project', {
+            method: 'POST',
             headers: withSession({ accept: 'application/json' }),
           });
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          const projectData = await response.json();
-          const list = Array.isArray(projectData) ? projectData : projectData.projects || [];
-          const found = list.find((item) => String(item.description || '') === marker);
-          if (found) return found;
-          const created = await fetch('/studyui/canvas/api/v1/projects/', {
-            method: 'POST',
-            headers: withSession({ 'content-type': 'application/json', accept: 'application/json' }),
-            body: JSON.stringify({ name: '会话工作流', description: marker }),
-          });
-          if (!created.ok) throw new Error(`创建会话工作流目录失败（HTTP ${created.status}）`);
-          return created.json();
+          return response.json();
         };
         const load = () => {
           setLoading(true);
@@ -532,7 +522,9 @@ window.__ModuleLoader__.load({
               : '/studyui/canvas/api/v1/flows/';
             const [flowResponse, projectResponse] = await Promise.all([
               fetch(flowsUrl, { headers: withSession({ accept: 'application/json' }) }),
-              fetch('/studyui/canvas/api/v1/projects/', { headers: withSession({ accept: 'application/json' }) }),
+              fetch('/studyui/canvas/api/v1/projects/', {
+                headers: withSession({ accept: 'application/json' }),
+              }),
             ]);
             if (!flowResponse.ok) throw new Error(`HTTP ${flowResponse.status}`);
             const flowData = await flowResponse.json();
@@ -570,13 +562,15 @@ window.__ModuleLoader__.load({
             }
             setFlows(flowList.filter((flow) => !flow.is_component));
             const projectList = Array.isArray(projectData) ? projectData : projectData.projects || [];
-            setProjects(scopeKey && folderId ? projectList.filter((item) => item.id === folderId) : projectList);
+            setProjects(
+              scopeKey && folderId ? projectList.filter((item) => item.id === folderId) : projectList,
+            );
           })()
             .catch((failure) => setError(String(failure?.message || failure)))
             .finally(() => setLoading(false));
         };
         const fetchJobs = () => {
-          fetch('/studyui/api/workflows/jobs', { headers: { accept: 'application/json' } })
+          fetch('/studyui/api/workflows/jobs', { headers: withSession({ accept: 'application/json' }) })
             .then((response) =>
               response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)),
             )
@@ -630,7 +624,7 @@ window.__ModuleLoader__.load({
           if (!selected) return;
           beginLoad();
           if (frame.current)
-            frame.current.src = `/studyui/canvas/flow/${selected}?studyui_host=studyui&studyui_session_id=${encodeURIComponent(currentSessionId() || '')}&reload=${Date.now()}`;
+            frame.current.src = `/studyui/canvas/flow/${selected}?studyui_host=studyui&studyui_session_id=${encodeURIComponent(scopeKey || currentSessionId() || '')}&reload=${Date.now()}`;
         };
         const onFrameLoad = () => {
           const check = () => {
@@ -724,7 +718,7 @@ window.__ModuleLoader__.load({
           }
         };
         const cancelJob = (jobId) => {
-          fetch(`/studyui/api/workflows/jobs/${jobId}/cancel`, { method: 'POST' })
+          fetch(`/studyui/api/workflows/jobs/${jobId}/cancel`, { method: 'POST', headers: withSession() })
             .then(() => fetchJobs())
             .catch(() => {});
         };
@@ -964,7 +958,7 @@ window.__ModuleLoader__.load({
               { style: { flex: '1 1 auto', minHeight: 0 } },
               h('iframe', {
                 ref: frame,
-                src: `/studyui/canvas/flow/${selected}?studyui_host=studyui&studyui_session_id=${encodeURIComponent(currentSessionId() || '')}`,
+                src: `/studyui/canvas/flow/${selected}?studyui_host=studyui&studyui_session_id=${encodeURIComponent(scopeKey || currentSessionId() || '')}`,
                 title: '工作流画布',
                 onLoad: onFrameLoad,
                 style: { border: 0, width: '100%', height: '100%', display: 'block' },
@@ -2834,7 +2828,7 @@ window.__ModuleLoader__.load({
             label: () => `工作流`,
             inject: (sessionId) => ({ sessionId }),
           },
-          ({ sessionId }) => h(CanvasPanel, { runWorkflow, scopeKey: sessionId }),
+          ({ sessionId }) => h(CanvasPanel, { key: sessionId, runWorkflow, scopeKey: sessionId }),
         ),
       );
       ctx.slots.inject(`main`, () =>
