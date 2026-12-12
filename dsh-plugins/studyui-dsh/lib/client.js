@@ -1116,6 +1116,37 @@ window.__ModuleLoader__.load({
                     },
                     JSON.stringify(selectedJob.result.summary || {}, null, 2),
                   ),
+                  (() => {
+                    const rows = (selectedJob.result.summary || {}).outputs || [];
+                    const table = [...rows]
+                      .reverse()
+                      .map((item) => (item && item.outputs ? item.outputs.table : null))
+                      .find((item) => item && Array.isArray(item.columns));
+                    if (!table) return null;
+                    return h(
+                      'div',
+                      { style: { marginTop: 10, fontSize: 11, color: colors.muted } },
+                      h('div', null, `结果表：${table.rows} 行 × ${table.columns.length} 列`),
+                      h(
+                        'div',
+                        { style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 } },
+                        ...table.columns.map((name, index) =>
+                          h(
+                            'span',
+                            {
+                              key: index,
+                              style: {
+                                border: `1px solid ${colors.border}`,
+                                borderRadius: 999,
+                                padding: '2px 8px',
+                              },
+                            },
+                            name,
+                          ),
+                        ),
+                      ),
+                    );
+                  })(),
                   artifacts.length
                     ? h(
                         'div',
