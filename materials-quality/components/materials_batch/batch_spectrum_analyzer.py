@@ -177,24 +177,24 @@ class BatchSpectrumAnalyzer(Component):
             name="features",
             display_name="逐峰结构化特征",
             method="build_features",
-            group_outputs=True,
+            group_outputs=False,
             cache=False,
         ),
         Output(
-            name="curves", display_name="完整处理曲线", method="build_curves", group_outputs=True, cache=False
+            name="curves", display_name="完整处理曲线", method="build_curves", group_outputs=False, cache=False
         ),
         Output(
             name="groups",
             display_name="曲线分组描述统计",
             method="build_groups",
-            group_outputs=True,
+            group_outputs=False,
             cache=False,
         ),
         Output(
-            name="report", display_name="结果与追溯", method="build_report", group_outputs=True, cache=False
+            name="report", display_name="结果与追溯", method="build_report", group_outputs=False, cache=False
         ),
         Output(
-            name="summary", display_name="运行摘要", method="build_summary", group_outputs=True, cache=False
+            name="summary", display_name="运行摘要", method="build_summary", group_outputs=False, cache=False
         ),
     ]
 

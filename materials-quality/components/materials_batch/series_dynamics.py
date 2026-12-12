@@ -67,7 +67,7 @@ class SeriesDynamics(Component):
         BoolInput(name="sort", display_name="按时间排序（重复时间仍拒绝）", value=False),
     ]
     outputs = [
-        Output(name=n, display_name=d, method=m, group_outputs=True)
+        Output(name=n, display_name=d, method=m, group_outputs=False)
         for n, d, m in [
             ("features", "逐曲线趋势特征", "build_features"),
             ("curves", "完整处理曲线", "build_curves"),

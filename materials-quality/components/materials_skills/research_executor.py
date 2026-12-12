@@ -23,7 +23,7 @@ class ResearchSkillExecutor(Component):
         ),
     ]
     outputs = [
-        Output(name=n, display_name=d, method=m, group_outputs=True, cache=False)
+        Output(name=n, display_name=d, method=m, group_outputs=False, cache=False)
         for n, d, m in [
             ("table", "逐样品/试验单位结果", "build_table"),
             ("features", "结构化特征/两两比较", "build_features"),

@@ -85,7 +85,7 @@ class BatteryCycles(Component):
         ),
     ]
     outputs = [
-        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=True, cache=False)
+        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=False, cache=False)
         for name, label in (
             ("features", "逐电芯循环结果"),
             ("report", "结果与追溯"),

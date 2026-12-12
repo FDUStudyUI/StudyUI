@@ -76,8 +76,8 @@ class MaterialModelComparison(Component):
         FloatInput(name="confidence_level", display_name="均值置信水平", value=0.95, advanced=True),
     ]
     outputs = [
-        Output(name="scores", display_name="模型评分表", method="build_scores", group_outputs=True),
-        Output(name="report", display_name="拆分与评估追溯", method="build_report", group_outputs=True),
+        Output(name="scores", display_name="模型评分表", method="build_scores", group_outputs=False),
+        Output(name="report", display_name="拆分与评估追溯", method="build_report", group_outputs=False),
     ]
 
     def _process_connection_or_parameters(self, key, value):

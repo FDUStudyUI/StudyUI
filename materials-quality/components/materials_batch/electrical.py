@@ -106,7 +106,7 @@ class ElectricalAnalysis(Component):
         StrInput(name="recovery_end", display_name="恢复搜索窗口结束", value="", show=False),
     ]
     outputs = [
-        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=True, cache=False)
+        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=False, cache=False)
         for name, label in (
             ("features", "逐曲线特征与状态"),
             ("curves", "原始测量与派生曲线"),

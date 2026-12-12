@@ -76,7 +76,7 @@ class BatchImageAnalyzer(Component):
         DropdownInput(name="on_error", display_name="单图出错时", options=["stop", "continue"], value="stop"),
     ]
     outputs = [
-        Output(name=n, display_name=d, method=m, group_outputs=True)
+        Output(name=n, display_name=d, method=m, group_outputs=False)
         for n, d, m in [
             ("features", "逐区域真实尺寸特征", "build_features"),
             ("images", "逐图统计与状态", "build_images"),

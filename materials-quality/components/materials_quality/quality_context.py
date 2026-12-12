@@ -29,8 +29,8 @@ class MaterialQualityContext(QualityFormMixin, Component):
         ),
     ]
     outputs = [
-        Output(name="context", display_name="共享规则与来源", method="build_context", group_outputs=True),
-        Output(name="table_out", display_name="原始表格", method="pass_table", group_outputs=True),
+        Output(name="context", display_name="共享规则与来源", method="build_context", group_outputs=False),
+        Output(name="table_out", display_name="原始表格", method="pass_table", group_outputs=False),
     ]
 
     def build_context(self) -> Data:

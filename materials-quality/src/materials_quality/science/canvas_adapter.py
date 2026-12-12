@@ -91,7 +91,7 @@ def node_outputs(key=None, config=None):
 
         return science_outputs(key, config)
     return [
-        Output(name=name, display_name=label, method=method, group_outputs=True)
+        Output(name=name, display_name=label, method=method, group_outputs=False)
         for name, label, method in [
             ("table", "结果表格", "build_table"),
             ("report", "结果与追溯", "build_report"),

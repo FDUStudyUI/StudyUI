@@ -664,7 +664,7 @@ def science_outputs(key, config=None):
     if contract["artifacts_output"]:
         definitions.append(("artifacts", "生成文件", "build_artifacts"))
     return [
-        Output(name=name, display_name=label, method=method, group_outputs=True, cache=False)
+        Output(name=name, display_name=label, method=method, group_outputs=False, cache=False)
         for name, label, method in definitions
     ]
 

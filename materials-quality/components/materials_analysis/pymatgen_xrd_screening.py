@@ -78,7 +78,7 @@ class PymatgenXrdScreening(Component):
         ),
     ]
     outputs = [
-        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=True, cache=False)
+        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=False, cache=False)
         for name, label in (
             ("table", "理论衍射峰表"),
             ("report", "结果与追溯"),

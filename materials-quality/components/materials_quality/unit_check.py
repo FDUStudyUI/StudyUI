@@ -28,7 +28,7 @@ def unit_outputs(mode, enabled):
                 name="converted_table",
                 display_name="换算表格（仅成功时）",
                 method="build_converted_table",
-                group_outputs=True,
+                group_outputs=False,
             )
         )
     return outputs

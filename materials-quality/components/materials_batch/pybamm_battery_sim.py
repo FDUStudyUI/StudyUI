@@ -45,7 +45,7 @@ class PybammBatterySim(Component):
         ),
     ]
     outputs = [
-        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=True, cache=False)
+        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=False, cache=False)
         for name, label in (
             ("table", "放电曲线表"),
             ("report", "结果与追溯"),

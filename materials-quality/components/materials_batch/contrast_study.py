@@ -62,7 +62,7 @@ class ContrastStudy(Component):
         ]
     )
     outputs = [
-        Output(name=n, display_name=d, method=m, group_outputs=True, cache=False)
+        Output(name=n, display_name=d, method=m, group_outputs=False, cache=False)
         for n, d, m in [
             ("features", "两两检验与效应量", "build_features"),
             ("descriptives", "各组实验单位描述统计", "build_descriptives"),

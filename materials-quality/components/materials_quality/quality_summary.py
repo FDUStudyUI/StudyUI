@@ -22,9 +22,9 @@ class MaterialQualitySummary(Component):
         IntInput(name="finding_limit", display_name="汇总问题明细上限", value=500, advanced=True),
     ]
     outputs = [
-        Output(name="report", display_name="汇总报告", method="build_report", group_outputs=True),
-        Output(name="findings", display_name="汇总问题明细", method="build_findings", group_outputs=True),
-        Output(name="summary", display_name="摘要", method="build_summary", group_outputs=True),
+        Output(name="report", display_name="汇总报告", method="build_report", group_outputs=False),
+        Output(name="findings", display_name="汇总问题明细", method="build_findings", group_outputs=False),
+        Output(name="summary", display_name="摘要", method="build_summary", group_outputs=False),
     ]
 
     def build_report(self) -> Data:

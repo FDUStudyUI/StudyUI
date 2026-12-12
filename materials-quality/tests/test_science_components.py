@@ -26,7 +26,7 @@ def test_catalog_has_distinct_real_operations():
         assert ("input_table" in fields) is item["table_input"]
         assert ("input_tables" in fields) is item["tables_input"]
         assert ("reports" in fields) is item["reports_input"]
-        assert all(p["group_outputs"] for p in ports)
+        assert all(not p["group_outputs"] for p in ports)
 
 
 def test_native_connected_transform_units_stats_and_report(tmp_path):
