@@ -14,7 +14,7 @@ from lfx.graph import Graph
 
 from components.materials_batch.batch_spectrum_analyzer import BatchSpectrumAnalyzer
 from components.materials_batch.series_dynamics import SeriesDynamics
-from components.materials_sources.science_fixture_bundle import ScienceFixtureBundle
+from materials_quality.demos.components.science_fixture_bundle import ScienceFixtureBundle
 from materials_quality.science.catalog import component_class
 from materials_quality.science.ui_config_import import config_to_form
 from materials_quality.science.ui_schema import contract_for, fields_for

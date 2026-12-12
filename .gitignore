@@ -104,3 +104,6 @@ Thumbs.db
 /watchdog.sh
 /temptest/
 /uv.lock
+
+# Local lockfile
+/materials-quality/uv.lock
