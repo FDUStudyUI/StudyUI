@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .ui_choices import GENERIC_UNITS, INTENSITY_UNITS
 from .ui_types import field
 
 SPECS = {
@@ -65,6 +66,9 @@ SPECS = {
         field(
             "x_unit",
             "坐标单位",
+            "choice",
+            choices=GENERIC_UNITS,
+            combobox=True,
             required=True,
             when={"task": ["spectra"]},
             info="填写仪器已确认的物理坐标单位；不自动猜测。",
@@ -72,6 +76,9 @@ SPECS = {
         field(
             "y_unit",
             "信号单位",
+            "choice",
+            choices=INTENSITY_UNITS,
+            combobox=True,
             required=True,
             when={"task": ["spectra"]},
             info="填写已确认的信号单位，例如 counts；未知时请先核对。",

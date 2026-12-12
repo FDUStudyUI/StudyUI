@@ -301,7 +301,13 @@ SPECS = {
             choices=("preview", "paper"),
             info="preview 用于预览；paper 默认导出 PNG、SVG、PDF、TIFF。",
         ),
-        field("formats", "导出格式", "list", info="可选 png、svg、pdf、tiff；留空采用所选用途的默认格式。"),
+        field(
+            "formats",
+            "导出格式",
+            "list",
+            choices=["png", "svg", "pdf", "tiff"],
+            info="可从列表选择 png、svg、pdf、tiff；留空采用所选用途的默认格式。",
+        ),
         field("dpi", "分辨率 DPI", "int", info="72 至 1200；留空按用途选择，TIFF 至少 600 DPI。"),
         field(
             "data_kind",

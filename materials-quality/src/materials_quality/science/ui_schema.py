@@ -455,7 +455,9 @@ def _field_inputs(spec, default_config, controllers=()):
         return [
             MultiselectInput(
                 **common,
-                options=spec.get("suggestions", COLUMN_NAMES if "column" in spec["path"] else []),
+                options=spec.get("suggestions")
+                or spec.get("choices")
+                or (COLUMN_NAMES if "column" in spec["path"] else []),
                 combobox=True,
                 value=values,
             )
@@ -491,7 +493,8 @@ def _field_inputs(spec, default_config, controllers=()):
             ]
         cls = {"int": IntInput, "float": FloatInput, "bool": BoolInput}[kind]
         return enable + [cls(**common, value=False if kind == "bool" and default is None else default)]
-    column = spec["path"].split(".")[-1] in COLUMN_FIELDS
+    leaf = spec["path"].split(".")[-1]
+    column = leaf in COLUMN_FIELDS or leaf.endswith(("_column", "_columns"))
     if column:
         return [
             DropdownInput(

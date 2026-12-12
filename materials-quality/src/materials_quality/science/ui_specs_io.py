@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .ui_choices import DELIMITERS
 from .ui_types import field
 
 _RASTER_TYPES = ["png", "jpg", "jpeg", "tif", "tiff", "bmp", "webp", "gif"]
@@ -58,9 +59,12 @@ def _table_fields(when=None, *, include_encoding=True):
         field(
             "delimiter",
             "文本分隔符",
+            "choice",
+            choices=DELIMITERS,
+            combobox=True,
             default="auto",
             when=when,
-            info="auto 自动识别；手填一个实际字符，如逗号、分号、竖线或实际制表符；Excel 忽略。",
+            info="auto 自动识别；也可选择逗号、分号、竖线、制表符或空格，或手填一个实际字符；Excel 忽略。",
         ),
         field(
             "decimal_separator",
@@ -777,8 +781,11 @@ SPECS = {
         field(
             "delimiter",
             "源文本分隔符",
+            "choice",
+            choices=DELIMITERS,
+            combobox=True,
             default="auto",
-            info="分隔表使用 auto 或一个实际分隔字符；PDF、图片和数值仪器文件忽略。",
+            info="分隔表使用 auto 或选择一个实际分隔字符；PDF、图片和数值仪器文件忽略。",
         ),
         field("range", "源表格读取区域", info="表格来源可选 A2:C20 矩形；不会用于 PDF/图片裁剪。"),
         field(

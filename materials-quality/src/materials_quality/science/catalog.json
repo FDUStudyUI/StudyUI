@@ -117,13 +117,21 @@
       {
         "path": "delimiter",
         "label": "文本分隔符",
-        "kind": "str",
+        "kind": "choice",
         "default": "auto",
-        "choices": [],
+        "choices": [
+          "auto",
+          ",",
+          ";",
+          "|",
+          "\t",
+          " "
+        ],
         "advanced": false,
-        "info": "auto 自动识别；手填一个实际字符，如逗号、分号、竖线或实际制表符；Excel 忽略。",
+        "info": "auto 自动识别；也可选择逗号、分号、竖线、制表符或空格，或手填一个实际字符；Excel 忽略。",
         "when": {},
-        "required": false
+        "required": false,
+        "combobox": true
       },
       {
         "path": "decimal_separator",
@@ -282,17 +290,25 @@
       {
         "path": "delimiter",
         "label": "文本分隔符",
-        "kind": "str",
+        "kind": "choice",
         "default": "auto",
-        "choices": [],
+        "choices": [
+          "auto",
+          ",",
+          ";",
+          "|",
+          "\t",
+          " "
+        ],
         "advanced": false,
-        "info": "auto 自动识别；手填一个实际字符，如逗号、分号、竖线或实际制表符；Excel 忽略。",
+        "info": "auto 自动识别；也可选择逗号、分号、竖线、制表符或空格，或手填一个实际字符；Excel 忽略。",
         "when": {
           "method": [
             "delimited"
           ]
         },
-        "required": false
+        "required": false,
+        "combobox": true
       },
       {
         "path": "decimal_separator",
@@ -2274,13 +2290,21 @@
       {
         "path": "delimiter",
         "label": "源文本分隔符",
-        "kind": "str",
+        "kind": "choice",
         "default": "auto",
-        "choices": [],
+        "choices": [
+          "auto",
+          ",",
+          ";",
+          "|",
+          "\t",
+          " "
+        ],
         "advanced": false,
-        "info": "分隔表使用 auto 或一个实际分隔字符；PDF、图片和数值仪器文件忽略。",
+        "info": "分隔表使用 auto 或选择一个实际分隔字符；PDF、图片和数值仪器文件忽略。",
         "when": {},
-        "required": false
+        "required": false,
+        "combobox": true
       },
       {
         "path": "range",
@@ -2451,7 +2475,20 @@
             "display_name": "运算符",
             "type": "str",
             "description": "运算符",
-            "edit_mode": "inline"
+            "edit_mode": "inline",
+            "options": [
+              "eq",
+              "ne",
+              "lt",
+              "le",
+              "gt",
+              "ge",
+              "in",
+              "not_in",
+              "contains",
+              "isna",
+              "notna"
+            ]
           },
           {
             "name": "value",
@@ -3221,9 +3258,29 @@
       {
         "path": "calibration_input_unit",
         "label": "原始信号和参考的单位",
-        "kind": "str",
+        "kind": "choice",
         "default": null,
-        "choices": [],
+        "choices": [
+          "unspecified",
+          "cm^-1",
+          "nm",
+          "um",
+          "eV",
+          "THz",
+          "px",
+          "nm",
+          "um",
+          "mm",
+          "cm",
+          "m",
+          "s",
+          "min",
+          "h",
+          "ms",
+          "mg",
+          "g",
+          "kg"
+        ],
         "advanced": false,
         "info": "标准信号、空白、参考必须使用同一单位。",
         "when": {
@@ -3233,7 +3290,8 @@
             "linear_calibration"
           ]
         },
-        "required": true
+        "required": true,
+        "combobox": true
       },
       {
         "path": "calibration_output",
@@ -3334,9 +3392,24 @@
       {
         "path": "calibration_output_unit",
         "label": "已知标准值与校准结果的单位",
-        "kind": "str",
+        "kind": "choice",
         "default": null,
-        "choices": [],
+        "choices": [
+          "unspecified",
+          "Pa",
+          "kPa",
+          "MPa",
+          "GPa",
+          "bar",
+          "atm",
+          "mol/L",
+          "mmol/L",
+          "umol/L",
+          "ppm",
+          "ppb",
+          "wt%",
+          "at%"
+        ],
         "advanced": false,
         "info": "填写已知标准的实际单位，例如 MPa。",
         "when": {
@@ -3344,7 +3417,8 @@
             "linear_calibration"
           ]
         },
-        "required": true
+        "required": true,
+        "combobox": true
       },
       {
         "path": "calibration_standards",
@@ -3699,24 +3773,38 @@
       {
         "path": "x_unit",
         "label": "横坐标单位",
-        "kind": "str",
+        "kind": "choice",
         "default": "deg",
-        "choices": [],
+        "choices": [
+          "deg",
+          "2theta",
+          "rad"
+        ],
         "advanced": false,
         "info": "例如 2θ 对应 deg；须与参考库一致。峰宽是表观宽度，未扣仪器展宽。",
         "when": {},
-        "required": false
+        "required": false,
+        "combobox": true
       },
       {
         "path": "intensity_unit",
         "label": "衍射强度单位",
-        "kind": "str",
+        "kind": "choice",
         "default": "unspecified",
-        "choices": [],
+        "choices": [
+          "unspecified",
+          "counts",
+          "cps",
+          "a.u.",
+          "absorbance",
+          "%T",
+          "mV"
+        ],
         "advanced": false,
         "info": "声明输入信号列的实测单位（例如 counts）；只传播单位标签，不换算数值。未知时保留 unspecified。",
         "when": {},
-        "required": false
+        "required": false,
+        "combobox": true
       },
       {
         "path": "match",
@@ -4095,24 +4183,40 @@
       {
         "path": "x_unit",
         "label": "光谱横坐标单位",
-        "kind": "str",
+        "kind": "choice",
         "default": "cm^-1",
-        "choices": [],
+        "choices": [
+          "cm^-1",
+          "nm",
+          "um",
+          "eV",
+          "THz"
+        ],
         "advanced": false,
         "info": "填写实际波数/波长单位，例如 cm^-1、nm；FTIR 应输入适当信号约定，不自动把透过率转为吸光度。",
         "when": {},
-        "required": false
+        "required": false,
+        "combobox": true
       },
       {
         "path": "y_unit",
         "label": "光谱信号单位",
-        "kind": "str",
+        "kind": "choice",
         "default": "unspecified",
-        "choices": [],
+        "choices": [
+          "unspecified",
+          "counts",
+          "cps",
+          "a.u.",
+          "absorbance",
+          "%T",
+          "mV"
+        ],
         "advanced": false,
         "info": "填写实测单位，例如 counts、absorbance；导数必须明确此项，输出按真实坐标间隔换算。",
         "when": {},
-        "required": false
+        "required": false,
+        "combobox": true
       },
       {
         "path": "derivative_order",
@@ -5014,9 +5118,16 @@
       {
         "path": "spatial_unit",
         "label": "物理长度单位",
-        "kind": "str",
+        "kind": "choice",
         "default": null,
-        "choices": [],
+        "choices": [
+          "px",
+          "nm",
+          "um",
+          "mm",
+          "cm",
+          "m"
+        ],
         "advanced": false,
         "info": "与像素尺寸一起填写，例如 um、nm、mm；物理标定不能填 px。无标定时两个字段均留空。",
         "when": {
@@ -5024,7 +5135,8 @@
             "image"
           ]
         },
-        "required": false
+        "required": false,
+        "combobox": true
       },
       {
         "path": "connectivity",
@@ -5306,13 +5418,21 @@
       {
         "path": "spatial_unit",
         "label": "物理长度单位",
-        "kind": "str",
+        "kind": "choice",
         "default": null,
-        "choices": [],
+        "choices": [
+          "px",
+          "nm",
+          "um",
+          "mm",
+          "cm",
+          "m"
+        ],
         "advanced": false,
         "info": "与像素尺寸一起填写，例如 um、nm、mm；物理标定不能填 px。无标定时两个字段均留空。",
         "when": {},
-        "required": false
+        "required": false,
+        "combobox": true
       },
       {
         "path": "connectivity",
@@ -5522,9 +5642,14 @@
         "label": "导出格式",
         "kind": "list",
         "default": null,
-        "choices": [],
+        "choices": [
+          "png",
+          "svg",
+          "pdf",
+          "tiff"
+        ],
         "advanced": false,
-        "info": "可选 png、svg、pdf、tiff；留空采用所选用途的默认格式。",
+        "info": "可从列表选择 png、svg、pdf、tiff；留空采用所选用途的默认格式。",
         "when": {},
         "required": false
       },
@@ -10081,9 +10206,29 @@
       {
         "path": "x_unit",
         "label": "坐标单位",
-        "kind": "str",
+        "kind": "choice",
         "default": null,
-        "choices": [],
+        "choices": [
+          "unspecified",
+          "cm^-1",
+          "nm",
+          "um",
+          "eV",
+          "THz",
+          "px",
+          "nm",
+          "um",
+          "mm",
+          "cm",
+          "m",
+          "s",
+          "min",
+          "h",
+          "ms",
+          "mg",
+          "g",
+          "kg"
+        ],
         "advanced": false,
         "info": "填写仪器已确认的物理坐标单位；不自动猜测。",
         "when": {
@@ -10091,14 +10236,23 @@
             "spectra"
           ]
         },
-        "required": true
+        "required": true,
+        "combobox": true
       },
       {
         "path": "y_unit",
         "label": "信号单位",
-        "kind": "str",
+        "kind": "choice",
         "default": null,
-        "choices": [],
+        "choices": [
+          "unspecified",
+          "counts",
+          "cps",
+          "a.u.",
+          "absorbance",
+          "%T",
+          "mV"
+        ],
         "advanced": false,
         "info": "填写已确认的信号单位，例如 counts；未知时请先核对。",
         "when": {
@@ -10106,7 +10260,8 @@
             "spectra"
           ]
         },
-        "required": true
+        "required": true,
+        "combobox": true
       },
       {
         "path": "baseline",
