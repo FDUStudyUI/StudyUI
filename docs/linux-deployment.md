@@ -42,7 +42,7 @@ chmod +x deploy.sh start_demo.sh
 | `toolchain_dir` | `~/.local/share/studyui/toolchain` | 私有 Node、pnpm 工具链 |
 | `npm_registry` | 空 | 可选 npm 镜像 |
 
-`./deploy.sh init` 生成部署配置，`./deploy.sh check` 只读检查。模型密钥单独通过页面模型管理或 `./start_demo.sh --init` 配置，不写入部署配置。
+`./deploy.sh init` 生成部署配置，`./deploy.sh check` 只读检查，`./deploy.sh doctor` 诊断环境与端口，`--reinstall` 重建私有 Python 环境，`--offline-check` 跳过网络探测。模型密钥单独通过页面模型管理或 `./start_demo.sh --init` 配置，不写入部署配置。
 
 ## ZCode 内核安装
 

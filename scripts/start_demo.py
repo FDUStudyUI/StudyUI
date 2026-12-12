@@ -50,7 +50,7 @@ strip_vendor_branding = load_branding().strip_vendor_branding
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "materials-quality"
 FLOW_FILES = ("spectra.json", "mechanics.json", "contrast.json")
-PAPER_FLOW_FILES = ("03-dna-origami-nanogaps.json",)
+PAPER_FLOW_FILES = ("01_eight_curve_features.json",)
 
 
 def venv_python(directory: Path) -> Path:
@@ -970,6 +970,17 @@ def prepare_canvas(runtime: Path, python: Path) -> None:
         dirs_exist_ok=True,
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
+    # Components removed from the package must disappear from the runtime too;
+    # otherwise the node palette keeps offering deleted or renamed nodes.
+    source_root = PACKAGE / "components"
+    expected = {
+        path.relative_to(source_root) for path in source_root.rglob("*.py") if "__pycache__" not in path.parts
+    }
+    for path in components.rglob("*.py"):
+        if path.relative_to(components) not in expected:
+            path.unlink(missing_ok=True)
+    for cache in components.rglob("__pycache__"):
+        shutil.rmtree(cache, ignore_errors=True)
     apply_studyui_canvas_theme(python, runtime)
 
 

@@ -503,6 +503,26 @@ def status(values: dict) -> int:
     return 0 if healthy else 1
 
 
+def wait_healthy(values: dict, timeout: float = 300.0) -> bool:
+    port = int(values["web_port"])
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if http_ok(f"http://127.0.0.1:{port}/"):
+            return True
+        time.sleep(2.0)
+    return False
+
+
+def doctor(values: dict) -> int:
+    """Diagnose the local deployment without changing anything."""
+    rows = checks(values)
+    failures = [row for row in rows if row[0] == "FAIL"]
+    for status, name, detail in rows:
+        print(f"[{status}] {name}: {detail}")
+    print("\n结论：" + ("有问题需要修复" if failures else "未发现阻塞问题"))
+    return 1 if failures else 0
+
+
 def logs(values: dict, lines: int) -> int:
     for path in (service_log(values), state_dir(values) / "logs" / "dsh-web.log"):
         print(f"\n--- {path} ---")
@@ -675,11 +695,22 @@ def main(argv: list[str] | None = None) -> int:
             "restart",
             "status",
             "logs",
+            "doctor",
         ],
     )
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)
     parser.add_argument("--yes", "-y", action="store_true")
     parser.add_argument("--lines", type=int, default=60)
+    parser.add_argument(
+        "--reinstall",
+        action="store_true",
+        help="删除私有虚拟环境并重新安装 Python 依赖",
+    )
+    parser.add_argument(
+        "--offline-check",
+        action="store_true",
+        help="check/doctor 不访问网络",
+    )
     args = parser.parse_args(argv)
     if not sys.platform.startswith("linux"):
         print("StudyUI deployment requires Linux / WSL 2.", file=sys.stderr)
@@ -709,23 +740,40 @@ def main(argv: list[str] | None = None) -> int:
     if CONFIG_PATH.exists() and args.command not in {"check", "status", "logs"}:
         CONFIG_PATH.chmod(0o600)
     try:
+        if args.reinstall:
+            import shutil as _shutil
+
+            venv = venv_python().parent.parent
+            if venv.is_dir():
+                print(f"== --reinstall：删除 {venv} 并重新安装", flush=True)
+                _shutil.rmtree(venv)
         if args.command == "deploy":
             return command_deploy(values)
+        if args.command == "doctor":
+            return doctor(values)
         if args.command == "check":
             return 0 if print_checks(checks(values)) else 1
         if args.command == "start":
-            return start_service(
+            code = start_service(
                 values,
                 str(venv_python()) if venv_python().is_file() else ensure_python(values),
             )
+            if code == 0 and not wait_healthy(values):
+                print("服务 5 分钟内没有就绪；查看 ./deploy.sh logs。", file=sys.stderr)
+                return 1
+            return code
         if args.command == "stop":
             return stop_service(values)
         if args.command == "restart":
             stop_service(values)
-            return start_service(
+            code = start_service(
                 values,
                 str(venv_python()) if venv_python().is_file() else ensure_python(values),
             )
+            if code == 0 and not wait_healthy(values):
+                print("服务 5 分钟内没有就绪；查看 ./deploy.sh logs。", file=sys.stderr)
+                return 1
+            return code
         if args.command == "status":
             return status(values)
         if args.command == "logs":
