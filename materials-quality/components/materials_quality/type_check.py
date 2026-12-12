@@ -13,7 +13,7 @@ from materials_quality.quality_ui import QualityFormMixin, form_inputs, legacy_i
 
 
 class MaterialTypeCheck(QualityFormMixin, Component):
-    display_name = "材料数据·类型格式检查"
+    display_name = "类型检查"
     description = "按显式数值、整数、日期、布尔和分类规则检查，不写回类型转换。"
     icon = "Braces"
     name = "MaterialTypeCheck"

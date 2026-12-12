@@ -432,7 +432,7 @@ SPECS = {
             [
                 field(
                     "method",
-                    "预测模型",
+                    "预测",
                     "choice",
                     default="random_forest",
                     choices=_PREDICTORS,

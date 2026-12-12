@@ -12,11 +12,11 @@ from lfx.schema import Data, DataFrame
 
 
 class ScienceFixtureBundle(Component):
-    display_name = "内嵌数据包"
-    description = "读取流程内嵌的表格、文件和来源信息，核对 SHA-256 后写入本次运行的临时目录。"
+    display_name = "表格导入"
+    description = "从文件或内嵌数据读取表格；源文件保持不变。"
     name = "ScienceFixtureBundle"
-    icon = "FlaskConical"
-    inputs = [MultilineInput(name="bundle_base64", display_name="内嵌数据（Base64 JSON）", value="e30=")]
+    icon = "FileSpreadsheet"
+    inputs = [MultilineInput(name="bundle_base64", display_name="内嵌数据（Base64 JSON）", value="e30=", advanced=True, show=False)]
     outputs = [
         Output(name="table", display_name="样例表格", method="build_table", group_outputs=True),
         Output(name="data", display_name="文件与证据", method="build_data", group_outputs=True),

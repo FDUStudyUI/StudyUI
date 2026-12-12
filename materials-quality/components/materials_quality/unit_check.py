@@ -45,7 +45,7 @@ def conversion_enabled(value):
 
 
 class MaterialUnitCheck(QualityFormMixin, Component):
-    display_name = "材料数据·单位检查"
+    display_name = "单位检查"
     description = "检查声明/单元格单位、量纲兼容及混合单位；不猜测单位或自动换算。"
     icon = "Ruler"
     name = "MaterialUnitCheck"

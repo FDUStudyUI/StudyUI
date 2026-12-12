@@ -91,7 +91,7 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class {class_name}(ScienceFormMixin, Component):
-    display_name = {("材料科学·" + item["title"])!r}
+    display_name = {item["title"]!r}
     description = {("可追溯的" + item["title"] + "；具体方法与前提见随仓库提供的手册。")!r}
     name = {class_name!r}
     icon = {contract_for(item["key"])["icon"]!r}

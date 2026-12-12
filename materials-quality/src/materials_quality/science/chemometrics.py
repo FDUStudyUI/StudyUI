@@ -252,7 +252,7 @@ def chemometrics(table=None, *, config=None, data=None, tables=None):
 CATALOG = [
     {
         "key": "materials.chemometrics",
-        "title": "PCA/PLS 化学计量学",
+        "title": "PCA/PLS",
         "function": "materials_quality.science.chemometrics:chemometrics",
         "category": "materials_analysis",
         "requirement": "显式样品划分的 PCA 特征与 PLS 回归",

@@ -32,7 +32,7 @@ from materials_quality.science.table_contract import (
 
 
 class BatchSpectrumAnalyzer(Component):
-    display_name = "材料批量·逐曲线光谱分析"
+    display_name = "逐曲线光谱"
     description = "逐条曲线扣基线、平滑、寻峰和积分；输出候选特征和描述统计，曲线数不代表独立单位数。"
     name = "BatchSpectrumAnalyzer"
     icon = "ChartNoAxesCombined"

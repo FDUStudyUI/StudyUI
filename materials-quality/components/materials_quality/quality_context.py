@@ -7,7 +7,7 @@ from materials_quality.quality_ui import QualityFormMixin, form_inputs, legacy_i
 
 
 class MaterialQualityContext(QualityFormMixin, Component):
-    display_name = "材料数据·共享规则与追溯"
+    display_name = "质量规则"
     description = "绑定原始表格指纹、来源声明和共享规则；各检查连接同一规则端口。"
     name = "MaterialQualityContext"
     icon = "Fingerprint"

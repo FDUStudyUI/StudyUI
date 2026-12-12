@@ -14,7 +14,7 @@ from materials_quality.science.table_contract import contract_identity, read_con
 
 
 class ElectricalAnalysis(Component):
-    display_name = "材料批量·I–V 与光响应分析"
+    display_name = "I–V"
     description = "逐曲线拟合指定电压窗，或按显式光照时刻测量幅度与 10%–90% 响应时间。"
     name = "ElectricalAnalysis"
     icon = "Zap"

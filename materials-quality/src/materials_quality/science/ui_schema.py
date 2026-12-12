@@ -501,6 +501,48 @@ def _field_inputs(spec, default_config, controllers=()):
     return [StrInput(**common, value="" if default is None else default)]
 
 
+
+_DEBUG_FIELD_WORDS = (
+    "内存",
+    "上限",
+    "节点数",
+    "插件",
+    "外部转换",
+    "转换命令",
+    "解码",
+    "缺失值",
+    "资源",
+    "调试",
+    "超时",
+    "最大迭代",
+    "迭代数",
+    "最多输出",
+    "输出测量点",
+)
+_STYLE_FIELD_WORDS = (
+    "图标题",
+    "颜色",
+    "dpi",
+    "图宽",
+    "图高",
+    "导出格式",
+    "出图预设",
+    "偏移",
+    "峰位注释",
+    "列显示名称",
+    "列单位",
+    "证据角色",
+    "说明的问题",
+)
+
+
+def _hidden_field(spec: dict) -> bool:
+    """Debug and presentation-only fields never belong on a scientific node."""
+    label = str(spec.get("label") or "")
+    path = str(spec.get("path") or "").lower()
+    return any(word in label or word in path for word in _DEBUG_FIELD_WORDS + _STYLE_FIELD_WORDS)
+
+
 def science_inputs(key, default):
     item, contract, specs = catalog_item(key), contract_for(key), fields_for(key)
     result = []
@@ -564,7 +606,22 @@ def science_inputs(key, default):
         if spec.get("default") is not None and not spec.get("when"):
             _put(controller_defaults, spec["path"], spec["default"])
     controllers = {path for spec in specs for path in spec.get("when", {})}
+    core_words = (
+        "列",
+        "方法",
+        "模式",
+        "图型",
+        "格式",
+        "来源",
+        "文件路径",
+        "阈值",
+        "置信",
+    )
     for spec in specs:
+        if _hidden_field(spec):
+            continue
+        if not any(word in str(spec.get("label") or "") for word in core_words):
+            spec = {**spec, "advanced": True}
         result.extend(_field_inputs(spec, controller_defaults, controllers))
     result.extend(
         [

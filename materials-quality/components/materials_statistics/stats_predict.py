@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceStatsPredict(ScienceFormMixin, Component):
-    display_name = "材料科学·预测模型"
-    description = "可追溯的预测模型；具体方法与前提见随仓库提供的手册。"
+    display_name = "预测"
+    description = "可追溯的预测；具体方法与前提见随仓库提供的手册。"
     name = "ScienceStatsPredict"
     icon = "BrainCircuit"
     ui_contract_version = 2

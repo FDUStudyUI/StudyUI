@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceVizStatistics(ScienceFormMixin, Component):
-    display_name = "材料科学·统计图表"
-    description = "可追溯的统计图表；具体方法与前提见随仓库提供的手册。"
+    display_name = "统计图"
+    description = "可追溯的统计图；具体方法与前提见随仓库提供的手册。"
     name = "ScienceVizStatistics"
     icon = "ChartColumnIncreasing"
     ui_contract_version = 2

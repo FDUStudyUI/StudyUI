@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceIoImageImport(ScienceFormMixin, Component):
-    display_name = "材料科学·图片文件导入"
-    description = "可追溯的图片文件导入；具体方法与前提见随仓库提供的手册。"
+    display_name = "图片导入"
+    description = "可追溯的图片导入；具体方法与前提见随仓库提供的手册。"
     name = "ScienceIoImageImport"
     icon = "Image"
     ui_contract_version = 2

@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class SciencePreprocessNormalize(ScienceFormMixin, Component):
-    display_name = "材料科学·数据归一化"
-    description = "可追溯的数据归一化；具体方法与前提见随仓库提供的手册。"
+    display_name = "归一化"
+    description = "可追溯的归一化；具体方法与前提见随仓库提供的手册。"
     name = "SciencePreprocessNormalize"
     icon = "SlidersHorizontal"
     ui_contract_version = 2

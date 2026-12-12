@@ -9,7 +9,7 @@ from materials_quality.science.canvas_adapter import _digest
 
 
 class MaterialBatchSummary(Component):
-    display_name = "批量·结果汇总"
+    display_name = "结果汇总"
     description = "每份样品一行，保留质量发现、分析指标、失败原因和完整追溯；生成独立 HTML 报告。"
     name = "MaterialBatchSummary"
     icon = "Files"

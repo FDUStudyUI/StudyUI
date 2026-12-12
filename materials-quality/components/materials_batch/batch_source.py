@@ -25,7 +25,7 @@ from materials_quality.science.io_nodes import table_import
 
 
 class MaterialBatchInput(Component):
-    display_name = "材料批量·文件与样品入口"
+    display_name = "文件入口"
     description = "多选文件或按样品列拆分完整数据；一份文件或一组样品作为独立任务。"
     name = "MaterialBatchInput"
     icon = "Files"

@@ -12,7 +12,7 @@ from materials_quality.science.model_comparison import MODEL_NAMES, compare_mode
 
 
 class MaterialModelComparison(Component):
-    display_name = "材料统计·多模型评估"
+    display_name = "多模型评估"
     description = "将输入表作为整体，用相同训练/测试划分比较多个模型；时间验证只使用过去训练。"
     name = "MaterialModelComparison"
     icon = "ChartNoAxesCombined"

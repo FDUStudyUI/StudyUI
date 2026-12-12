@@ -14,7 +14,7 @@ import pandas as pd
 from lfx.graph import Graph
 from PIL import Image
 
-from components.materials_sources.science_fixture_bundle import ScienceFixtureBundle
+from materials_quality.demos.components.science_fixture_bundle import ScienceFixtureBundle
 from materials_quality.science.catalog import PAPER_OPERATIONS, component_class, entries
 from materials_quality.science.ui_config_import import config_to_form
 from materials_quality.science.ui_schema import REPORT_COLLECTION_KEYS, contract_for, fields_for

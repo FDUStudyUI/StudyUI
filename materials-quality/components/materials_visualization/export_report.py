@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceExportReport(ScienceFormMixin, Component):
-    display_name = "材料科学·分析报告生成"
-    description = "可追溯的分析报告生成；具体方法与前提见随仓库提供的手册。"
+    display_name = "报告"
+    description = "可追溯的报告；具体方法与前提见随仓库提供的手册。"
     name = "ScienceExportReport"
     icon = "FileText"
     ui_contract_version = 2

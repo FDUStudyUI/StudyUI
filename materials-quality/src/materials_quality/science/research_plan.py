@@ -130,7 +130,7 @@ def research_plan(table=None, *, config=None, data=None, tables=None):
 CATALOG = [
     {
         "key": "materials.analysis_plan",
-        "title": "分步分析与局部重算",
+        "title": "分步分析",
         "function": "materials_quality.science.research_plan:research_plan",
         "category": "materials_analysis",
         "requirement": "有界纯计算任务图",

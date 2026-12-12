@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceExtractChartDigitize(ScienceFormMixin, Component):
-    display_name = "材料科学·图表数据提取"
-    description = "可追溯的图表数据提取；具体方法与前提见随仓库提供的手册。"
+    display_name = "图表取数"
+    description = "可追溯的图表取数；具体方法与前提见随仓库提供的手册。"
     name = "ScienceExtractChartDigitize"
     icon = "ChartLine"
     ui_contract_version = 2

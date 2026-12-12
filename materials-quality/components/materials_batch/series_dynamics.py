@@ -15,7 +15,7 @@ from materials_quality.science.series_dynamics import analyze_series
 
 
 class SeriesDynamics(Component):
-    display_name = "材料批量·时间序列动态分析"
+    display_name = "时序分析"
     description = "每条完整曲线独立平滑、异常点/持续增长/窗口变化检测及 HAC 线性趋势区间。"
     name = "SeriesDynamics"
     icon = "ChartLine"

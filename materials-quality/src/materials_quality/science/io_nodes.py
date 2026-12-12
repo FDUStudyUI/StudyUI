@@ -1082,11 +1082,11 @@ CATALOG = [
         "default_config": defaults,
     }
     for key, title, defaults in [
-        ("table_import", "表格文件导入", {"path": "", "header": 0, "delimiter": "auto"}),
-        ("text_import", "文本文件导入", {"path": "", "method": "lines"}),
-        ("pdf_import", "PDF 文件导入", {"path": "", "dpi": 150}),
-        ("image_import", "图片文件导入", {"path": ""}),
-        ("instrument_import", "仪器文件导入", {"path": "", "mode": "read"}),
-        ("database_import", "数据库接入", {"method": "sqlite", "path": "", "query": "SELECT * FROM samples"}),
+        ("table_import", "表格导入", {"path": "", "header": 0, "delimiter": "auto"}),
+        ("text_import", "文本导入", {"path": "", "method": "lines"}),
+        ("pdf_import", "PDF 导入", {"path": "", "dpi": 150}),
+        ("image_import", "图片导入", {"path": ""}),
+        ("instrument_import", "仪器导入", {"path": "", "mode": "read"}),
+        ("database_import", "数据库", {"method": "sqlite", "path": "", "query": "SELECT * FROM samples"}),
     ]
 ]

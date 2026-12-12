@@ -11,7 +11,7 @@ from pathlib import Path
 
 from components.materials_batch.batch_spectrum_analyzer import BatchSpectrumAnalyzer
 from components.materials_batch.contrast_study import ContrastStudy
-from components.materials_sources.science_fixture_bundle import ScienceFixtureBundle
+from materials_quality.demos.components.science_fixture_bundle import ScienceFixtureBundle
 from materials_quality.demos.catalog import ROOT, list_datasets, read_demo_bytes
 from materials_quality.science.ui_config_import import config_to_form
 from scripts.build_batch_examples import _dump, _id, _science

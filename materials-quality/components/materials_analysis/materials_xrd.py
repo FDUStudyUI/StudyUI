@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceMaterialsXrd(ScienceFormMixin, Component):
-    display_name = "材料科学·XRD 数据处理"
-    description = "可追溯的XRD 数据处理；具体方法与前提见随仓库提供的手册。"
+    display_name = "XRD"
+    description = "可追溯的XRD；具体方法与前提见随仓库提供的手册。"
     name = "ScienceMaterialsXrd"
     icon = "ChartLine"
     ui_contract_version = 2

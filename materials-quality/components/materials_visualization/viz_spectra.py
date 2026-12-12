@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceVizSpectra(ScienceFormMixin, Component):
-    display_name = "材料科学·光谱或衍射图"
-    description = "可追溯的光谱或衍射图；具体方法与前提见随仓库提供的手册。"
+    display_name = "光谱图"
+    description = "可追溯的光谱图；具体方法与前提见随仓库提供的手册。"
     name = "ScienceVizSpectra"
     icon = "Waves"
     ui_contract_version = 2

@@ -7,7 +7,7 @@ from materials_quality.canvas_support import findings_table
 
 
 class MaterialQualitySummary(Component):
-    display_name = "材料数据·检查报告汇总"
+    display_name = "质量汇总"
     description = "汇总已完成的检查报告；无检查或有问题时不会给出全部通过。"
     icon = "ClipboardList"
     name = "MaterialQualitySummary"

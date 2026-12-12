@@ -11,7 +11,7 @@ from materials_quality.skills.registry import digest
 
 
 class ResearchSkillExecutor(Component):
-    display_name = "科研技能·分析执行"
+    display_name = "分析执行"
     description = "执行与输入绑定的计划，输出表格、特征、曲线、分组、图件和追溯；过期或未确认计划停止执行。"
     name = "ResearchSkillExecutor"
     icon = "FlaskConical"

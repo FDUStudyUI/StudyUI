@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceLitExtract(ScienceFormMixin, Component):
-    display_name = "材料科学·材料与性能信息提取"
-    description = "可追溯的材料与性能信息提取；具体方法与前提见随仓库提供的手册。"
+    display_name = "信息提取"
+    description = "可追溯的信息提取；具体方法与前提见随仓库提供的手册。"
     name = "ScienceLitExtract"
     icon = "ScanText"
     ui_contract_version = 2

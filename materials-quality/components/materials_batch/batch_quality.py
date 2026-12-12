@@ -9,7 +9,7 @@ from materials_quality.quality_ui import QualityFormMixin, form_inputs, legacy_i
 
 
 class MaterialBatchQuality(QualityFormMixin, Component):
-    display_name = "批量·共享质量检查"
+    display_name = "质量检查"
     description = "对每份完整样品执行所选规则，保留原始值，标记需要复核或跳过的样品。"
     name = "MaterialBatchQuality"
     icon = "ShieldCheck"

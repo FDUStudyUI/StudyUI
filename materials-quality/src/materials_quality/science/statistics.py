@@ -430,16 +430,16 @@ def evaluate(table=None, *, config=None, data=None, tables=None):
 
 
 _ENTRIES = [
-    ("grouped", "分组统计", {"group": "group", "columns": ["value"]}),
-    ("distribution", "分布检查", {"column": "value", "bins": "auto"}),
-    ("correlation", "相关性分析", {"columns": ["x", "y"], "method": "pearson"}),
-    ("significance", "显著性检验", {"group": "group", "column": "value", "method": "welch"}),
+    ("grouped", "分组", {"group": "group", "columns": ["value"]}),
+    ("distribution", "分布", {"column": "value", "bins": "auto"}),
+    ("correlation", "相关", {"columns": ["x", "y"], "method": "pearson"}),
+    ("significance", "显著性", {"group": "group", "column": "value", "method": "welch"}),
     ("multiple", "多重比较", {"column": "pvalue", "method": "holm"}),
-    ("regression", "回归分析", {"features": ["x"], "target": "y", "method": "linear", "seed": 42}),
-    ("predict", "预测模型", {"features": ["x"], "target": "y", "method": "random_forest", "seed": 42}),
+    ("regression", "回归", {"features": ["x"], "target": "y", "method": "linear", "seed": 42}),
+    ("predict", "预测", {"features": ["x"], "target": "y", "method": "random_forest", "seed": 42}),
     (
         "evaluate",
-        "模型评估",
+        "评估",
         {"features": ["x"], "target": "y", "method": "cv", "model_method": "linear", "seed": 42},
     ),
 ]
