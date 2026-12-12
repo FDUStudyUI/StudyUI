@@ -26,7 +26,11 @@ class ResearchSkillPlanner(Component):
     inputs = planner_inputs()
     outputs = [
         Output(
-            name="plan", display_name="经校验的分析计划", method="build_plan", group_outputs=False, cache=False
+            name="plan",
+            display_name="经校验的分析计划",
+            method="build_plan",
+            group_outputs=False,
+            cache=False,
         ),
         Output(
             name="preview",

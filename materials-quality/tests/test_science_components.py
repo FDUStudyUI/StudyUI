@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_catalog_has_distinct_real_operations():
     items = entries()
-    assert len(items) == 48
+    assert len(items) == 49
     assert len({item["key"] for item in items}) == len(items)
     for item in items:
         assert callable(get(item["key"])["callable"])

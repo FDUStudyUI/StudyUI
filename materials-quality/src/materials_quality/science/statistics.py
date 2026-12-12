@@ -443,6 +443,11 @@ _ENTRIES = [
         {"features": ["x"], "target": "y", "method": "cv", "model_method": "linear", "seed": 42},
     ),
 ]
+_ANALYSIS_DEFAULTS = {"method": "grouped"}
+for _name, _title, _default in _ENTRIES:
+    for _key, _value in _default.items():
+        _ANALYSIS_DEFAULTS[f"{_name}_method" if _key == "method" else _key] = _value
+
 CATALOG = [
     {
         "key": f"stats.{name}",
@@ -457,3 +462,16 @@ CATALOG = [
     }
     for name, title, default in _ENTRIES
 ]
+CATALOG.append(
+    {
+        "key": "stats.analysis",
+        "title": "统计",
+        "function": "materials_quality.science.canvas_adapter:stats_analysis",
+        "category": "statistics",
+        "requirement": "统计",
+        "table_input": True,
+        "data_input": True,
+        "tables_input": False,
+        "default_config": _ANALYSIS_DEFAULTS,
+    }
+)

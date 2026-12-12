@@ -521,6 +521,23 @@ _DEBUG_FIELD_WORDS = (
     "最多输出",
     "输出测量点",
 )
+_SECONDARY_FIELD_WORDS = (
+    "ID 列",
+    "样本 ID",
+    "分组列",
+    "时间列",
+    "分组键",
+    "置信水平",
+    "置信区间",
+    "趋势",
+    "单位列",
+    "来源类型",
+    "日期格式",
+    "索引列",
+    "百分比列",
+    "缺失标记",
+)
+
 _STYLE_FIELD_WORDS = (
     "图标题",
     "颜色",
@@ -542,7 +559,10 @@ def _advanced_field(spec: dict) -> bool:
     """Keep tuning controls off the compact card without removing saved inputs."""
     label = str(spec.get("label") or "")
     path = str(spec.get("path") or "").lower()
-    return any(word in label or word in path for word in _DEBUG_FIELD_WORDS + _STYLE_FIELD_WORDS)
+    return any(
+        word in label or word in path
+        for word in _DEBUG_FIELD_WORDS + _SECONDARY_FIELD_WORDS + _STYLE_FIELD_WORDS
+    )
 
 
 def science_inputs(key, default):

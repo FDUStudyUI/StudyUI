@@ -437,6 +437,20 @@ def _restore_contract(table, upstream):
     return restored
 
 
+def stats_analysis(table=None, *, config=None, data=None, tables=None):
+    """Dispatch the merged statistics node to its selected operation."""
+    from .catalog import get
+
+    config = dict(config or {})
+    method = str(config.pop("method", "grouped"))
+    key = f"stats.{method}"
+    sub_method = config.pop(f"{method}_method", None)
+    if sub_method is not None:
+        config["method"] = sub_method
+    operation = get(key)["callable"]
+    return operation(table, config=config, data=data, tables=tables)
+
+
 def execute(component, key):
     from materials_quality.batch.packet import is_batch
 

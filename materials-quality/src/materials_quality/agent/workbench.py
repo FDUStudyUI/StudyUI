@@ -55,6 +55,18 @@ def _batch_spectrum_form_class():
     return module.BatchSpectrumAnalyzer
 
 
+# Replaced by one node with a method selector; kept installed so saved flows load.
+LEGACY_PALETTE_TYPES = {
+    "ScienceStatsGrouped",
+    "ScienceStatsDistribution",
+    "ScienceStatsCorrelation",
+    "ScienceStatsSignificance",
+    "ScienceStatsMultiple",
+    "ScienceStatsRegression",
+    "ScienceStatsPredict",
+    "ScienceStatsEvaluate",
+}
+
 CATEGORY_LABELS = {
     "materials_analysis": "分析",
     "materials_batch": "批量",
@@ -200,7 +212,13 @@ def create_app(
 
         labeled = {}
         for group_name, group in compact_component_catalog(client.component_catalog()).items():
-            labeled[CATEGORY_LABELS.get(group_name, group_name)] = group
+            kept = {
+                name: component
+                for name, component in group.items()
+                if name not in LEGACY_PALETTE_TYPES
+            }
+            if kept:
+                labeled[CATEGORY_LABELS.get(group_name, group_name)] = kept
         return labeled
 
     @app.get("/api/v1/projects/")

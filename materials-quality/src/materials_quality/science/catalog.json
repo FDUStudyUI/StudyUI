@@ -7263,6 +7263,1102 @@
     ]
   },
   {
+    "key": "stats.analysis",
+    "title": "统计",
+    "function": "materials_quality.science.canvas_adapter:stats_analysis",
+    "category": "statistics",
+    "requirement": "统计",
+    "table_input": true,
+    "data_input": true,
+    "tables_input": false,
+    "default_config": {
+      "method": "grouped",
+      "group": "group",
+      "columns": [
+        "x",
+        "y"
+      ],
+      "column": "pvalue",
+      "bins": "auto",
+      "correlation_method": "pearson",
+      "significance_method": "welch",
+      "multiple_method": "holm",
+      "features": [
+        "x"
+      ],
+      "target": "y",
+      "regression_method": "linear",
+      "seed": 42,
+      "predict_method": "random_forest",
+      "evaluate_method": "cv",
+      "model_method": "linear"
+    },
+    "directory": "materials_statistics",
+    "filename": "stats_analysis",
+    "class_name": "ScienceStatsAnalysis",
+    "category_label": "统计与建模",
+    "table_output": true,
+    "artifacts_output": true,
+    "upload_types": [],
+    "icon": "ChartNoAxesCombined",
+    "method_path": "method",
+    "table_methods": [
+      "grouped",
+      "correlation",
+      "significance",
+      "multiple",
+      "regression",
+      "predict",
+      "evaluate"
+    ],
+    "context_input": false,
+    "reports_input": true,
+    "ui_version": 2,
+    "features_output": false,
+    "form_fields": [
+      {
+        "path": "method",
+        "label": "统计方法",
+        "kind": "choice",
+        "default": "grouped",
+        "choices": [
+          "grouped",
+          "distribution",
+          "correlation",
+          "significance",
+          "multiple",
+          "regression",
+          "predict",
+          "evaluate"
+        ],
+        "advanced": false,
+        "info": "选择统计方法后只显示该方法需要的参数；切换方法不会改动已运行的结果。",
+        "when": {},
+        "required": false
+      },
+      {
+        "path": "group",
+        "label": "分组列",
+        "kind": "str",
+        "default": "group",
+        "choices": [],
+        "advanced": false,
+        "info": "输入自定义分组列名；标签不能缺失。",
+        "when": {
+          "method": [
+            "grouped",
+            "significance",
+            "multiple"
+          ]
+        },
+        "required": true
+      },
+      {
+        "path": "group_by",
+        "label": "多级分组列",
+        "kind": "list",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "可选，优先于单个分组列；例如条件、样品、曲线。",
+        "when": {
+          "method": [
+            "grouped"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "normalize_by_group",
+        "label": "各组先除以自身均值",
+        "kind": "bool",
+        "default": false,
+        "choices": [],
+        "advanced": false,
+        "info": "分别对每组每个数值列归一化；零均值时报错。",
+        "when": {
+          "method": [
+            "grouped"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "output_format",
+        "label": "输出布局",
+        "kind": "choice",
+        "default": "long",
+        "choices": [
+          "long",
+          "wide"
+        ],
+        "advanced": false,
+        "info": "long 每个变量一行；wide 将变量与统计量展开为列。",
+        "when": {
+          "method": [
+            "grouped"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "columns",
+        "label": "统计数值列",
+        "kind": "list",
+        "default": [
+          "value"
+        ],
+        "choices": [],
+        "advanced": false,
+        "info": "填写有限数值列名；每组计算数量、均值、样本标准差和分位数。",
+        "when": {
+          "method": [
+            "grouped",
+            "correlation"
+          ]
+        },
+        "required": true
+      },
+      {
+        "path": "units",
+        "label": "列单位",
+        "kind": "dict",
+        "default": {},
+        "choices": [],
+        "advanced": false,
+        "info": "列名到单位的映射；单观测组的样本标准差未定义。",
+        "when": {
+          "method": [
+            "grouped",
+            "distribution"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "column",
+        "label": "数值列",
+        "kind": "str",
+        "default": "value",
+        "choices": [],
+        "advanced": false,
+        "info": "至少三个有限且非常数的观测值；输出直方图、Q-Q 图和 Shapiro 检验信息，无表输出。",
+        "when": {
+          "method": [
+            "distribution",
+            "significance",
+            "multiple"
+          ]
+        },
+        "required": true
+      },
+      {
+        "path": "bins",
+        "label": "直方图分箱",
+        "kind": "str",
+        "default": "auto",
+        "choices": [],
+        "advanced": false,
+        "info": "填写正整数，或 auto、fd、doane、scott、stone、rice、sturges、sqrt。",
+        "when": {
+          "method": [
+            "distribution"
+          ]
+        },
+        "required": false,
+        "converter": "histogram_bins"
+      },
+      {
+        "path": "profile",
+        "label": "图件用途",
+        "kind": "choice",
+        "default": "preview",
+        "choices": [
+          "preview",
+          "paper"
+        ],
+        "advanced": false,
+        "info": "preview 用于预览；paper 默认导出 PNG、SVG、PDF、TIFF。",
+        "when": {
+          "method": [
+            "distribution"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "formats",
+        "label": "导出格式",
+        "kind": "list",
+        "default": null,
+        "choices": [
+          "png",
+          "svg",
+          "pdf",
+          "tiff"
+        ],
+        "advanced": false,
+        "info": "可从列表选择 png、svg、pdf、tiff；留空采用所选用途的默认格式。",
+        "when": {
+          "method": [
+            "distribution"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "dpi",
+        "label": "分辨率 DPI",
+        "kind": "int",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "72 至 1200；留空按用途选择，TIFF 至少 600 DPI。",
+        "when": {
+          "method": [
+            "distribution"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "data_kind",
+        "label": "数据来源类型",
+        "kind": "choice",
+        "default": "unspecified",
+        "choices": [
+          "unspecified",
+          "synthetic",
+          "measured",
+          "simulated",
+          "derived"
+        ],
+        "advanced": false,
+        "info": "准确标识实测、模拟、合成或派生数据，图件将记录来源。",
+        "when": {
+          "method": [
+            "distribution"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "output_dir",
+        "label": "输出目录",
+        "kind": "str",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "留空自动创建临时目录；填写本机可写目录。",
+        "when": {
+          "method": [
+            "distribution",
+            "regression",
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "overwrite",
+        "label": "覆盖同名文件",
+        "kind": "bool",
+        "default": false,
+        "choices": [],
+        "advanced": false,
+        "info": "关闭时为已有文件生成唯一文件名，保留旧结果。",
+        "when": {
+          "method": [
+            "distribution",
+            "regression",
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "correlation_method",
+        "label": "相关方法（相关）",
+        "kind": "choice",
+        "default": "pearson",
+        "choices": [
+          "pearson",
+          "spearman",
+          "kendall"
+        ],
+        "advanced": false,
+        "info": "Pearson 为线性相关；Spearman 与 Kendall 为秩相关。",
+        "when": {
+          "method": [
+            "correlation"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "alpha",
+        "label": "置信区间显著性水平",
+        "kind": "float",
+        "default": 0.05,
+        "choices": [],
+        "advanced": false,
+        "info": "0 与 1 之间；Pearson 区间置信度为 1-alpha。",
+        "when": {
+          "correlation_method": [
+            "pearson"
+          ],
+          "method": [
+            "correlation",
+            "significance",
+            "multiple",
+            "regression",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "significance_method",
+        "label": "检验方法（显著性）",
+        "kind": "choice",
+        "default": "welch",
+        "choices": [
+          "welch",
+          "independent_t",
+          "paired_t",
+          "mannwhitney",
+          "anova",
+          "kruskal"
+        ],
+        "advanced": false,
+        "info": "Welch 等双组方法需恰好两组；ANOVA 和 Kruskal 可比较多组。",
+        "when": {
+          "method": [
+            "significance"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "groups",
+        "label": "参与比较的组",
+        "kind": "list",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "留空使用全部组；填写组标签并保留比较顺序，不能重复。",
+        "when": {
+          "method": [
+            "significance",
+            "multiple"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "subject",
+        "label": "独立实验单位 ID 列",
+        "kind": "str",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "可选。独立检验中 ID 必须唯一且非缺失；技术重复需先聚合。",
+        "when": {
+          "method": [
+            "significance",
+            "multiple"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "pair_id",
+        "label": "配对 ID 列",
+        "kind": "str",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "配对 t 检验必填。每个 ID 在每组仅有一条记录，不按行顺序猜测配对。",
+        "when": {
+          "significance_method": [
+            "paired_t"
+          ],
+          "method": [
+            "significance"
+          ]
+        },
+        "required": true
+      },
+      {
+        "path": "incomplete_pairs",
+        "label": "不完整配对处理",
+        "kind": "choice",
+        "default": "error",
+        "choices": [
+          "error",
+          "drop"
+        ],
+        "advanced": false,
+        "info": "默认报错；选择 drop 明确丢弃不完整配对。",
+        "when": {
+          "significance_method": [
+            "paired_t"
+          ],
+          "method": [
+            "significance"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "multiple_method",
+        "label": "多重比较方法（多重比较）",
+        "kind": "choice",
+        "default": "holm",
+        "choices": [
+          "holm",
+          "fdr",
+          "tukey",
+          "dunn"
+        ],
+        "advanced": false,
+        "info": "Holm/FDR 校正已有 p 值；Tukey/Dunn 从分组原始测量值进行比较。",
+        "when": {
+          "method": [
+            "multiple"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "correction",
+        "label": "Dunn 校正方法",
+        "kind": "choice",
+        "default": "holm",
+        "choices": [
+          "holm",
+          "fdr"
+        ],
+        "advanced": false,
+        "info": "对 Dunn 成对比较的 p 值应用 Holm 或 Benjamini-Hochberg FDR。",
+        "when": {
+          "multiple_method": [
+            "dunn"
+          ],
+          "method": [
+            "multiple"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "regression_method",
+        "label": "回归模型（回归）",
+        "kind": "choice",
+        "default": "linear",
+        "choices": [
+          "linear",
+          "polynomial",
+          "ridge",
+          "lasso"
+        ],
+        "advanced": false,
+        "info": "先拆分训练/测试集，再拟合缩放器；输出测试集结果、模型及清单。",
+        "when": {
+          "method": [
+            "regression"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "features",
+        "label": "特征列（按顺序）",
+        "kind": "list",
+        "default": [
+          "x"
+        ],
+        "choices": [],
+        "advanced": false,
+        "info": "填写互不重复的有限数值列名，顺序与模型一致；不能包含目标列。",
+        "when": {
+          "method": [
+            "regression",
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": true
+      },
+      {
+        "path": "target",
+        "label": "目标列",
+        "kind": "str",
+        "default": "y",
+        "choices": [],
+        "advanced": false,
+        "info": "训练时必填有限数值列；读取已保存模型时可留空使用清单中的目标列。",
+        "when": {
+          "method": [
+            "regression",
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": true
+      },
+      {
+        "path": "id_column",
+        "label": "样本 ID 列",
+        "kind": "str",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "可选。必须唯一且非缺失，用于记录训练和测试样本。",
+        "when": {
+          "method": [
+            "regression",
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "group_column",
+        "label": "独立样本分组列",
+        "kind": "str",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "同一试样的重复测量使用相同标签，避免泄漏；至少两组。",
+        "when": {
+          "method": [
+            "regression",
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "seed",
+        "label": "随机种子",
+        "kind": "int",
+        "default": 42,
+        "choices": [],
+        "advanced": false,
+        "info": "非负整数；固定数据拆分及随机模型。",
+        "when": {
+          "method": [
+            "regression",
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "validation_split",
+        "label": "验证拆分策略",
+        "kind": "choice",
+        "default": "random",
+        "choices": [
+          "random",
+          "chronological_split"
+        ],
+        "advanced": false,
+        "info": "random 保留原随机/按试样分组拆分；chronological_split 按时间留出后段；blocked_cv 需选择 cv，逐块只用过去训练。",
+        "when": {
+          "method": [
+            "regression",
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "time_column",
+        "label": "时间或测量顺序列",
+        "kind": "str",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "选择有限数值或有效日期时间列；按时间稳定排序，同一时间不跨训练/测试。试样分组跨边界时明确报错。",
+        "when": {
+          "validation_split": [
+            "chronological_split"
+          ],
+          "method": [
+            "regression",
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": true
+      },
+      {
+        "path": "residual_diagnostics",
+        "label": "输出残差诊断",
+        "kind": "bool",
+        "default": false,
+        "choices": [],
+        "advanced": false,
+        "info": "报告留出残差的均值、离散和顺序相关摘要；不能证明模型假设成立。",
+        "when": {
+          "method": [
+            "regression",
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "linear_trend_ci",
+        "label": "单变量线性均值置信带",
+        "kind": "bool",
+        "default": false,
+        "choices": [],
+        "advanced": false,
+        "info": "仅非正则化单变量 OLS；限训练特征范围内的均值区间，非个体预测或未来外推区间。检出异方差时不输出经典置信带。",
+        "when": {
+          "method": [
+            "regression",
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "confidence_level",
+        "label": "均值置信水平",
+        "kind": "float",
+        "default": 0.95,
+        "choices": [],
+        "advanced": false,
+        "info": "0 与 1 之间；有限样本 t 区间仍需线性、独立、正态误差和方差齐性假设。",
+        "when": {
+          "linear_trend_ci": [
+            true
+          ],
+          "method": [
+            "regression",
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "test_size",
+        "label": "测试集比例",
+        "kind": "float",
+        "default": 0.2,
+        "choices": [],
+        "advanced": false,
+        "info": "0 与 1 之间；训练和测试各需至少两个样本。",
+        "when": {
+          "method": [
+            "regression",
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "degree",
+        "label": "多项式阶数",
+        "kind": "int",
+        "default": 2,
+        "choices": [],
+        "advanced": false,
+        "info": "1 至 8 的整数；仅在训练数据上拟合。",
+        "when": {
+          "regression_method": [
+            "polynomial"
+          ],
+          "method": [
+            "regression",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "max_iter",
+        "label": "Lasso 最大迭代数",
+        "kind": "int",
+        "default": 10000,
+        "choices": [],
+        "advanced": false,
+        "info": "正整数；未收敛时可增加迭代数。",
+        "when": {
+          "regression_method": [
+            "lasso"
+          ],
+          "method": [
+            "regression",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "prediction_task",
+        "label": "预测任务",
+        "kind": "choice",
+        "default": "train",
+        "choices": [
+          "train",
+          "saved"
+        ],
+        "advanced": false,
+        "info": "train 训练新模型；saved 使用本机模型或上游清单，自动读取清单中的特征顺序。",
+        "when": {
+          "method": [
+            "predict"
+          ]
+        },
+        "required": false,
+        "ui_only": true
+      },
+      {
+        "path": "model_path",
+        "label": "已有模型路径",
+        "kind": "str",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "可选。本机 .skops 文件或模型清单 .json；优先读取已有模型。",
+        "when": {
+          "prediction_task": [
+            "saved"
+          ],
+          "method": [
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "manifest_path",
+        "label": "模型清单路径",
+        "kind": "str",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "可选。生成的 model-manifest.json；上游 Data 也可提供。",
+        "when": {
+          "prediction_task": [
+            "saved"
+          ],
+          "method": [
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "predict_method",
+        "label": "预测（预测）",
+        "kind": "choice",
+        "default": "random_forest",
+        "choices": [
+          "random_forest",
+          "gradient_boosting",
+          "svr"
+        ],
+        "advanced": false,
+        "info": "无已有模型输入时训练；同一试样重复测量应填写独立样本分组列。",
+        "when": {
+          "prediction_task": [
+            "train"
+          ],
+          "method": [
+            "predict"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "n_estimators",
+        "label": "树的数量",
+        "kind": "int",
+        "default": 100,
+        "choices": [],
+        "advanced": false,
+        "info": "正整数；模型固定单线程，数量增加会提高运行成本。",
+        "when": {
+          "predict_method": [
+            "random_forest",
+            "gradient_boosting"
+          ],
+          "prediction_task": [
+            "train"
+          ],
+          "method": [
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "max_depth",
+        "label": "树最大深度",
+        "kind": "int",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "正整数；留空时随机森林不限制深度，梯度提升使用深度 3。",
+        "when": {
+          "predict_method": [
+            "random_forest",
+            "gradient_boosting"
+          ],
+          "prediction_task": [
+            "train"
+          ],
+          "method": [
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "C",
+        "label": "SVR 惩罚参数 C",
+        "kind": "float",
+        "default": 10.0,
+        "choices": [],
+        "advanced": false,
+        "info": "有限正数；输入特征由训练集拟合的标准化器变换。",
+        "when": {
+          "predict_method": [
+            "svr"
+          ],
+          "prediction_task": [
+            "train"
+          ],
+          "method": [
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "epsilon",
+        "label": "SVR 不敏感区间",
+        "kind": "float",
+        "default": 0.1,
+        "choices": [],
+        "advanced": false,
+        "info": "有限非负数，使用目标值的单位。",
+        "when": {
+          "predict_method": [
+            "svr"
+          ],
+          "prediction_task": [
+            "train"
+          ],
+          "method": [
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "kernel",
+        "label": "SVR 核函数",
+        "kind": "choice",
+        "default": "rbf",
+        "choices": [
+          "rbf",
+          "linear",
+          "poly",
+          "sigmoid"
+        ],
+        "advanced": false,
+        "info": "选择 sklearn SVR 支持的普通核函数。",
+        "when": {
+          "predict_method": [
+            "svr"
+          ],
+          "prediction_task": [
+            "train"
+          ],
+          "method": [
+            "predict",
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "evaluation_task",
+        "label": "评估数据来源",
+        "kind": "choice",
+        "default": "train",
+        "choices": [
+          "train",
+          "saved",
+          "predictions"
+        ],
+        "advanced": false,
+        "info": "train 训练评估；saved 读取已有模型清单；predictions 计算已有真实值和预测值的指标。",
+        "when": {
+          "method": [
+            "evaluate"
+          ]
+        },
+        "required": false,
+        "ui_only": true
+      },
+      {
+        "path": "y_true",
+        "label": "已有真实值列",
+        "kind": "str",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "与预测值列一起填写时直接计算指标；上游 Data 也可提供两个数组。",
+        "when": {
+          "evaluation_task": [
+            "predictions"
+          ],
+          "method": [
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "y_pred",
+        "label": "已有预测值列",
+        "kind": "str",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "与真实值列对齐且至少两个有限观测；此模式不训练或保存模型。",
+        "when": {
+          "evaluation_task": [
+            "predictions"
+          ],
+          "method": [
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "evaluate_method",
+        "label": "重新训练的评估方式（评估）",
+        "kind": "choice",
+        "default": "cv",
+        "choices": [
+          "cv",
+          "holdout"
+        ],
+        "advanced": false,
+        "info": "无已有模型或预测数据输入时，按所选方式训练并计算评估指标。",
+        "when": {
+          "evaluation_task": [
+            "train"
+          ],
+          "method": [
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "model_method",
+        "label": "训练模型",
+        "kind": "choice",
+        "default": "linear",
+        "choices": [
+          "linear",
+          "polynomial",
+          "ridge",
+          "lasso",
+          "random_forest",
+          "gradient_boosting",
+          "svr"
+        ],
+        "advanced": false,
+        "info": "交叉验证每折独立拟合预处理，holdout 仅在训练集拟合。",
+        "when": {
+          "evaluation_task": [
+            "train"
+          ],
+          "method": [
+            "evaluate"
+          ]
+        },
+        "required": false
+      },
+      {
+        "path": "models",
+        "label": "比较多个候选模型（可选）",
+        "kind": "list",
+        "default": null,
+        "choices": [],
+        "advanced": false,
+        "info": "留空使用单个训练模型；选多个时用完全一致的留出/验证折比较，输出分数表，不自动重训或保存胜出者。",
+        "when": {
+          "evaluation_task": [
+            "train"
+          ],
+          "method": [
+            "evaluate"
+          ]
+        },
+        "required": false,
+        "suggestions": [
+          "linear",
+          "polynomial",
+          "ridge",
+          "lasso",
+          "random_forest",
+          "gradient_boosting",
+          "svr"
+        ]
+      },
+      {
+        "path": "folds",
+        "label": "交叉验证折数",
+        "kind": "int",
+        "default": 5,
+        "choices": [],
+        "advanced": false,
+        "info": "至少 2 折，每折至少两个测试观测；分组验证的组数不能少于折数。",
+        "when": {
+          "evaluate_method": [
+            "cv"
+          ],
+          "evaluation_task": [
+            "train"
+          ],
+          "method": [
+            "evaluate"
+          ]
+        },
+        "required": false
+      }
+    ]
+  },
+  {
     "key": "viz.performance",
     "title": "性能图",
     "function": "materials_quality.science.visualization:performance",

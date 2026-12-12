@@ -181,7 +181,11 @@ class BatchSpectrumAnalyzer(Component):
             cache=False,
         ),
         Output(
-            name="curves", display_name="完整处理曲线", method="build_curves", group_outputs=False, cache=False
+            name="curves",
+            display_name="完整处理曲线",
+            method="build_curves",
+            group_outputs=False,
+            cache=False,
         ),
         Output(
             name="groups",
