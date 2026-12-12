@@ -467,9 +467,7 @@ def table_import(table=None, *, config=None, data=None, tables=None):
     configured_warnings = config.get("warnings")
     if configured_warnings:
         extra = (
-            json.loads(configured_warnings)
-            if isinstance(configured_warnings, str)
-            else configured_warnings
+            json.loads(configured_warnings) if isinstance(configured_warnings, str) else configured_warnings
         )
         warnings = [*extra, *warnings]
     if header_diagnostics.get("renamed_columns"):

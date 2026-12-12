@@ -43,9 +43,7 @@ class Flow:
         data_dir.mkdir(parents=True, exist_ok=True)
         csv_path = data_dir / f"science-{slug}.csv"
         pd.DataFrame(bundle["records"]).to_csv(csv_path, index=False)
-        self.source = component_class("io.table_import")().set(
-            cfg_path=csv_path.relative_to(ROOT).as_posix()
-        )
+        self.source = component_class("io.table_import")().set(cfg_path=csv_path.relative_to(ROOT).as_posix())
         self.source.set_id(f"ScienceIoTableImport-{slug}")
         self.nodes = {}
         self.depth = {self.source.get_id(): 0}

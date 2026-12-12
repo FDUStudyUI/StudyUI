@@ -212,11 +212,7 @@ def create_app(
 
         labeled = {}
         for group_name, group in compact_component_catalog(client.component_catalog()).items():
-            kept = {
-                name: component
-                for name, component in group.items()
-                if name not in LEGACY_PALETTE_TYPES
-            }
+            kept = {name: component for name, component in group.items() if name not in LEGACY_PALETTE_TYPES}
             if kept:
                 labeled[CATEGORY_LABELS.get(group_name, group_name)] = kept
         return labeled

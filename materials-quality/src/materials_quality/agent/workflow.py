@@ -337,7 +337,6 @@ def _component_map(catalog):
     return result
 
 
-
 PREVIEW_TYPE = "StudyUIResultPreview"
 _PREVIEW_INPUTS = (
     ("table", "input_table"),
