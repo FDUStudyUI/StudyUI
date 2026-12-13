@@ -1,14 +1,10 @@
 """Boundary regression: persistence writes are atomic-clean; corrupt catalogs raise actionable errors."""
 
-import json
 import os
 
-import pytest
 from fastapi.testclient import TestClient
 
-import materials_quality.agent.store as store_module
 import materials_quality.agent.workbench as workbench_module
-from materials_quality.agent.store import SessionStore
 
 
 class _FakeHarnessStore:
@@ -36,21 +32,6 @@ def _workspace_file(tmp_path):
     return path
 
 
-def test_store_workspace_write_failure_leaves_no_temp_file(tmp_path, monkeypatch):
-    workspace_file = _workspace_file(tmp_path)
-    store = SessionStore(tmp_path / "db.sqlite3", workspace_file=workspace_file)
-
-    def boom(*args, **kwargs):
-        raise OSError("simulated replace failure")
-
-    monkeypatch.setattr(store_module.os, "replace", boom)
-    with pytest.raises(OSError):
-        store.create_project("New project")
-
-    assert list(tmp_path.glob("*.tmp")) == []
-    assert json.loads(workspace_file.read_text(encoding="utf-8"))["projects"] == []
-
-
 def test_workbench_workspace_write_failure_leaves_no_temp_file(tmp_path, monkeypatch):
     for name in ("workflows", "components", "frontend/assets"):
         (tmp_path / name).mkdir(parents=True)
@@ -70,24 +51,6 @@ def test_workbench_workspace_write_failure_leaves_no_temp_file(tmp_path, monkeyp
     assert response.status_code == 500, response.text
     assert list(tmp_path.glob("*.tmp")) == []
     assert workspace_file.read_text(encoding="utf-8") == before
-
-
-@pytest.mark.parametrize(
-    "broken",
-    [
-        "{not json",
-        '{"projects": null, "workspaces": [], "variables": []}',
-        '{"projects": [{"id": "p"}], "workspaces": [], "variables": []}',
-        '{"projects": [], "workspaces": "nope", "variables": []}',
-    ],
-)
-def test_corrupt_workspace_catalog_raises_actionable_error(tmp_path, broken):
-    workspace_file = tmp_path / "workspace.json"
-    workspace_file.write_text(broken, encoding="utf-8")
-    store = SessionStore(tmp_path / "db.sqlite3", workspace_file=workspace_file)
-
-    with pytest.raises(ValueError, match="workspace|工作区|目录"):
-        store.list_projects()
 
 
 def test_workbench_reports_corrupt_workspace_catalog_as_clear_error(tmp_path):

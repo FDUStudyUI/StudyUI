@@ -9,7 +9,6 @@ import pandas as pd
 import pytest
 
 from materials_quality.agent import direct_tools
-from materials_quality.agent.harness import TOOLS
 
 FIXTURES = Path(__file__).resolve().parents[1] / "testfixtures" / "harness_bench" / "fixtures"
 HARD_FIXTURES = Path(__file__).resolve().parents[1] / "testfixtures" / "harness_bench" / "fixtures_hard"
@@ -21,19 +20,6 @@ def table(name: str) -> pd.DataFrame:
 
 def hard_table(name: str) -> pd.DataFrame:
     return pd.read_csv(HARD_FIXTURES / name)
-
-
-def test_new_tools_are_registered():
-    names = {row["function"]["name"] for row in TOOLS}
-    assert {
-        "run_science_operation",
-        "analyze_battery_cycles",
-        "audit_table_quality",
-        "read_research_text",
-    } <= names
-    schema = next(row for row in TOOLS if row["function"]["name"] == "run_science_operation")
-    assert "materials.mechanics" in schema["function"]["parameters"]["properties"]["operation"]["enum"]
-    assert "io.table_import" not in schema["function"]["parameters"]["properties"]["operation"]["enum"]
 
 
 def test_mechanics_operation_returns_exact_fixture_values():
@@ -115,86 +101,6 @@ def test_battery_columns_are_inferred_when_omitted():
     }
     assert battery["retention_pct_at_last_cycle"] == pytest.approx(80.0, abs=1e-6)
     assert battery["mean_coulombic_efficiency_pct_cycles_2_to_last"] == pytest.approx(99.7, abs=1e-3)
-
-
-def test_direct_analysis_intent_is_narrow():
-    from materials_quality.agent.harness import _direct_analysis_intent
-
-    file_path = r"D:\data\tensile.csv"
-    assert _direct_analysis_intent(f"Compute the modulus from {file_path} and end with JSON.")
-    assert _direct_analysis_intent(f"Audit {file_path} for missing and duplicate rows.")
-    assert not _direct_analysis_intent(f"Build a workflow from {file_path}.")
-    assert not _direct_analysis_intent("Compute the modulus from this dataset.")
-
-
-def test_direct_analysis_fast_path_uses_compact_context(tmp_path):
-    from materials_quality.agent.file_workflow_client import FileWorkflowClient
-    from materials_quality.agent.harness import StudyUIAgent
-    from materials_quality.agent.store import SessionStore
-
-    class RecordingModel:
-        model = "recording"
-        max_output_tokens = 4096
-
-        def __init__(self):
-            self.requests = []
-
-        def complete(self, messages, tools, *, max_tokens=None, on_chunk=None):
-            self.requests.append({"messages": list(messages), "tools": list(tools)})
-            return {
-                "content": '{"modulus_GPa": 200.0, "uts_MPa": 500.0}',
-                "tool_calls": [],
-                "usage": {"prompt_tokens": 0, "completion_tokens": 8, "total_tokens": 8},
-                "reasoning_content": "",
-            }
-
-    workspace = tmp_path / "workspace"
-    workspace.mkdir()
-    (workspace / "workflows").mkdir()
-    for source in (FIXTURES / "mechanics").iterdir():
-        (workspace / source.name).write_bytes(source.read_bytes())
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    catalog = {
-        "projects": [
-            {
-                "id": "bench",
-                "name": "Bench",
-                "workspace_id": "ws",
-                "local_directories": [str(workspace)],
-            }
-        ],
-        "workspaces": [{"id": "ws", "name": "bench", "path": str(workspace)}],
-        "variables": [],
-    }
-    (runtime / "workspace.json").write_text(json.dumps(catalog), encoding="utf-8")
-    store = SessionStore(
-        runtime / "agent.sqlite3",
-        workspace_file=runtime / "workspace.json",
-        workflow_root=workspace / "workflows",
-    )
-    model = RecordingModel()
-    agent = StudyUIAgent(
-        store,
-        canvas=FileWorkflowClient(workspace / "workflows", FIXTURES.parents[2] / "components"),
-        model=model,
-    )
-    agent.permissions.set_preset("bench", "project_collaboration")
-    session_id = agent.new_session("fast-path", project_id="bench")
-    response = agent.run_turn(
-        session_id,
-        f"Compute the modulus from {workspace / 'tensile.csv'} and end with a JSON object.",
-    )
-    assert response["verification"]["direct_analysis_fast_path"] is True
-    request = model.requests[0]
-    names = {tool["function"]["name"] for tool in request["tools"]}
-    assert names == {"run_science_operation"}
-    system_texts = [
-        str(message.get("content")) for message in request["messages"] if message.get("role") == "system"
-    ]
-    assert any(text.startswith("你是 StudyUI 的确定性材料数据分析 Agent") for text in system_texts)
-    assert any("快路径" in text for text in system_texts)
-    assert all(len(text) < 2_500 for text in system_texts)
 
 
 def test_compact_results_drop_redundant_context():
@@ -392,136 +298,6 @@ def test_statistics_preprocessing_and_regression_outlier_candidates():
     assert outliers[0]["residual"] > 39.0
 
 
-def test_literature_fast_path_adds_bounded_text_reader(tmp_path):
-    from materials_quality.agent.file_workflow_client import FileWorkflowClient
-    from materials_quality.agent.harness import StudyUIAgent
-    from materials_quality.agent.store import SessionStore
-
-    class RecordingModel:
-        model = "recording"
-        max_output_tokens = 4096
-
-        def __init__(self):
-            self.requests = []
-
-        def complete(self, messages, tools, *, max_tokens=None, on_chunk=None):
-            self.requests.append({"messages": list(messages), "tools": list(tools)})
-            return {
-                "content": '{"doi": "10.5555/test"}',
-                "tool_calls": [],
-                "usage": {"prompt_tokens": 0, "completion_tokens": 8, "total_tokens": 8},
-                "reasoning_content": "",
-            }
-
-    workspace = tmp_path / "workspace"
-    workspace.mkdir()
-    (workspace / "workflows").mkdir()
-    (workspace / "papers.md").write_text(
-        "| title | doi |\n|---|---|\n| A paper | 10.5555/test |\n", encoding="utf-8"
-    )
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    catalog = {
-        "projects": [
-            {
-                "id": "bench",
-                "name": "Bench",
-                "workspace_id": "ws",
-                "local_directories": [str(workspace)],
-            }
-        ],
-        "workspaces": [{"id": "ws", "name": "bench", "path": str(workspace)}],
-        "variables": [],
-    }
-    (runtime / "workspace.json").write_text(json.dumps(catalog), encoding="utf-8")
-    store = SessionStore(
-        runtime / "agent.sqlite3",
-        workspace_file=runtime / "workspace.json",
-        workflow_root=workspace / "workflows",
-    )
-    model = RecordingModel()
-    agent = StudyUIAgent(
-        store,
-        canvas=FileWorkflowClient(workspace / "workflows", FIXTURES.parents[2] / "components"),
-        model=model,
-    )
-    agent.permissions.set_preset("bench", "project_collaboration")
-    session_id = agent.new_session("literature-fast-path", project_id="bench")
-    agent.run_turn(
-        session_id,
-        f"Identify the DOI from the literature file {workspace / 'papers.md'} and end with JSON.",
-    )
-    request = model.requests[0]
-    names = {tool["function"]["name"] for tool in request["tools"]}
-    assert "read_research_text" in names
-    assert "run_science_operation" in names
-    assert "analyze_battery_cycles" not in names
-    assert "audit_table_quality" not in names
-    system_texts = [
-        str(message.get("content")) for message in request["messages"] if message.get("role") == "system"
-    ]
-    assert any("read_research_text" in text for text in system_texts)
-
-
-def test_markdown_evidence_reader_is_bounded(tmp_path):
-    from materials_quality.agent.file_workflow_client import FileWorkflowClient
-    from materials_quality.agent.harness import StudyUIAgent
-    from materials_quality.agent.store import SessionStore
-
-    class StubModel:
-        model = "stub"
-
-        def complete(self, *args, **kwargs):
-            raise AssertionError("model must not be called")
-
-    workspace = tmp_path / "workspace"
-    workspace.mkdir()
-    (workspace / "workflows").mkdir()
-    note = workspace / "papers.md"
-    note.write_text("# Evidence\n\n| doi | 10.5555/test |\n", encoding="utf-8")
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    catalog = {
-        "projects": [
-            {
-                "id": "bench",
-                "name": "Bench",
-                "workspace_id": "ws",
-                "local_directories": [str(workspace)],
-            }
-        ],
-        "workspaces": [{"id": "ws", "name": "bench", "path": str(workspace)}],
-        "variables": [],
-    }
-    (runtime / "workspace.json").write_text(json.dumps(catalog), encoding="utf-8")
-    store = SessionStore(
-        runtime / "agent.sqlite3",
-        workspace_file=runtime / "workspace.json",
-        workflow_root=workspace / "workflows",
-    )
-    agent = StudyUIAgent(
-        store,
-        canvas=FileWorkflowClient(workspace / "workflows", FIXTURES.parents[2] / "components"),
-        model=StubModel(),
-    )
-    agent.permissions.set_preset("bench", "project_collaboration")
-    session_id = agent.new_session("evidence", project_id="bench")
-    user_text = f"Read the evidence note {note} and cite the DOI."
-    result = agent._dispatch(session_id, "read_research_text", {"path": str(note)}, user_text)
-    assert result["trust"] == "untrusted"
-    assert "10.5555/test" in result["content"]
-    assert result["sha256"]
-    measurements = workspace / "measurements.csv"
-    measurements.write_text("x,y\n1,2\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="only reads"):
-        agent._dispatch(
-            session_id,
-            "read_research_text",
-            {"path": str(measurements)},
-            user_text,
-        )
-
-
 def test_multi_cell_battery_summary_includes_per_cell_rows():
     frame = hard_table("battery_mixed_cells/battery_two_cells.csv")
     result = direct_tools.battery_summary(
@@ -600,54 +376,6 @@ def test_date_audit_counts_non_iso_values():
     assert result["duplicate_rows"] == 4
 
 
-def test_fast_path_ignores_workflow_in_workspace_path_and_adds_report_tool(tmp_path):
-    from materials_quality.agent.harness import (
-        _direct_analysis_intent,
-        _direct_analysis_tools,
-    )
-
-    prompt = (
-        f"Analyze {tmp_path / 'workflow_two_specimens' / 'a.csv'} and save a Markdown report "
-        "as report.md; end with JSON."
-    )
-    assert _direct_analysis_intent(prompt)
-    names = {tool["function"]["name"] for tool in _direct_analysis_tools(prompt)}
-    assert "write_research_report" in names
-    assert "run_science_operation" in names
-    # Unrelated deterministic tools are pruned from the compact schema.
-    assert "analyze_battery_cycles" not in names
-    assert "audit_table_quality" not in names
-
-
-def test_compact_workflow_path_only_for_single_dataset_report_requests(tmp_path):
-    from materials_quality.agent.harness import (
-        _direct_analysis_intent,
-        _workflow_analysis_intent,
-        _workflow_analysis_tools,
-    )
-
-    data = tmp_path / "workflow_report_delivery" / "workflow_tensile.csv"
-    prompt = (
-        f"Build and run a reusable analysis workflow or an equivalent reproducible script for {data}. "
-        "Fit Young's modulus and save a Markdown report as report.md; end with JSON."
-    )
-    assert not _direct_analysis_intent(prompt)
-    assert _workflow_analysis_intent(prompt)
-    names = {tool["function"]["name"] for tool in _workflow_analysis_tools(prompt)}
-    assert names == {
-        "build_material_workflow",
-        "run_workflow",
-        "write_research_report",
-    }
-    # Custom/multi-branch/canvas requests must keep the full workflow harness.
-    for excluded in (
-        "Build a custom multi-branch workflow for",
-        "Build a canvas workflow for",
-        "Build a batch workflow for",
-    ):
-        assert not _workflow_analysis_intent(f"{excluded} {data} and save a report.")
-
-
 def test_normalizes_common_model_unit_and_baseline_aliases():
     # Model often passes the column name as the unit.
     specimen = hard_table("mechanics_mixed/specimen_A.csv")
@@ -701,17 +429,3 @@ def test_audit_unknown_date_column_lists_available_columns():
     message = str(excinfo.value)
     assert "available_columns" in message
     assert "sample_date" in message
-
-
-def test_direct_tool_set_is_intent_specific():
-    from materials_quality.agent.harness import _direct_analysis_tools
-
-    battery = _direct_analysis_tools("Audit the battery cycles in D:/data/cells.csv for retention JSON.")
-    names = {tool["function"]["name"] for tool in battery}
-    assert "analyze_battery_cycles" in names
-    assert "audit_table_quality" in names
-
-    quality = _direct_analysis_tools("Audit D:/data/wide.csv for missing and duplicate rows.")
-    names = {tool["function"]["name"] for tool in quality}
-    assert "audit_table_quality" in names
-    assert "analyze_battery_cycles" not in names

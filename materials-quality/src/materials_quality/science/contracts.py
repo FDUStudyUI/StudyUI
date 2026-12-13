@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -52,6 +53,28 @@ def numeric_matrix(table, columns):
     return values
 
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _project_roots():
+    """Directories a relative workflow path may resolve against.
+
+    Source checkouts resolve against the repository root. A wheel install has
+    no repository, so example paths resolve from the caller's directory or an
+    explicitly configured data root instead.
+    """
+    roots = [REPO_ROOT.resolve()]
+    cwd = Path.cwd().resolve()
+    if cwd not in roots:
+        roots.append(cwd)
+    configured = os.environ.get("STUDYUI_DATA_ROOT")
+    if configured:
+        extra = Path(configured).expanduser().resolve()
+        if extra not in roots:
+            roots.append(extra)
+    return roots
+
+
 def read_path(config, data=None):
     config = config or {}
     path = config.get("path") or config.get("file_path")
@@ -59,7 +82,23 @@ def read_path(config, data=None):
         path = data.get("file_path")
     if not isinstance(path, (str, Path)) or not str(path).strip():
         raise ValueError("provide config.path or an upstream file_path")
-    resolved = Path(path).expanduser().resolve()
+    raw = Path(path).expanduser()
+    if raw.is_absolute():
+        resolved = raw.resolve()
+    else:
+        candidates = []
+        for root in _project_roots():
+            candidate = (root / raw).resolve()
+            if candidate != root and root not in candidate.parents:
+                continue
+            candidates.append(candidate)
+            if candidate.is_file():
+                resolved = candidate
+                break
+        else:
+            if not candidates:
+                raise ValueError("relative input path must stay inside the repository")
+            resolved = candidates[0]
     if not resolved.is_file():
         raise ValueError(f"input file does not exist: {resolved}")
     return resolved

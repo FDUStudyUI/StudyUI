@@ -180,6 +180,10 @@ def _consume(config, path):
 
 
 def _task(key, config, override):
+    if key == "stats.analysis" and config.get("method") == "predict":
+        key = "stats.predict"
+    elif key == "stats.analysis" and config.get("method") == "evaluate":
+        key = "stats.evaluate"
     if key == "stats.predict":
         return "prediction_task", override or (
             "saved" if config.get("model_path") or config.get("manifest_path") else "train"

@@ -1,4 +1,4 @@
-"""Execution-scoped approvals shared between the Harness and LFX node runtime."""
+"""Execution-scoped kernel authorization passed to the LFX node runtime."""
 
 from __future__ import annotations
 

@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceVizMechanics(ScienceFormMixin, Component):
-    display_name = "材料科学·应力—应变图"
-    description = "可追溯的应力—应变图；具体方法与前提见随仓库提供的手册。"
+    display_name = "应力图"
+    description = "可追溯的应力图；具体方法与前提见随仓库提供的手册。"
     name = "ScienceVizMechanics"
     icon = "Activity"
     ui_contract_version = 2

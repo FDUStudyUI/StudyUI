@@ -578,12 +578,12 @@ def microstructure(table=None, *, config=None, data=None, tables=None):
 
 
 _ENTRIES = [
-    ("xrd", "XRD 数据处理", {"x": "x", "y": "y", "baseline": {"method": "none"}}),
-    ("spectra", "FTIR/Raman 数据处理", {"x": "x", "y": "y", "normalization": "none"}),
-    ("thermal", "TG/DSC 热分析", {"kind": "tg", "x_unit": "degC", "y_unit": "%"}),
-    ("mechanics", "应力—应变分析", {"strain_unit": "fraction", "stress_unit": "MPa"}),
-    ("sem_eds", "SEM/EDS 分析", {"method": "image", "segmentation": "threshold"}),
-    ("microstructure", "显微结构图像分析", {"segmentation": "threshold"}),
+    ("xrd", "XRD", {"x": "x", "y": "y", "baseline": {"method": "none"}}),
+    ("spectra", "FTIR/Raman", {"x": "x", "y": "y", "normalization": "none"}),
+    ("thermal", "TG/DSC", {"kind": "tg", "x_unit": "degC", "y_unit": "%"}),
+    ("mechanics", "应力—应变", {"strain_unit": "fraction", "stress_unit": "MPa"}),
+    ("sem_eds", "SEM/EDS", {"method": "image", "segmentation": "threshold"}),
+    ("microstructure", "显微结构", {"segmentation": "threshold"}),
 ]
 
 CATALOG = [

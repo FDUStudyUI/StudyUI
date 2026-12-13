@@ -4,11 +4,31 @@ import time
 from materials_quality.agent.workflow_jobs import WorkflowJobQueue
 
 
+def test_failed_scientific_result_is_not_marked_completed():
+    queue = WorkflowJobQueue(lambda *a, **kw: {"task_status": "failed", "message": "analysis failed"})
+    submitted = queue.submit("flow-failed")
+    queue._queue.join()
+    result = queue.get(submitted["id"])
+    assert result["status"] == "failed"
+    assert result["error"] == "analysis failed"
+    queue.close()
+
+
+def test_queue_releases_worker_on_shutdown():
+    import pytest
+
+    queue = WorkflowJobQueue(lambda *a, **kw: {})
+    queue.close()
+    assert not queue._worker.is_alive()
+    with pytest.raises(RuntimeError, match="closed"):
+        queue.submit("cannot-start")
+
+
 def _wait_for(queue, job_id, timeout=5.0):
     deadline = time.time() + timeout
     while time.time() < deadline:
         job = queue.get(job_id)
-        if job is not None and job["status"] not in {"queued", "running"}:
+        if job is not None and job["status"] not in {"queued", "running", "cancelling"}:
             return job
         time.sleep(0.02)
     return queue.get(job_id)
@@ -55,12 +75,17 @@ def test_running_job_can_be_cancelled():
     while time.time() < deadline and queue.get(job["id"])["status"] != "running":
         time.sleep(0.02)
 
-    queue.cancel(job["id"])
+    cancelling = queue.cancel(job["id"])
+    assert cancelling["status"] == "cancelling"
+    assert cancelling["finished_at"] is None
+    assert queue.cancel(job["id"])["status"] == "cancelling"
     gate.set()
 
     done = _wait_for(queue, job["id"])
     assert done["status"] == "cancelled"
     assert "取消" in done["error"]
+    assert done["finished_at"] is not None
+    queue.close()
 
 
 def test_missing_job_returns_none():
@@ -70,7 +95,7 @@ def test_missing_job_returns_none():
 
 
 def test_cancel_stops_following_steps_and_releases_queue():
-    from materials_quality.agent.tasks import checkpoint
+    from materials_quality.agent.execution_control import checkpoint
 
     started = threading.Event()
     release = threading.Event()

@@ -19,20 +19,24 @@ from materials_quality.skills.registry import digest, list_skills, load_skill
 
 
 class ResearchSkillPlanner(Component):
-    display_name = "科研技能·任务规划"
+    display_name = "任务规划"
     description = "选择光谱、力学或组间研究；原生表单确认参数，先预览步骤与待补事项，再连接执行。"
     name = "ResearchSkillPlanner"
     icon = "ClipboardList"
     inputs = planner_inputs()
     outputs = [
         Output(
-            name="plan", display_name="经校验的分析计划", method="build_plan", group_outputs=True, cache=False
+            name="plan",
+            display_name="经校验的分析计划",
+            method="build_plan",
+            group_outputs=False,
+            cache=False,
         ),
         Output(
             name="preview",
             display_name="步骤与待补事项",
             method="build_preview",
-            group_outputs=True,
+            group_outputs=False,
             cache=False,
         ),
     ]

@@ -13,10 +13,12 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from materials_quality import __version__
-from materials_quality.agent.data_inspection import authorized_file, inspect_file
+from materials_quality.agent.data_inspection import inspect_file
+from materials_quality.agent.execution_control import checkpoint
+from materials_quality.agent.materials_service import MaterialsService
 from materials_quality.agent.model import ChatModel
-from materials_quality.agent.tasks import TaskManager, checkpoint
 from materials_quality.agent.workflow import apply_actions
+from materials_quality.agent.workflow_jobs import WorkflowJobQueue
 
 
 def standards_without_measurements(root):
@@ -51,10 +53,16 @@ def same_basename(root):
     for path in (public, private):
         path.parent.mkdir()
         path.write_text("x,y\n1,2\n", encoding="utf-8")
-    text = f'请分析 "{public}"'
-    approved = authorized_file(str(public), text) == public
+    service = MaterialsService(
+        None,
+        context_resolver=lambda sid: {"session_id": sid, "project_id": "test-workspace", "cwd": str(root)},
+        authorizer=lambda **request: {
+            "decision": "allow" if request["resource"]["path"] == str(public.resolve()) else "deny"
+        },
+    )
+    approved = service._file("ses_test", str(public)) == public
     try:
-        authorized_file(str(private), text)
+        service._file("ses_test", str(private))
     except PermissionError:
         return {"named_file_approved": approved, "other_file_approved": False}
     return {"named_file_approved": approved, "other_file_approved": True}
@@ -112,11 +120,10 @@ def truncated_stream(_root):
 
 
 def cancel_between_operations(root):
-    manager = TaskManager(root / "tasks.sqlite3")
     entered, release = threading.Event(), threading.Event()
     operations = []
 
-    def run(_progress):
+    def run(flow_id, **kwargs):
         operations.append("first")
         entered.set()
         if not release.wait(5):
@@ -125,7 +132,8 @@ def cancel_between_operations(root):
         operations.append("second")
         return {}
 
-    task = manager.submit("offline-session", "fixture", run)
+    manager = WorkflowJobQueue(run)
+    task = manager.submit("fixture")
     try:
         if not entered.wait(5):
             raise TimeoutError("fixture did not enter first operation")
@@ -135,7 +143,7 @@ def cancel_between_operations(root):
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
         task = manager.get(task["id"])
-        if task["terminal"]:
+        if task["status"] in {"completed", "failed", "cancelled"}:
             return {"while_blocked": while_blocked, "final": task["status"], "operations": operations}
         time.sleep(0.01)
     raise TimeoutError("fixture did not reach terminal status")
@@ -163,7 +171,7 @@ CASES = (
     ),
     (
         "file-identity",
-        "User names public/sample.csv; inspect it and private/sample.csv",
+        "Kernel authorizes public/sample.csv and denies private/sample.csv",
         {"named_file_approved": True, "other_file_approved": False},
         same_basename,
     ),

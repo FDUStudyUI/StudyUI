@@ -18,6 +18,21 @@ PAPER_OPERATIONS = frozenset(
     }
 )
 
+# The merged 统计 node dispatches to these operations. Their components stay
+# loadable for existing flows but no longer appear in the palette or examples.
+MERGED_STATISTICS = frozenset(
+    {
+        "stats.grouped",
+        "stats.distribution",
+        "stats.correlation",
+        "stats.significance",
+        "stats.multiple",
+        "stats.regression",
+        "stats.predict",
+        "stats.evaluate",
+    }
+)
+
 _NATIVE_PLUGIN_ENTRIES = {
     "materials.xrd_cif_screening": {
         "key": "materials.xrd_cif_screening",

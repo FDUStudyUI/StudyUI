@@ -7,7 +7,7 @@ Enforces three non-negotiable governance guarantees:
    preservation of physical applicability scopes and known limitations.
 3. Manual one-shot approval & one-click rollback: defaults to ``mode="manual"``,
    persists pre-apply snapshots on disk as JSON, and invalidates each
-   ``SessionStore`` approval after application so it cannot be replayed.
+   ZCode authorization before application; patch state prevents replay.
 """
 
 from __future__ import annotations
@@ -21,8 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from ..agent.permissions import new_approval_id
-from ..agent.store import SessionStore
+from ..agent.kernel_gateway import ApprovalRequired, KernelGateway
 from ..assets.graph import AssetGraph
 from ..assets.schema import AssetNode
 from .editor import KnowledgePatch, apply_patch_to_node, validate_declarative_patch
@@ -193,13 +192,13 @@ class EvolutionController:
     def __init__(
         self,
         *,
-        store: SessionStore,
+        authorizer: Callable | None = None,
         storage_dir: str | Path,
         mode: str = "manual",
     ) -> None:
         if mode not in EVOLUTION_MODES:
             raise ValueError(f"Unsupported evolution mode {mode!r}; expected one of {EVOLUTION_MODES}")
-        self.store = store
+        self.authorizer = authorizer or KernelGateway().authorize
         self.mode = mode
         self.storage_dir = Path(storage_dir).resolve()
         self.patches_dir = self.storage_dir / "patches"
@@ -254,21 +253,7 @@ class EvolutionController:
                 "report": report.to_dict(),
             }
 
-        approval_id = new_approval_id()
-        self.store.create_approval(
-            approval_id=approval_id,
-            session_id=session_id,
-            project_id=project_id,
-            action=EVOLUTION_APPROVAL_ACTION,
-            reason=f"Apply declarative knowledge patch {patch.patch_id} to {patch.target_asset_id}",
-            request={
-                "patch_id": patch.patch_id,
-                "target_asset_id": patch.target_asset_id,
-                "target_asset_type": patch.target_asset_type,
-                "field": patch.field,
-                "values": list(patch.values),
-            },
-        )
+        approval_id = None
         record = {
             "patch_id": patch.patch_id,
             "status": "pending_approval",
@@ -276,6 +261,8 @@ class EvolutionController:
             "acceptance_report": report.to_dict(),
             "approval_id": approval_id,
             "before_snapshot": None,
+            "session_id": session_id,
+            "project_id": project_id,
             "updated_at": _now(),
         }
         self._save_record(patch.patch_id, record)
@@ -297,12 +284,18 @@ class EvolutionController:
         if record.get("status") != "pending_approval":
             raise RuntimeError(f"Patch {patch_id} is not pending approval (status={record.get('status')}).")
 
-        approval_id = str(record.get("approval_id") or "")
-        approval = self.store.get_approval(approval_id)
-        if approval is None or approval.get("status") != "approved":
-            raise PermissionError(
-                f"Patch {patch_id} requires an approved SessionStore decision before application."
-            )
+        decision = self.authorizer(
+            session_id=record["session_id"],
+            action=EVOLUTION_APPROVAL_ACTION,
+            resource={"type": "knowledge", "id": patch_id},
+            parameters=record["patch"],
+        )
+        if decision.get("decision") == "approval_required":
+            record["approval_id"] = decision.get("approval_id")
+            self._save_record(patch_id, record)
+            raise ApprovalRequired(record["approval_id"], decision.get("reason") or "确认应用知识修订。")
+        if decision.get("decision") != "allow":
+            raise PermissionError(decision.get("reason") or "Knowledge patch was not authorized by ZCode")
 
         patch = KnowledgePatch.from_dict(record["patch"])
         before_node = asset_graph.get(patch.target_asset_id)
@@ -311,7 +304,6 @@ class EvolutionController:
 
         updated_node = apply_patch_to_node(before_node, patch)
         asset_graph.add_asset(updated_node, overwrite=True)
-        self.store.invalidate_approval(approval_id)
 
         record["before_snapshot"] = before_node.to_dict()
         record["after_snapshot"] = updated_node.to_dict()
@@ -334,6 +326,18 @@ class EvolutionController:
         if record.get("status") != "applied" or not record.get("before_snapshot"):
             raise RuntimeError(f"Patch {patch_id} cannot be rolled back (status={record.get('status')}).")
 
+        decision = self.authorizer(
+            session_id=record["session_id"],
+            action="knowledge.evolution.rollback",
+            resource={"type": "knowledge", "id": patch_id},
+            parameters={},
+        )
+        if decision.get("decision") == "approval_required":
+            raise ApprovalRequired(
+                decision.get("approval_id"), decision.get("reason") or "确认回退知识修订。"
+            )
+        if decision.get("decision") != "allow":
+            raise PermissionError(decision.get("reason") or "Knowledge rollback was not authorized by ZCode")
         restored_node = _node_from_dict(record["before_snapshot"])
         asset_graph.add_asset(restored_node, overwrite=True)
         record["status"] = "rolled_back"

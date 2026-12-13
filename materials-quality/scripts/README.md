@@ -76,4 +76,3 @@ CI（`.github/workflows/materials-quality.yml`）按固定顺序调用其中一�
 | `validate_nasa_battery` | 复现 NASA PCoE B0005 放电容量并独立核查保持率 |
 | `render_paper_gallery` | 复现六例独立合成示例与出版级 QA 产物 |
 | `qa_paper_gallery` | 审计图值、导出尺寸、字体与灰度校样 |
-| `migrate_flow_ui` | 旧 LFX JSON 迁移到原生控件（不覆盖任一文件） |

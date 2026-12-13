@@ -455,7 +455,9 @@ def _field_inputs(spec, default_config, controllers=()):
         return [
             MultiselectInput(
                 **common,
-                options=spec.get("suggestions", COLUMN_NAMES if "column" in spec["path"] else []),
+                options=spec.get("suggestions")
+                or spec.get("choices")
+                or (COLUMN_NAMES if "column" in spec["path"] else []),
                 combobox=True,
                 value=values,
             )
@@ -491,7 +493,8 @@ def _field_inputs(spec, default_config, controllers=()):
             ]
         cls = {"int": IntInput, "float": FloatInput, "bool": BoolInput}[kind]
         return enable + [cls(**common, value=False if kind == "bool" and default is None else default)]
-    column = spec["path"].split(".")[-1] in COLUMN_FIELDS
+    leaf = spec["path"].split(".")[-1]
+    column = leaf in COLUMN_FIELDS or leaf.endswith(("_column", "_columns"))
     if column:
         return [
             DropdownInput(
@@ -499,6 +502,67 @@ def _field_inputs(spec, default_config, controllers=()):
             )
         ]
     return [StrInput(**common, value="" if default is None else default)]
+
+
+_DEBUG_FIELD_WORDS = (
+    "内存",
+    "上限",
+    "节点数",
+    "插件",
+    "外部转换",
+    "转换命令",
+    "解码",
+    "缺失值",
+    "资源",
+    "调试",
+    "超时",
+    "最大迭代",
+    "迭代数",
+    "最多输出",
+    "输出测量点",
+)
+_SECONDARY_FIELD_WORDS = (
+    "ID 列",
+    "样本 ID",
+    "分组列",
+    "时间列",
+    "分组键",
+    "置信水平",
+    "置信区间",
+    "趋势",
+    "单位列",
+    "来源类型",
+    "日期格式",
+    "索引列",
+    "百分比列",
+    "缺失标记",
+)
+
+_STYLE_FIELD_WORDS = (
+    "图标题",
+    "颜色",
+    "dpi",
+    "图宽",
+    "图高",
+    "导出格式",
+    "出图预设",
+    "偏移",
+    "峰位注释",
+    "列显示名称",
+    "列单位",
+    "证据角色",
+    "说明的问题",
+)
+
+
+def _advanced_field(spec: dict) -> bool:
+    """Keep tuning controls off the compact card without removing saved inputs."""
+    label = str(spec.get("label") or "")
+    path = str(spec.get("path") or "").lower()
+    return any(
+        word in label or word in path
+        for word in _DEBUG_FIELD_WORDS + _SECONDARY_FIELD_WORDS + _STYLE_FIELD_WORDS
+    )
 
 
 def science_inputs(key, default):
@@ -564,7 +628,20 @@ def science_inputs(key, default):
         if spec.get("default") is not None and not spec.get("when"):
             _put(controller_defaults, spec["path"], spec["default"])
     controllers = {path for spec in specs for path in spec.get("when", {})}
+    core_words = (
+        "列",
+        "方法",
+        "模式",
+        "图型",
+        "格式",
+        "来源",
+        "文件路径",
+        "阈值",
+        "置信",
+    )
     for spec in specs:
+        if _advanced_field(spec) or not any(word in str(spec.get("label") or "") for word in core_words):
+            spec = {**spec, "advanced": True}
         result.extend(_field_inputs(spec, controller_defaults, controllers))
     result.extend(
         [
@@ -607,7 +684,7 @@ def science_outputs(key, config=None):
     if contract["artifacts_output"]:
         definitions.append(("artifacts", "生成文件", "build_artifacts"))
     return [
-        Output(name=name, display_name=label, method=method, group_outputs=True, cache=False)
+        Output(name=name, display_name=label, method=method, group_outputs=False, cache=False)
         for name, label, method in definitions
     ]
 

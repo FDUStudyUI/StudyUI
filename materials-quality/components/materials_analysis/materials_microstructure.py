@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceMaterialsMicrostructure(ScienceFormMixin, Component):
-    display_name = "材料科学·显微结构图像分析"
-    description = "可追溯的显微结构图像分析；具体方法与前提见随仓库提供的手册。"
+    display_name = "显微结构"
+    description = "可追溯的显微结构；具体方法与前提见随仓库提供的手册。"
     name = "ScienceMaterialsMicrostructure"
     icon = "Microscope"
     ui_contract_version = 2

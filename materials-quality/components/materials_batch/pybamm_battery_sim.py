@@ -13,7 +13,7 @@ from materials_quality.science.table_contract import read_contract
 
 
 class PybammBatterySim(Component):
-    display_name = "材料仿真·单电芯放电曲线仿真 (PyBaMM)"
+    display_name = "电池仿真"
     description = (
         "基于 PyBaMM 的单电芯恒倍率放电仿真（SPM/SPMe/DFN），声明参数集溯源与温度/倍率适用边界"
         "（缺少 pybamm 时优雅降级）。"
@@ -45,7 +45,7 @@ class PybammBatterySim(Component):
         ),
     ]
     outputs = [
-        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=True, cache=False)
+        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=False, cache=False)
         for name, label in (
             ("table", "放电曲线表"),
             ("report", "结果与追溯"),

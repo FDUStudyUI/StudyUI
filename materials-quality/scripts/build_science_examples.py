@@ -1,7 +1,6 @@
 """Build and verify portable, connected LFX science examples from the repository root."""
 
 import argparse
-import base64
 import hashlib
 import json
 import re
@@ -14,8 +13,12 @@ import pandas as pd
 from lfx.graph import Graph
 from PIL import Image
 
-from components.materials_sources.science_fixture_bundle import ScienceFixtureBundle
-from materials_quality.science.catalog import PAPER_OPERATIONS, component_class, entries
+from materials_quality.science.catalog import (
+    MERGED_STATISTICS,
+    PAPER_OPERATIONS,
+    component_class,
+    entries,
+)
 from materials_quality.science.ui_config_import import config_to_form
 from materials_quality.science.ui_schema import REPORT_COLLECTION_KEYS, contract_for, fields_for
 
@@ -30,42 +33,67 @@ def encoded(obj):
     return json.dumps(obj, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
 
 
+def _resolve_asset_values(value, assets):
+    """Replace ``@asset:name`` markers with repository-relative paths at build time."""
+    if isinstance(value, str) and value.startswith("@asset:"):
+        name = value[7:]
+        if name not in assets:
+            raise ValueError(f"Unknown asset: {name}")
+        return assets[name]
+    if isinstance(value, dict):
+        return {k: _resolve_asset_values(v, assets) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_resolve_asset_values(v, assets) for v in value]
+    return value
+
+
 class Flow:
-    def __init__(self, slug, title, *, records=None, data=None, assets=None):
+    def __init__(self, slug, title, *, records=None, assets=None):
         self.slug, self.title = slug, title
-        bundle = {"records": records or [], "data": data or {}, "assets": {}}
+        data_dir = ROOT / "examples" / "science" / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        self.assets = {}
         for name, content in (assets or {}).items():
-            raw = content.read_bytes() if isinstance(content, Path) else content
-            bundle["assets"][name] = {
-                "base64": base64.b64encode(raw).decode("ascii"),
-                "sha256": hashlib.sha256(raw).hexdigest(),
-            }
-        packed = base64.b64encode(encoded(bundle).encode("utf-8")).decode("ascii")
-        self.source = ScienceFixtureBundle().set(bundle_base64=packed)
-        self.source.set_id(f"ScienceFixtureBundle-{slug}")
+            if isinstance(content, Path):
+                path = content
+            else:
+                # Bytes are generated fixtures; keep one copy next to the other flow inputs.
+                path = data_dir / f"{slug}-{name}"
+                path.write_bytes(content)
+            self.assets[name] = path.resolve().relative_to(ROOT).as_posix()
+        csv_path = data_dir / f"science-{slug}.csv"
+        pd.DataFrame(records or []).to_csv(csv_path, index=False)
+        self.source = component_class("io.table_import")().set(cfg_path=csv_path.relative_to(ROOT).as_posix())
+        self.source.set_id(f"ScienceIoTableImport-{slug}")
         self.nodes = {}
         self.depth = {self.source.get_id(): 0}
         self.operations = {}
+        self.methods = {}
+        self.labels = {self.source.get_id(): "示例数据"}
 
-    def add(self, alias, key, config=None, *, table=None, upstream=None, tables=(), reports=()):
+    def add(self, alias, key, config=None, *, table=None, upstream=None, tables=(), reports=(), label=None):
         node = component_class(key)()
         node.set_id(f"{node.name}-{alias}")
-        config = {"output_dir": "@asset:output", **(config or {})}
+        config = _resolve_asset_values(config or {}, self.assets)
         if key.startswith("viz.") or key == "stats.distribution":
             config = {"profile": "paper", "data_kind": "synthetic", **config}
         task = None
-        if (
-            key == "stats.predict"
-            and upstream
-            and self.operations[upstream] in {"stats.regression", "stats.predict"}
-        ):
-            task = "saved"
+        if key == "stats.analysis" and config.get("method") == "predict" and upstream:
+            if self.operations[upstream] == "stats.analysis" and self.methods.get(upstream) in {
+                "regression",
+                "predict",
+            }:
+                task = "saved"
         paths = {field["path"] for field in fields_for(key)}
         # The previous builder injected this key into every operation. Remove it
         # only where it cannot direct a generated file; all other keys stay exact.
         conditional_no_files = (
             task == "saved"
-            or (key == "stats.evaluate" and bool(config.get("y_true") and config.get("y_pred")))
+            or (
+                key == "stats.analysis"
+                and config.get("method") == "evaluate"
+                and bool(config.get("y_true") and config.get("y_pred"))
+            )
             or (key == "materials.sem_eds" and config.get("method") == "eds")
         )
         if conditional_no_files or (not contract_for(key)["artifacts_output"] and "output_dir" not in paths):
@@ -73,7 +101,7 @@ class Flow:
         data_node = self.nodes[upstream] if upstream else self.source
         inputs = {
             **config_to_form(key, config, task=task),
-            "input_data": data_node.build_report if upstream else self.source.build_data,
+            "input_data": data_node.build_report if upstream else self.source.build_report,
         }
         parents = [data_node]
         if table is not None:
@@ -84,13 +112,17 @@ class Flow:
             inputs["input_tables"] = [self.nodes[t].build_table for t in tables]
             parents.extend(self.nodes[t] for t in tables)
         if reports:
-            if key not in REPORT_COLLECTION_KEYS:
+            if key not in REPORT_COLLECTION_KEYS and not contract_for(key)["artifacts_output"]:
                 raise ValueError(f"{key} does not accept a report collection")
             inputs["reports"] = [self.nodes[r].build_report for r in reports]
             parents.extend(self.nodes[r] for r in reports)
         node.set(**inputs)
         self.nodes[alias] = node
         self.operations[alias] = key
+        if key == "stats.analysis":
+            self.methods[alias] = config.get("method")
+        if label:
+            self.labels[node.get_id()] = label
         self.depth[node.get_id()] = 1 + max(self.depth[p.get_id()] for p in parents)
         return alias
 
@@ -117,6 +149,10 @@ class Flow:
             vertex["position"] = {"x": depth * 575, "y": count[depth] * 740}
             count[depth] += 1
             vertex["type"] = "genericNode"
+            # Repeated component types (five 统计 branches) are indistinguishable
+            # on the canvas, so examples carry a per-node label.
+            if vertex["id"] in self.labels:
+                vertex["data"]["node"]["display_name"] = self.labels[vertex["id"]]
         return payload
 
 
@@ -124,9 +160,13 @@ def table_flow():
     f = Flow(
         "01-tables",
         "01 表格整理与单位换算（合成）",
+        records=[
+            {"文件": "samples.csv", "用途": "缺失值、单位与筛选的初始数据"},
+            {"文件": "samples.sqlite", "用途": "数据库中的参考强度"},
+        ],
         assets={"samples.csv": b"sample,value\nA1,12\nB2,\nC3,56\n", "samples.sqlite": IO / "samples.sqlite"},
     )
-    f.add("csv", "io.table_import", {"path": "@asset:samples.csv"})
+    f.add("csv", "io.table_import", {"path": "@asset:samples.csv"}, label="初始数据（CSV）")
     f.add(
         "sql",
         "io.database_import",
@@ -135,6 +175,7 @@ def table_flow():
             "path": "@asset:samples.sqlite",
             "query": "SELECT sample, value AS reference_MPa FROM samples",
         },
+        label="数据库参考值",
     )
     f.add(
         "types",
@@ -182,6 +223,10 @@ def documents_flow():
     f = Flow(
         "02-documents",
         "02 PDF 与定宽文本提取（合成）",
+        records=[
+            {"文件": "native.pdf", "用途": "原生文本与表格提取"},
+            {"文件": "fixed-width.txt", "用途": "定宽列解析"},
+        ],
         assets={"native.pdf": IO / "native.pdf", "fixed.txt": IO / "fixed-width.txt"},
     )
     f.add("pdf", "io.pdf_import", {"path": "@asset:native.pdf"})
@@ -200,6 +245,10 @@ def images_flow():
     f = Flow(
         "03-images",
         "03 图像 OCR、表格与标定曲线（合成）",
+        records=[
+            {"文件": "table.png", "用途": "OCR 与图像表格"},
+            {"文件": "curve.png", "用途": "标定曲线数字化"},
+        ],
         assets={"table.png": IO / "table.png", "curve.png": IO / "curve.png"},
     )
     f.add("image", "io.image_import", {"path": "@asset:table.png"})
@@ -226,18 +275,21 @@ def spectra_flow():
     f = Flow(
         "04-spectra",
         "04 仪器衍射与振动光谱（合成）",
-        data=refs,
+        records=[
+            {"文件": "mixture.xy", "用途": "衍射全谱与参考库拟合"},
+            {"文件": "spectrum.csv", "用途": "原始与扣基线光谱"},
+        ],
         assets={"mixture.xy": xy, "spectrum.csv": MAT / "synthetic_spectrum.csv"},
     )
-    f.add("instrument", "io.instrument_import", {"path": "@asset:mixture.xy"})
+    f.add("instrument", "io.instrument_import", {"path": "@asset:mixture.xy"}, label="衍射谱（XY）")
     f.add(
         "xrd",
         "materials.xrd",
-        {"whole_pattern": "reference", "match": "profile"},
+        {"whole_pattern": "reference", "match": "profile", "references": refs["references"]},
         table="instrument",
         reports=["instrument"],
     )
-    f.add("spectrum", "io.table_import", {"path": "@asset:spectrum.csv"})
+    f.add("spectrum", "io.table_import", {"path": "@asset:spectrum.csv"}, label="光谱（CSV）")
     f.add(
         "raman",
         "materials.spectra",
@@ -281,7 +333,7 @@ def mechanical_flow():
         table="fixture",
         upstream="mechanics",
     )
-    f.add("heat", "io.table_import", {"path": "@asset:dsc.csv"})
+    f.add("heat", "io.table_import", {"path": "@asset:dsc.csv"}, label="DSC 原始热流")
     f.add(
         "dsc",
         "materials.thermal",
@@ -304,12 +356,16 @@ def morphology_flow():
     f = Flow(
         "06-morphology",
         "06 显微孔隙与 EDS 成分（合成）",
+        records=[
+            {"文件": "micrograph.png", "用途": "孔隙分割与面积统计"},
+            {"文件": "composition.csv", "用途": "定量 EDS 成分"},
+        ],
         assets={
             "micrograph.png": MAT / "synthetic_micrograph.png",
             "composition.csv": MAT / "synthetic_quantified_eds.csv",
         },
     )
-    f.add("image", "io.image_import", {"path": "@asset:micrograph.png"})
+    f.add("image", "io.image_import", {"path": "@asset:micrograph.png"}, label="显微照片")
     f.add(
         "pores",
         "materials.microstructure",
@@ -331,21 +387,41 @@ def morphology_flow():
 def statistics_flow():
     groups = pd.read_csv(ROOT / "examples/science/statistics/groups.csv", dtype={"sample": str})
     f = Flow("07-statistics", "07 分组统计与组间比较（合成）", records=groups.to_dict("records"))
-    f.add("grouped", "stats.grouped", {"group": "group", "columns": ["value"]}, table="fixture")
-    f.add("distribution", "stats.distribution", {"column": "value"}, table="fixture")
-    f.add("correlation", "stats.correlation", {"columns": ["x", "y"], "method": "pearson"}, table="fixture")
+    f.add(
+        "grouped",
+        "stats.analysis",
+        {"method": "grouped", "group": "group", "columns": ["value"]},
+        table="fixture",
+        label="分组汇总",
+    )
+    f.add(
+        "distribution",
+        "stats.analysis",
+        {"method": "distribution", "column": "value"},
+        table="fixture",
+        label="分布检查",
+    )
+    f.add(
+        "correlation",
+        "stats.analysis",
+        {"method": "correlation", "columns": ["x", "y"], "correlation_method": "pearson"},
+        table="fixture",
+        label="相关性",
+    )
     f.add(
         "anova",
-        "stats.significance",
-        {"group": "group", "column": "value", "method": "anova", "subject": "sample"},
+        "stats.analysis",
+        {"method": "significance", "group": "group", "column": "value", "significance_method": "anova"},
         table="fixture",
+        label="显著性检验",
     )
     f.add(
         "tukey",
-        "stats.multiple",
-        {"group": "group", "column": "value", "method": "tukey"},
+        "stats.analysis",
+        {"method": "multiple", "group": "group", "column": "value", "multiple_method": "tukey"},
         table="fixture",
         upstream="anova",
+        label="多重比较",
     )
     f.add(
         "box",
@@ -375,17 +451,39 @@ def model_flow():
             "preprocess.filter",
             {"conditions": [{"column": "partition", "op": "eq", "value": alias}]},
             table="fixture",
+            label="训练集" if alias == "development" else "测试集",
         )
     f.add(
         "train",
-        "stats.regression",
-        {"method": "linear", "features": ["x"], "target": "y", "id_column": "sample", "seed": 42},
+        "stats.analysis",
+        {
+            "method": "regression",
+            "regression_method": "linear",
+            "features": ["x"],
+            "target": "y",
+            "id_column": "sample",
+            "seed": 42,
+        },
         table="development",
         upstream="development",
+        label="回归训练",
     )
-    f.add("predict", "stats.predict", {}, table="external", upstream="train", reports=["external"])
     f.add(
-        "evaluate", "stats.evaluate", {"y_true": "y", "y_pred": "y_pred"}, table="predict", upstream="predict"
+        "predict",
+        "stats.analysis",
+        {"method": "predict"},
+        table="external",
+        upstream="train",
+        reports=["external"],
+        label="模型预测",
+    )
+    f.add(
+        "evaluate",
+        "stats.analysis",
+        {"method": "evaluate", "y_true": "y", "y_pred": "y_pred"},
+        table="predict",
+        upstream="predict",
+        label="模型评估",
     )
     f.add(
         "plot",
@@ -410,8 +508,14 @@ def literature_flow():
         }
         for label, page, value in [("a", 2, "100 MPa"), ("b", 3, "0.12 GPa")]
     ]
-    f = Flow("09-literature", "09 合成文献证据、单位对齐与摘要", data={"documents": docs})
-    f.add("search", "lit.search", {"provider": "local", "method": "boolean", "query": "ZnO AND NOT GaN"})
+    f = Flow("09-literature", "09 合成文献证据、单位对齐与摘要", records=docs)
+    f.add(
+        "search",
+        "lit.search",
+        {"provider": "local", "method": "boolean", "query": "ZnO AND NOT GaN"},
+        table="fixture",
+        label="文献检索",
+    )
     f.add("metadata", "lit.metadata", {"provider": "local"}, table="search", upstream="search")
     pattern = (
         r"(?P<material>ZnO) grown by (?P<preparation>sputtering) at "
@@ -478,8 +582,8 @@ def main():
         if args.verify:
             results[flow.slug] = verify_flow(path)
             print(f"Verified {path.name}", flush=True)
-    if args.case == "all" and covered != set(CATALOG):
-        raise RuntimeError(f"Missing operations: {set(CATALOG) - covered}")
+    if args.case == "all" and covered != set(CATALOG) - MERGED_STATISTICS:
+        raise RuntimeError(f"Missing operations: {set(CATALOG) - MERGED_STATISTICS - covered}")
     if not covered:
         parser.error("Unknown --case")
     if results:
@@ -498,8 +602,9 @@ def verify_committed_flows(directory=DEST):
         raise ValueError(f"Expected {len(FACTORIES)} committed flows, found {len(paths)}")
     results = {path.stem: verify_flow(path) for path in paths}
     covered = {key for result in results.values() for key in result["operations"].values()}
-    if covered != set(CATALOG):
-        raise ValueError(f"Unexpected committed flow coverage: {set(CATALOG) ^ covered}")
+    expected = set(CATALOG) - MERGED_STATISTICS
+    if covered != expected:
+        raise ValueError(f"Unexpected committed flow coverage: {expected ^ covered}")
     return results
 
 
@@ -507,49 +612,49 @@ def verify_flow(path):
     """Verify only the on-disk payload; the original fixture files are not consulted."""
     path = Path(path)
     payload = json.loads(path.read_text(encoding="utf-8"))
-    operations, node_ids = {}, {}
+    operations, expected, node_ids = {}, {}, {}
     classes = {item["class_name"]: key for key, item in CATALOG.items()}
-    source = None
+    source_id = f"ScienceIoTableImport-{path.stem}"
     for node in payload["data"]["nodes"]:
-        cls = node["data"]["type"]
-        if cls == "ScienceFixtureBundle":
-            source = node
+        if node["id"] == source_id:
             continue
+        cls = node["data"]["type"]
         alias = node["id"].removeprefix(cls + "-")
         operations[alias], node_ids[alias] = classes[cls], node["id"]
-    if source is None:
+        expected[alias] = classes[cls]
+    if source_id not in {node["id"] for node in payload["data"]["nodes"]}:
         raise ValueError("Missing portable fixture source")
-    source_id = source["id"]
-    packed = source["data"]["node"]["template"]["bundle_base64"]["value"]
-    bundle = json.loads(base64.b64decode(packed, validate=True))
+    source = next(node for node in payload["data"]["nodes"] if node["id"] == source_id)
+    relative = source["data"]["node"]["template"]["cfg_path"]["value"]
+    source_file = (ROOT / relative).resolve()
+    if not source_file.is_file():
+        raise ValueError(f"Missing fixture source file: {relative}")
     graph = Graph.from_payload(payload)
     for step in graph.start():
         if hasattr(step, "valid") and not step.valid:
             raise RuntimeError(f"Graph failure in {path.stem}: {step}")
     reports = {}
     artifacts = []
-    for alias, key in operations.items():
+    for alias in operations:
         vertex = graph.get_vertex(node_ids[alias])
         envelope = vertex.results["report"].data
-        assert envelope["operation"] == key and envelope["execution_status"] == "completed"
+        assert envelope["operation"] == expected[alias] and envelope["execution_status"] == "completed"
         assert envelope["schema_version"] == "science-result/1"
-        assert envelope["provenance"]["lineage"][-1]["operation"] == key
+        assert envelope["provenance"]["lineage"][-1]["operation"] == expected[alias]
         reports[alias] = envelope
         for artifact in envelope["artifacts"]:
             artifacts.append(read_artifact(Path(artifact)))
     final = reports["report"]
     assert final["data"]["verified"]
-    assert set(operations.values()) <= {item["operation"] for item in final["provenance"]["lineage"]}
-    fixture_data = graph.get_vertex(source_id).results["data"].data
-    for name, blob in bundle["assets"].items():
-        materialized = Path(fixture_data["asset_paths"][name]).read_bytes()
-        assert hashlib.sha256(materialized).hexdigest() == blob["sha256"]
+    assert set(expected.values()) <= {item["operation"] for item in final["provenance"]["lineage"]}
+    source_report = graph.get_vertex(source_id).results["report"].data
+    assert source_report["data"]["source_sha256"] == hashlib.sha256(source_file.read_bytes()).hexdigest()
     evidence = verify_values(path.stem, reports, graph, node_ids)
     return {
         "operations": operations,
         "edges": len(graph.edges),
         "artifacts_read_back": artifacts,
-        "fixture_hashes_rechecked": len(bundle["assets"]),
+        "fixture_hashes_rechecked": 1,
         "evidence": evidence,
     }
 

@@ -111,6 +111,11 @@ def test_protocol_is_deterministic_and_all_nodes_are_native_forms(tmp_path, task
     assert len(nodes) >= 4
     assert all(n["config"].get("config_json", "{}") == "{}" for n in nodes)
     assert all(n["config"].get("ui_mode", "form") == "form" for n in nodes)
+    plot = next(n for n in nodes if n["component_type"] == "ScienceVizSpectra")
+    expected_column, expected_label = (
+        ("stress_MPa", "Stress") if task == "mechanics" else ("raw_y", "Intensity")
+    )
+    assert plot["config"]["cfg_labels"][expected_column] == expected_label
     assert result["protocol"]["source_sha256"]
 
 

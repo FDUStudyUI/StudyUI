@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .ui_choices import ANGLE_UNITS, INTENSITY_UNITS, LENGTH_UNITS, WAVENUMBER_UNITS
 from .ui_types import field
 
 
@@ -271,6 +272,9 @@ def _morphology_fields(sem=False):
         field(
             "spatial_unit",
             "物理长度单位",
+            "choice",
+            choices=LENGTH_UNITS,
+            combobox=True,
             when=image or None,
             info="与像素尺寸一起填写，例如 um、nm、mm；物理标定不能填 px。无标定时两个字段均留空。",
         ),
@@ -307,12 +311,18 @@ SPECS = {
         field(
             "x_unit",
             "横坐标单位",
+            "choice",
+            choices=ANGLE_UNITS,
+            combobox=True,
             default="deg",
             info="例如 2θ 对应 deg；须与参考库一致。峰宽是表观宽度，未扣仪器展宽。",
         ),
         field(
             "intensity_unit",
             "衍射强度单位",
+            "choice",
+            choices=INTENSITY_UNITS,
+            combobox=True,
             default="unspecified",
             info=(
                 "声明输入信号列的实测单位（例如 counts）；只传播单位标签，不换算数值。未知时保留 "
@@ -347,12 +357,18 @@ SPECS = {
         field(
             "x_unit",
             "光谱横坐标单位",
+            "choice",
+            choices=WAVENUMBER_UNITS,
+            combobox=True,
             default="cm^-1",
             info="填写实际波数/波长单位，例如 cm^-1、nm；FTIR 应输入适当信号约定，不自动把透过率转为吸光度。",
         ),
         field(
             "y_unit",
             "光谱信号单位",
+            "choice",
+            choices=INTENSITY_UNITS,
+            combobox=True,
             default="unspecified",
             info="填写实测单位，例如 counts、absorbance；导数必须明确此项，输出按真实坐标间隔换算。",
         ),

@@ -6,7 +6,6 @@ import zipfile
 import pytest
 
 from materials_quality.agent.skill_registry import SkillRegistry
-from materials_quality.agent.skill_sandbox import SkillSandbox
 
 SKILL_MD = b"---\nname: boundary-skill\ndescription: d\nmetadata:\n  version: 1.0.0\n---\nbody\n"
 
@@ -44,30 +43,3 @@ def test_zip_file_count_limit_boundary(registry):
     entries = [("SKILL.md", SKILL_MD)] + [(f"f{index}.txt", b"x") for index in range(128)]
     with pytest.raises(ValueError, match="128 files"):
         registry.import_zip("too-many.zip", _zip(entries))
-
-
-def test_skill_sandbox_input_size_limit(registry):
-    class FakeRegistry:
-        root = registry.root
-
-        def get(self, name):
-            return {
-                "name": "demo",
-                "builtin": False,
-                "enabled": True,
-                "trusted": True,
-                "scripts": ["run.py"],
-                "sha256": "0" * 64,
-            }
-
-    skill_root = registry.root / "demo"
-    skill_root.mkdir(parents=True)
-    (skill_root / "run.py").write_text("print(1)", encoding="utf-8")
-    sandbox = SkillSandbox(FakeRegistry())
-
-    import json
-
-    prefix = len(json.dumps({"v": ""}, ensure_ascii=False).encode())
-    over = {"v": "x" * (1_000_001 - prefix)}
-    with pytest.raises(ValueError, match="1 MB"):
-        sandbox.run("demo", "run.py", over)

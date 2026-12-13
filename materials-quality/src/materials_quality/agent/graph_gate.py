@@ -3,7 +3,7 @@
 Wraps ``agent.workflow.apply_actions`` with three explicit gates:
 1. Structural Gate: DAG acyclicity (Kahn's topological sort), canonical port/type
    compatibility, and registered/installed component verification.
-2. Policy Gate: PermissionStore authorization and detection of external-data
+2. Policy Gate: Kernel authorization and detection of external-data
    AI subagent nodes (``StudyUIAIAnalysis``) requiring one-shot approval.
 3. Compile Gate: Rebinds all nodes against installed catalog templates via
    ``sanitize_installed_components`` to ensure the graph compiles cleanly.
@@ -17,9 +17,8 @@ from __future__ import annotations
 from collections import deque
 from copy import deepcopy
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
-from .permissions import PermissionStore
 from .workflow import (
     apply_actions,
     flow_digest,
@@ -27,6 +26,10 @@ from .workflow import (
     validate_flow_connections,
 )
 from .workflow_ledger import WorkflowLedger
+
+
+class Authorization(Protocol):
+    def authorize(self, *, project_id, action, task_authorized=True) -> dict: ...
 
 
 @dataclass(frozen=True)
@@ -94,7 +97,7 @@ def apply_checked_graph_update(
     actions: list[dict[str, Any]],
     catalog: dict[str, Any],
     *,
-    permissions: PermissionStore | None = None,
+    permissions: Authorization | None = None,
     project_id: str | None = None,
     task_authorized: bool = True,
     allow_external_ai_without_approval: bool = False,
@@ -141,7 +144,7 @@ def apply_checked_graph_update(
         candidate = original
         descriptions = []
 
-    # --- Gate 2: Policy (PermissionStore + AI external-data check) ---
+    # --- Gate 2: Policy (kernel authorization + AI external-data check) ---
     if not rejections:
         if permissions is not None:
             decision = permissions.authorize(

@@ -13,7 +13,7 @@ from materials_quality.quality_ui import QualityFormMixin, form_inputs, legacy_i
 
 
 class MaterialDuplicateCheck(QualityFormMixin, Component):
-    display_name = "材料数据·重复记录检查"
+    display_name = "重复检查"
     description = "检查整行或指定键重复，标记所有成员；不删除可能有效的重复实验。"
     icon = "CopyCheck"
     name = "MaterialDuplicateCheck"

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
+
 from .ui_types import field
 
 _REGRESSORS = ("linear", "polynomial", "ridge", "lasso")
@@ -301,7 +303,13 @@ SPECS = {
             choices=("preview", "paper"),
             info="preview 用于预览；paper 默认导出 PNG、SVG、PDF、TIFF。",
         ),
-        field("formats", "导出格式", "list", info="可选 png、svg、pdf、tiff；留空采用所选用途的默认格式。"),
+        field(
+            "formats",
+            "导出格式",
+            "list",
+            choices=["png", "svg", "pdf", "tiff"],
+            info="可从列表选择 png、svg、pdf、tiff；留空采用所选用途的默认格式。",
+        ),
         field("dpi", "分辨率 DPI", "int", info="72 至 1200；留空按用途选择，TIFF 至少 600 DPI。"),
         field(
             "data_kind",
@@ -432,7 +440,7 @@ SPECS = {
             [
                 field(
                     "method",
-                    "预测模型",
+                    "预测",
                     "choice",
                     default="random_forest",
                     choices=_PREDICTORS,
@@ -588,4 +596,62 @@ CONTRACTS = {
         "icon": "BrainCircuit",
     },
     "stats.evaluate": {"table_output": True, "artifacts_output": True, "upload_types": [], "icon": "Gauge"},
+}
+
+
+# One visible statistics node: pick the method, and only that method's fields
+# appear. The eight operations stay callable under their own keys so existing
+# saved flows and tests keep working; the palette shows only this entry.
+_ANALYSIS_METHODS = [
+    ("grouped", "分组汇总"),
+    ("distribution", "分布"),
+    ("correlation", "相关"),
+    ("significance", "显著性"),
+    ("multiple", "多重比较"),
+    ("regression", "回归"),
+    ("predict", "预测"),
+    ("evaluate", "评估"),
+]
+
+
+def _build_analysis_spec():
+    merged = [
+        field(
+            "method",
+            "统计方法",
+            "choice",
+            default="grouped",
+            choices=[value for value, _label in _ANALYSIS_METHODS],
+            info="选择统计方法后只显示该方法需要的参数；切换方法不会改动已运行的结果。",
+        )
+    ]
+    by_path = {}
+    for sub, _label in _ANALYSIS_METHODS:
+        for spec in SPECS[f"stats.{sub}"]:
+            spec = deepcopy(spec)
+            if spec["path"] == "method":
+                spec = {**spec, "path": f"{sub}_method", "label": f"{spec['label']}（{_label}）"}
+            when = {}
+            for key, value in (spec.get("when") or {}).items():
+                when[f"{sub}_method" if key == "method" else key] = value
+            when["method"] = [sub]
+            path = spec["path"]
+            existing = by_path.get(path)
+            if existing is not None and existing["kind"] == spec["kind"]:
+                existing["when"]["method"] = [*existing["when"]["method"], sub]
+                continue
+            spec["when"] = when
+            by_path[path] = spec
+            merged.append(spec)
+    return merged
+
+
+SPECS["stats.analysis"] = _build_analysis_spec()
+CONTRACTS["stats.analysis"] = {
+    "table_output": True,
+    "artifacts_output": True,
+    "upload_types": [],
+    "icon": "ChartNoAxesCombined",
+    "method_path": "method",
+    "table_methods": [value for value, _label in _ANALYSIS_METHODS if value != "distribution"],
 }

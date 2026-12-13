@@ -47,9 +47,6 @@ from prepare_common_skills import install_bundle  # noqa: E402
 
 HARNESS_RUNNERS = {
     "studyui": bench.run_studyui,
-    "studyui_dsh": bench.run_studyui_dsh,
-    "studyui_zcode": bench.run_studyui_zcode,
-    "native_dsh": bench.run_native_dsh,
     "claude_code": bench.run_claude_code,
     "codex": bench.run_codex,
     "matos": bench.run_matos,
@@ -114,7 +111,6 @@ def _run_one(
         "max_turns": max_turns,
         "model": bench.MODEL,
         "studyui_source": str(source),
-        "dsh_bin": str(bench.DEFAULT_DSH_BIN),
         "node": bench.NODE,
         "claude_bin": bench.CLAUDE,
         "codex_bin": bench.CODEX,
@@ -137,9 +133,6 @@ def _run_one(
     if result_status != "ok":
         status = "infrastructure"
         error = error or str(result.get("error") or result_status)
-    if harness == "native_dsh" and "workspace grant failed" in final_text:
-        status = "infrastructure"
-        error = error or "native DSH workspace ACL sandbox failure"
     if harness == "studyui" and "本次任务已达到时间预算" in final_text:
         status = "infrastructure"
         error = error or "studyui turn budget exceeded"
@@ -236,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tasks", default="", help="Comma-separated question ids")
     parser.add_argument(
         "--harnesses",
-        default="studyui_dsh,native_dsh,claude_code,codex",
+        default="studyui,claude_code,codex",
     )
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--parallel", type=int, default=8)
@@ -262,8 +255,6 @@ def main(argv: list[str] | None = None) -> int:
     unknown = [item for item in harnesses if item not in HARNESS_RUNNERS]
     if unknown:
         raise SystemExit(f"unknown harnesses: {unknown}")
-    if args.parallel > 1 and "studyui" in harnesses:
-        raise SystemExit("legacy studyui harness is not parallel-safe; use studyui_dsh or --parallel 1")
     semaphores = {harness: threading.Semaphore(max(1, args.max_per_harness)) for harness in harnesses}
     jobs = [
         (task_id, repeat, harness)

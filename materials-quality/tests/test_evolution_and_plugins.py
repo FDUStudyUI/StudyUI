@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from materials_quality.agent.store import SessionStore
 from materials_quality.agent.workflow_ledger import WorkflowLedger
 from materials_quality.assets import build_default_asset_graph
 from materials_quality.evolution import (
@@ -42,10 +42,10 @@ def _sample_flow() -> dict:
 def test_evolution_closed_loop_guard_to_approval_and_rollback(tmp_path: Path) -> None:
     """Closed Loop 1: GUARD block + noise -> filter -> patch -> gate -> manual approval -> rollback."""
     graph = build_default_asset_graph()
-    store = SessionStore(tmp_path / "agent.sqlite3")
+    store = SimpleNamespace(events=lambda *a, **kw: [])
     ledger = WorkflowLedger(tmp_path / "ledger")
 
-    session_id = store.create_session(title="XRD Evolution Test")
+    session_id = "ses_governance"
 
     ledger.start_run("run_xrd_01", _sample_flow(), session_id=session_id)
     # Non-transient domain GUARD block
@@ -89,7 +89,9 @@ def test_evolution_closed_loop_guard_to_approval_and_rollback(tmp_path: Path) ->
     orig_version = target_before.version
     orig_limitations = target_before.known_limitations
 
-    controller = EvolutionController(store=store, storage_dir=tmp_path / "evo", mode="manual")
+    controller = EvolutionController(
+        authorizer=lambda **kw: {"decision": "allow"}, storage_dir=tmp_path / "evo", mode="manual"
+    )
 
     def benchmark(candidate_graph):
         return {
@@ -104,14 +106,15 @@ def test_evolution_closed_loop_guard_to_approval_and_rollback(tmp_path: Path) ->
         benchmark_runner=benchmark,
     )
     assert submission["status"] == "pending_approval"
-    assert submission["approval_id"] is not None
+    assert submission["approval_id"] is None
+    controller.authorizer = lambda **kw: {"decision": "approval_required", "approval_id": "permit_1"}
 
     # Cannot apply before manual approval
     with pytest.raises(PermissionError):
         controller.apply_approved_patch(patch.patch_id, graph)
 
     # Approve and apply
-    store.decide_approval(submission["approval_id"], "approved")
+    controller.authorizer = lambda **kw: {"decision": "allow"}
     applied = controller.apply_approved_patch(patch.patch_id, graph)
     assert applied["status"] == "applied"
     assert applied["new_version"] != orig_version
@@ -121,10 +124,9 @@ def test_evolution_closed_loop_guard_to_approval_and_rollback(tmp_path: Path) ->
     assert patch.values[0] in target_after.known_limitations
     assert set(orig_limitations).issubset(set(target_after.known_limitations))
 
-    # One-shot approval must be invalidated
-    approval_after = store.get_approval(submission["approval_id"])
-    assert approval_after is not None
-    assert approval_after["status"] != "approved"
+    # Patch state prevents applying the same approved change twice.
+    with pytest.raises(RuntimeError):
+        controller.apply_approved_patch(patch.patch_id, graph)
 
     # One-click rollback restores exact prior snapshot
     rolled = controller.rollback_patch(patch.patch_id, graph)
@@ -143,7 +145,7 @@ def test_evolution_closed_loop_guard_to_approval_and_rollback(tmp_path: Path) ->
         benchmark_runner=benchmark,
     )
     assert resubmitted["status"] == "pending_approval"
-    assert resubmitted["approval_id"] != submission["approval_id"]
+    assert resubmitted["approval_id"] is None
 
 
 def test_collector_aligns_with_sprint2_events_and_store_events(tmp_path: Path) -> None:
@@ -151,11 +153,10 @@ def test_collector_aligns_with_sprint2_events_and_store_events(tmp_path: Path) -
     Verify collector reads recommendation, graph_gate rejections, human_gate reviewer_note, and
     distinct store events.
     """
-    from materials_quality.agent.human_gates import HumanGateController
 
-    store = SessionStore(tmp_path / "agent.sqlite3")
+    store = SimpleNamespace(events=lambda *a, **kw: [])
     ledger = WorkflowLedger(tmp_path / "ledger")
-    session_id = store.create_session(title="Collector Alignment")
+    session_id = "ses_governance"
     ledger.start_run("run_align", _sample_flow(), session_id=session_id)
 
     ledger.append_event(
@@ -176,20 +177,21 @@ def test_collector_aligns_with_sprint2_events_and_store_events(tmp_path: Path) -
             "rejections": [{"code": "DAG_CYCLE_DETECTED", "message": "工作流存在环路"}],
         },
     )
-    gates = HumanGateController(store, ledger)
-    req = gates.request_gate(
-        session_id=session_id,
-        run_id="run_align",
-        node_id="n1",
-        gate_kind="select_fit_range",
-        prompt="确认拟合区间",
+    ledger.append_event(
+        "run_align",
+        "human_gate_resolved",
+        {
+            "decision": "rejected",
+            "gate_kind": "select_fit_range",
+            "reviewer_note": "区间包含屈服拐点，须收窄至 0.0005-0.002",
+        },
     )
-    gates.resolve_gate(
-        req["approval_id"], "rejected", reviewer_note="区间包含屈服拐点，须收窄至 0.0005-0.002"
+    store = SimpleNamespace(
+        events=lambda *a, **kw: [
+            {"id": "e1", "kind": "tool_error", "detail": {"error": "mechanics fit failed"}},
+            {"id": "e2", "kind": "tool_error", "detail": {"error": "mechanics fit failed"}},
+        ]
     )
-
-    store.append_event(session_id, "tool_error", {"error": "mechanics fit failed"})
-    store.append_event(session_id, "tool_error", {"error": "mechanics fit failed"})
 
     bundle = collect_evidence(store=store, ledger=ledger, session_ids=[session_id], run_ids=["run_align"])
     by_kind = {item.kind: item for item in bundle.items if item.source == "ledger"}
@@ -198,7 +200,7 @@ def test_collector_aligns_with_sprint2_events_and_store_events(tmp_path: Path) -
     assert by_kind["human_gate_rejected"].failure_signal == "select_fit_range"
     assert "屈服拐点" in by_kind["human_gate_rejected"].correction
 
-    store_items = [item for item in bundle.items if item.source == "session_store"]
+    store_items = [item for item in bundle.items if item.source == "kernel_events"]
     assert len(store_items) == 2
     assert store_items[0].id != store_items[1].id
 
@@ -206,8 +208,7 @@ def test_collector_aligns_with_sprint2_events_and_store_events(tmp_path: Path) -
 def test_evolution_closed_loop_rejects_regression_weakening_code_and_eval_lock(tmp_path: Path) -> None:
     """Closed Loop 2: reject B+\\B- regression, boundary weakening, .py target, and mode='off'."""
     graph = build_default_asset_graph()
-    store = SessionStore(tmp_path / "agent.sqlite3")
-    session_id = store.create_session(title="Evolution Gate Negative Tests")
+    session_id = "ses_governance"
 
     # 1. User correction flow with regression benchmark failing B+ \ B- != empty
     bundle = collect_evidence(
@@ -226,7 +227,9 @@ def test_evolution_closed_loop_rejects_regression_weakening_code_and_eval_lock(t
     patch = patches[0]
     assert patch.field == "out_of_scope_cases"
 
-    controller = EvolutionController(store=store, storage_dir=tmp_path / "evo", mode="manual")
+    controller = EvolutionController(
+        authorizer=lambda **kw: {"decision": "allow"}, storage_dir=tmp_path / "evo", mode="manual"
+    )
 
     def regressing_benchmark(candidate_graph):
         node = candidate_graph.get(patch.target_asset_id)
@@ -273,7 +276,9 @@ def test_evolution_closed_loop_rejects_regression_weakening_code_and_eval_lock(t
     assert any("file/code path" in err for err in code_errors)
 
     # 4. Evaluation lock (mode='off') must block all submissions
-    locked_controller = EvolutionController(store=store, storage_dir=tmp_path / "evo_off", mode="off")
+    locked_controller = EvolutionController(
+        authorizer=lambda **kw: {"decision": "allow"}, storage_dir=tmp_path / "evo_off", mode="off"
+    )
     disabled_res = locked_controller.submit_patch(patch, graph, session_id=session_id)
     assert disabled_res["status"] == "disabled"
     with pytest.raises(RuntimeError):
@@ -383,48 +388,6 @@ def test_pybamm_battery_plugin_graceful_degradation_and_contract() -> None:
                 "current_A": [1.0, 1.0, 1.0],
             },
         )
-
-
-def test_harness_evolution_approval_and_persistence(tmp_path: Path) -> None:
-    """Verify StudyUIAgent.decide_approval applies evolution patches and persists across restarts."""
-    from materials_quality.agent.file_workflow_client import FileWorkflowClient
-    from materials_quality.agent.harness import StudyUIAgent
-
-    wf_dir = tmp_path / "workflows"
-    comp_dir = tmp_path / "components"
-    comp_dir.mkdir()
-    client = FileWorkflowClient(wf_dir, comp_dir, catalog_loader=dict)
-    agent = StudyUIAgent(tmp_path / "studyui.db", canvas=client)
-    sid = agent.new_session("知识演进集成")
-
-    bundle = collect_evidence(
-        user_corrections=[
-            {
-                "domain": "xrd",
-                "summary": "Mo靶波长前提未换算",
-                "correction": "使用 Mo Kα 靶材时必须显式指定波长 0.71073 Å 的前提条件"
-                "，不可沿用 Cu Kα 默认值。",
-            }
-        ]
-    )
-    findings = critique_evidence(bundle, agent.asset_graph)
-    patches = propose_declarative_patches(findings, agent.asset_graph)
-    assert len(patches) == 1
-    patch = patches[0]
-
-    sub = agent.evolution.submit_patch(patch, agent.asset_graph, session_id=sid)
-    assert sub["status"] == "pending_approval"
-
-    res = agent.decide_approval(sub["approval_id"], "approved")
-    assert res["status"] == "completed"
-    assert res["result"]["status"] == "applied"
-    assert patch.values[0] in agent.asset_graph.get(patch.target_asset_id).known_limitations
-
-    # Fresh agent instance loads persisted applied patches onto its AssetGraph.
-    agent2 = StudyUIAgent(tmp_path / "studyui.db", canvas=client)
-    reloaded = agent2.asset_graph.get(patch.target_asset_id)
-    assert reloaded is not None
-    assert patch.values[0] in reloaded.known_limitations
 
 
 def test_pymatgen_xrd_boundary_and_one_to_one_matching() -> None:

@@ -9,7 +9,7 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
-from .tasks import TaskCancelled, checkpoint
+from .execution_control import TaskCancelled, checkpoint
 from .workflow_files import WorkflowFileStore
 
 _WORKFLOW_RUN_GATE = threading.BoundedSemaphore(1)
@@ -235,6 +235,9 @@ class FileWorkflowExecutor:
         image_scope = begin_upstream_image_scope()
         guard_report = None
         try:
+            from .protocol_state import require_current_protocol
+
+            require_current_protocol(flow, tweaks)
             protocol = flow.get("studyui_protocol")
             if isinstance(protocol, dict):
                 from .material_protocols import load_protocol_input

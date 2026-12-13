@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceExtractImageOcr(ScienceFormMixin, Component):
-    display_name = "材料科学·图片文字识别"
-    description = "可追溯的图片文字识别；具体方法与前提见随仓库提供的手册。"
+    display_name = "OCR"
+    description = "可追溯的OCR；具体方法与前提见随仓库提供的手册。"
     name = "ScienceExtractImageOcr"
     icon = "ScanText"
     ui_contract_version = 2

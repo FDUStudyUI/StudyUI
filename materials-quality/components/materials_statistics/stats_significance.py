@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceStatsSignificance(ScienceFormMixin, Component):
-    display_name = "材料科学·显著性检验"
-    description = "可追溯的显著性检验；具体方法与前提见随仓库提供的手册。"
+    display_name = "显著性"
+    description = "可追溯的显著性；具体方法与前提见随仓库提供的手册。"
     name = "ScienceStatsSignificance"
     icon = "Scale"
     ui_contract_version = 2

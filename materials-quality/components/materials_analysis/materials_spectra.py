@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceMaterialsSpectra(ScienceFormMixin, Component):
-    display_name = "材料科学·FTIR/Raman 数据处理"
-    description = "可追溯的FTIR/Raman 数据处理；具体方法与前提见随仓库提供的手册。"
+    display_name = "FTIR/Raman"
+    description = "可追溯的FTIR/Raman；具体方法与前提见随仓库提供的手册。"
     name = "ScienceMaterialsSpectra"
     icon = "Waves"
     ui_contract_version = 2

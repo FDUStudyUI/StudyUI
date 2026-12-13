@@ -7,7 +7,7 @@ from .ui_types import field
 
 SPECS = {
     "lit.result_evidence": [
-        field("title", "报告标题", default="结果与文献证据"),
+        field("title", "报告标题", default="证据"),
         field("columns", "结果列（留空选择数值列）", "list", default=[]),
         field("identity_column", "样品或曲线编号列", default=""),
         field("max_rows", "最多展示行数", "int", default=20, info="1 至 200；超出的行明确标注。"),

@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).with_name("resources")
 SKILL_CATALOG = {
     "workflow": ("studyui-research-workflow", "研究任务规划与建流"),
-    "harness": ("studyui-harness-operations", "Harness 操作与权限流程"),
+    "harness": ("studyui-harness-operations", "内核操作与材料工作流"),
     "literature": ("studyui-literature-evidence", "科研文献证据检索"),
     "data_quality": ("studyui-raw-data-integrity", "原始数据与质量审查"),
     "spectra": ("studyui-spectrum-analysis", "批量光谱分析"),

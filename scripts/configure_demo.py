@@ -20,21 +20,24 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from materials_quality.agent.model_profiles import ModelProfiles
-from materials_quality.agent.permissions import PRESETS
 
 DEFAULT_BASE_URL = "https://api.deepseek.com"
 DEFAULT_MODEL = "deepseek-flash"
 DEFAULT_WEB_PORT = 8030
 DEFAULT_BACKEND_PORT = 8031
+KERNEL_MODES = ("build", "edit", "guarded", "yolo")
 
 
 def keyring_available() -> bool:
     try:
         import keyring
+    except ImportError:
+        return False
 
+    try:
         backend = keyring.get_keyring()
         return "fail" not in type(backend).__module__.casefold()
-    except Exception:
+    except (keyring.errors.KeyringError, RuntimeError):
         return False
 
 
@@ -92,7 +95,10 @@ def probe_model(base_url: str, model: str, api_key: str) -> tuple[bool | None, s
         return None, "未提供密钥，跳过在线验证"
     request = Request(
         base_url.rstrip("/") + "/models",
-        headers={"Authorization": "Bearer " + api_key, "User-Agent": "StudyUI-setup/1.0"},
+        headers={
+            "Authorization": "Bearer " + api_key,
+            "User-Agent": "StudyUI-setup/1.0",
+        },
     )
     try:
         with urlopen(request, timeout=20) as response:
@@ -136,7 +142,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         key = ask_secret("API Key（输入不显示）: ")
         while not key:
-            print("官方远程模型需要 API Key；如果使用本机兼容服务，请先在环境中配置再启动。", file=sys.stderr)
+            print(
+                "官方远程模型需要 API Key；如果使用本机兼容服务，请先在环境中配置再启动。",
+                file=sys.stderr,
+            )
             key = ask_secret("API Key: ")
 
     workspace_default = str(
@@ -147,17 +156,22 @@ def main(argv: list[str] | None = None) -> int:
     web_default = int(previous.get("web_port") or DEFAULT_WEB_PORT)
     if not port_free(web_default):
         web_default = next_free_port(web_default + 1)
-    web_port = int(ask("DSH Web 端口", str(web_default)))
+    web_port = int(ask("StudyUI Web 端口", str(web_default)))
 
     backend_default = int(previous.get("backend_port") or DEFAULT_BACKEND_PORT)
     if backend_default == web_port or not port_free(backend_default):
         backend_default = next_free_port(web_port + 1)
     backend_port = int(ask("内部后端端口", str(backend_default)))
 
-    preset_default = str(previous.get("permission_preset") or "project_collaboration")
-    print("权限档位：" + " / ".join(PRESETS))
-    print("  默认 project_collaboration；full_access 仅用于受控基准。")
-    preset = ask("权限档位", preset_default)
+    mode_default = str(previous.get("kernel_mode") or "build")
+    if mode_default not in KERNEL_MODES:
+        mode_default = "build"
+    print("ZCode 执行模式：" + " / ".join(KERNEL_MODES))
+    print("  build 逐项确认；edit 项目编辑；guarded 危险命令确认；yolo 自主执行。")
+    mode = ask("执行模式", mode_default)
+    if mode not in KERNEL_MODES:
+        print("未知执行模式，请选择上方列出的模式。", file=sys.stderr)
+        return 2
 
     try:
         saved = profiles.save(
@@ -169,7 +183,6 @@ def main(argv: list[str] | None = None) -> int:
             reasoning_effort="max",
             credential_ref="environment" if env_backend else None,
         )
-        profiles.settings.set_preset(None, preset)
         if env_backend:
             if key:
                 write_env_key(key)
@@ -186,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         "workspace": str(Path(workspace).expanduser().resolve()),
         "web_port": web_port,
         "backend_port": backend_port,
-        "permission_preset": preset,
+        "kernel_mode": mode,
     }
     config_path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     Path(config["workspace"]).mkdir(parents=True, exist_ok=True)
@@ -197,8 +210,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  模型: {name} / {model}")
     print(f"  API: {base_url}")
     print(f"  工作区: {config['workspace']}")
-    print(f"  DSH Web: http://127.0.0.1:{web_port}")
-    print(f"  权限: {preset}（写入 StudyUI 设置；DSH Web 内仍可单独切换）")
+    print(f"  StudyUI Web: http://127.0.0.1:{web_port}")
+    print(f"  ZCode 执行模式: {mode}（会话中可通过权限菜单切换）")
     if env_backend:
         print(f"  密钥: {env_file()}（权限 600；系统凭据库不可用）")
     else:
@@ -208,8 +221,7 @@ def main(argv: list[str] | None = None) -> int:
         print("警告：密钥验证失败；请检查 API Key 或网关地址。", file=sys.stderr)
     print()
     print("下一步：")
-    print("  Windows: start_demo.bat --web")
-    print("  macOS/Linux: ./start_demo.sh --web")
+    print("  Linux / WSL 2: ./start_demo.sh")
     return 0
 
 

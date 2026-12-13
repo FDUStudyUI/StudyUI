@@ -19,7 +19,7 @@ def test_committed_native_flow_wiring_sources_truth_and_artifacts(path):
 def test_gallery_covers_every_new_node():
     import json
 
-    from materials_quality.science.catalog import entries
+    from materials_quality.science.catalog import MERGED_STATISTICS, entries
 
     assert len(FLOWS) == 9
     classes = {e["class_name"]: e["key"] for e in entries()}
@@ -29,7 +29,8 @@ def test_gallery_covers_every_new_node():
         found.update(
             classes[n["data"]["type"]] for n in data["data"]["nodes"] if n["data"]["type"] in classes
         )
-    assert found == {e["key"] for e in entries()}
+    # The merged 统计 node replaces its per-method predecessors in the gallery.
+    assert found == {e["key"] for e in entries()} - MERGED_STATISTICS
 
 
 def test_flow_serialization_is_byte_stable_across_hash_seeds():

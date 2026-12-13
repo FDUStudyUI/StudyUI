@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .ui_choices import CONCENTRATION_UNITS, FILTER_OPERATORS, GENERIC_UNITS, PRESSURE_UNITS
 from .ui_types import field
 
 _CALIBRATIONS = ["blank_subtract", "reference_ratio", "linear_calibration"]
@@ -28,8 +29,17 @@ def _missing_tokens():
 
 def _schema(*columns):
     return [
-        {"name": name, "display_name": label, "type": kind, "description": label, "edit_mode": "inline"}
-        for name, label, kind in columns
+        {
+            "name": name,
+            "display_name": label,
+            "type": kind,
+            "description": label,
+            "edit_mode": "inline",
+            **({"options": options} if options else {}),
+        }
+        for name, label, kind, options in (
+            (*column, None) if len(column) == 3 else column for column in columns
+        )
     ]
 
 
@@ -41,7 +51,9 @@ SPECS = {
             "table",
             converter="filter_conditions",
             table_schema=_schema(
-                ("column", "列名", "str"), ("op", "运算符", "str"), ("value", "比较值", "str")
+                ("column", "列名", "str"),
+                ("op", "运算符", "str", FILTER_OPERATORS),
+                ("value", "比较值", "str"),
             ),
             info="op 支持 eq/ne/lt/le/gt/ge/in/not_in/contains/isna/notna；"
             "数值自动解析，in/not_in 用逗号列表或 JSON 列表；isna/notna 无需值。",
@@ -334,6 +346,9 @@ SPECS = {
         field(
             "calibration_input_unit",
             "原始信号和参考的单位",
+            "choice",
+            choices=GENERIC_UNITS,
+            combobox=True,
             required=True,
             when={"method": _CALIBRATIONS},
             info="标准信号、空白、参考必须使用同一单位。",
@@ -382,6 +397,9 @@ SPECS = {
         field(
             "calibration_output_unit",
             "已知标准值与校准结果的单位",
+            "choice",
+            choices=["unspecified", *PRESSURE_UNITS, *CONCENTRATION_UNITS],
+            combobox=True,
             required=True,
             when={"method": ["linear_calibration"]},
             info="填写已知标准的实际单位，例如 MPa。",

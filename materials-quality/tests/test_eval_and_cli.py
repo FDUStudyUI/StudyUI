@@ -197,8 +197,8 @@ def test_studyui_cli_doctor_and_assets_summary(tmp_path: Path, capsys: pytest.Ca
     assert merged_out["averages"]["method_selection_1_to_5"] == 5.0
 
 
-def test_agent_scripted_evaluation_suite_and_adversarial_boundaries(tmp_path: Path) -> None:
-    """Verify agent_scripted mode measures StudyUIAgent workflow build + adversarial guard blocking."""
+def test_protocol_evaluation_suite_and_adversarial_boundaries(tmp_path: Path) -> None:
+    """Verify protocol mode measures compilation and guard blocking without claiming agent success."""
     by_task: dict[str, str] = {}
     for item in examples():
         by_task.setdefault(item["protocol"]["task"], item["id"])
@@ -206,12 +206,13 @@ def test_agent_scripted_evaluation_suite_and_adversarial_boundaries(tmp_path: Pa
 
     report = run_materials_evaluation_suite(
         tmp_path / "agent_eval",
-        mode="agent_scripted",
+        mode="protocol",
         repeats=2,
         skip_replay=True,
         case_ids=selected,
     )
-    assert report["mode"] == "agent_scripted_decoupled_suite"
+    assert report["mode"] == "protocol_compilation_decoupled_suite"
+    assert report["agent_measured"] is False
     assert report["workflow_build"]["built_valid"] == 3
     assert report["workflow_build"]["build_rate"] == 1.0
     assert report["method_correctness"]["method_contract_passed"] == 3
@@ -317,8 +318,8 @@ def test_expanded_minimal_catalog_and_dynamic_method_contract() -> None:
     assert _check_method_contract(battery_flow, battery_bad_unit) is False
 
 
-def test_agent_scripted_raw_input_evaluation(tmp_path: Path) -> None:
-    """Verify raw_input=True evaluates agent_scripted directly on raw .xlsx/.txt/.dat files."""
+def test_protocol_compiler_raw_input_evaluation(tmp_path: Path) -> None:
+    """Verify raw_input=True evaluates deterministic protocols directly on raw .xlsx/.txt/.dat files."""
     by_task: dict[str, str] = {}
     for item in examples():
         by_task.setdefault(item["protocol"]["task"], item["id"])
@@ -327,7 +328,7 @@ def test_agent_scripted_raw_input_evaluation(tmp_path: Path) -> None:
     out_dir = tmp_path / "raw_agent_eval"
     report = run_materials_evaluation_suite(
         out_dir,
-        mode="agent_scripted",
+        mode="protocol",
         repeats=2,
         skip_replay=False,
         case_ids=selected,

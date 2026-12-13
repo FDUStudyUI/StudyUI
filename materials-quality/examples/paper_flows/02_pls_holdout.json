@@ -6,7 +6,384 @@
           "node": {
             "template": {
               "_type": "Component",
-              "bundle_base64": {
+              "input_data": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "list": false,
+                "list_add_label": "Add More",
+                "trace_as_input": true,
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "input_data",
+                "value": "",
+                "display_name": "输入数据 / 文件与证据",
+                "advanced": false,
+                "api_editable": false,
+                "input_types": [
+                  "Data",
+                  "JSON"
+                ],
+                "dynamic": false,
+                "info": "",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "other",
+                "_input_type": "JSONInput"
+              },
+              "source_file": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "file_path": "",
+                "fileTypes": [
+                  "csv",
+                  "tsv",
+                  "txt",
+                  "dat",
+                  "lis",
+                  "xlsx",
+                  "xls",
+                  "xlsm",
+                  "ods"
+                ],
+                "temp_file": false,
+                "list": false,
+                "list_add_label": "Add More",
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "source_file",
+                "value": "",
+                "display_name": "上传源文件",
+                "advanced": false,
+                "api_editable": false,
+                "dynamic": false,
+                "info": "上传一个文件即可；上传文件优先于本机路径。",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "file",
+                "_input_type": "FileInput"
+              },
+              "cfg_decimal_separator": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "options": [
+                  ".",
+                  ","
+                ],
+                "options_metadata": [],
+                "combobox": false,
+                "dialog_inputs": {},
+                "toggle": false,
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_decimal_separator",
+                "value": ".",
+                "display_name": "小数分隔符",
+                "advanced": true,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "文本表格按来源明确选择小数点或小数逗号；逗号小数仅在整列均为数值格式时转换。",
+                "real_time_refresh": true,
+                "title_case": false,
+                "track_in_telemetry": true,
+                "external_options": {},
+                "type": "str",
+                "_input_type": "DropdownInput"
+              },
+              "cfg_delimiter": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "load_from_db": false,
+                "list": false,
+                "list_add_label": "Add More",
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_delimiter",
+                "value": "auto",
+                "display_name": "文本分隔符",
+                "advanced": true,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "auto 自动识别；手填一个实际字符，如逗号、分号、竖线或实际制表符；Excel 忽略。",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "str",
+                "_input_type": "StrInput"
+              },
+              "cfg_dtype": {
+                "tool_mode": false,
+                "trace_as_input": true,
+                "list": false,
+                "list_add_label": "Add More",
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_dtype",
+                "value": {},
+                "display_name": "列类型映射",
+                "advanced": false,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "列名到 pandas 类型，如 sample_id:string、count:Int64、value:float64；标识符须为文本。",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "dict",
+                "_input_type": "DictInput"
+              },
+              "cfg_embedded": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "load_from_db": false,
+                "list": false,
+                "list_add_label": "Add More",
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_embedded",
+                "value": "",
+                "display_name": "内嵌数据（Base64 JSON）",
+                "advanced": true,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "演示流程使用；普通导入留空。",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "str",
+                "_input_type": "StrInput"
+              },
+              "cfg_encoding": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "options": [
+                  "auto",
+                  "utf-8",
+                  "utf-8-sig",
+                  "gb18030",
+                  "gbk",
+                  "utf-16",
+                  "cp1252",
+                  "latin-1"
+                ],
+                "options_metadata": [],
+                "combobox": false,
+                "dialog_inputs": {},
+                "toggle": false,
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_encoding",
+                "value": "auto",
+                "display_name": "文本编码",
+                "advanced": true,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "auto 依次检查 BOM、UTF-8、GB18030；识别失败时选择源文件实际编码。",
+                "real_time_refresh": true,
+                "title_case": false,
+                "track_in_telemetry": true,
+                "external_options": {},
+                "type": "str",
+                "_input_type": "DropdownInput"
+              },
+              "cfg_header": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "load_from_db": false,
+                "list": false,
+                "list_add_label": "Add More",
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_header",
+                "value": "0",
+                "display_name": "表头行号 / null 无表头",
+                "advanced": true,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "从 0 开始，且相对于所选矩形区域；输入 null 表示无表头，再用列名列表命名。",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "str",
+                "_input_type": "StrInput"
+              },
+              "cfg_id_columns": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "options": [
+                  "sample_id",
+                  "specimen",
+                  "group",
+                  "condition",
+                  "replicate",
+                  "x",
+                  "y",
+                  "value",
+                  "strain",
+                  "stress",
+                  "temperature",
+                  "date",
+                  "time",
+                  "source_id",
+                  "text"
+                ],
+                "combobox": true,
+                "toggle": false,
+                "list": true,
+                "list_add_label": "Add More",
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_id_columns",
+                "value": [],
+                "display_name": "保留为文本的标识符列",
+                "advanced": false,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "填写实际列名；保留样本编号、前导零及超长整数，避免数值推断破坏标识符。",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "str",
+                "_input_type": "MultiselectInput"
+              },
+              "cfg_names": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "options": [],
+                "combobox": true,
+                "toggle": false,
+                "list": true,
+                "list_add_label": "Add More",
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_names",
+                "value": [],
+                "display_name": "无表头时的列名",
+                "advanced": false,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "仅 header=null 时使用；留空按选中区域列数自动命名。非空列表数量须与列数一致；空名称和重复名称会生成唯一名称并保留全部数据列。",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "str",
+                "_input_type": "MultiselectInput"
+              },
+              "cfg_path": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "load_from_db": false,
+                "list": false,
+                "list_add_label": "Add More",
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_path",
+                "value": "examples/science/data/expansion-paper-pls.csv",
+                "display_name": "本地文件路径",
+                "advanced": false,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "可上传文件、填写现有文件的绝对路径，或连接上游 Data.file_path；源文件保持不变。",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "str",
+                "_input_type": "StrInput"
+              },
+              "cfg_range": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "load_from_db": false,
+                "list": false,
+                "list_add_label": "Add More",
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_range",
+                "value": "",
+                "display_name": "读取矩形区域",
+                "advanced": true,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "可留空读取全表；用 A2:C20 形式选取原始单元格矩形，表头行号相对于此区域。",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "str",
+                "_input_type": "StrInput"
+              },
+              "cfg_sheet": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "options": [
+                  "0"
+                ],
+                "options_metadata": [],
+                "combobox": true,
+                "dialog_inputs": {},
+                "toggle": false,
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_sheet",
+                "value": "0",
+                "display_name": "Excel 工作表名称或序号",
+                "advanced": true,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "Excel/ODS 使用名称或从 0 开始的工作表序号；CSV/TSV 忽略此项。",
+                "real_time_refresh": true,
+                "title_case": false,
+                "track_in_telemetry": true,
+                "external_options": {},
+                "type": "str",
+                "_input_type": "DropdownInput"
+              },
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "multiline": true,
+                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceIoTableImport(ScienceFormMixin, Component):\n    display_name = \"表格导入\"\n    description = \"可追溯的表格导入；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceIoTableImport\"\n    icon = \"FileSpreadsheet\"\n    ui_contract_version = 2\n    ui_operation_key = \"io.table_import\"\n    inputs = node_inputs(\"io.table_import\", {\"path\": \"\", \"header\": 0, \"delimiter\": \"auto\"})\n    outputs = node_outputs(\"io.table_import\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"io.table_import\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"io.table_import\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"io.table_import\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"io.table_import\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"io.table_import\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"io.table_import\")\n",
+                "fileTypes": [],
+                "file_path": "",
+                "password": false,
+                "name": "code",
+                "advanced": true,
+                "api_editable": false,
+                "dynamic": true,
+                "info": "",
+                "load_from_db": false,
+                "title_case": false
+              },
+              "config_json": {
                 "tool_mode": false,
                 "trace_as_input": true,
                 "multiline": true,
@@ -18,17 +395,15 @@
                 "override_skip": false,
                 "required": false,
                 "placeholder": "",
-                "show": true,
-                "name": "bundle_base64",
-                "value": "eyJyZWNvcmRzIjogW3siYmFuZF8wIjogMS40NDE2MjM0ODMyMjUzMTUsICJiYW5kXzEiOiAtMC40NzgyMjIyNzg4MTg0Njk1LCAiYmFuZF8yIjogLTAuNDQyNTI2MjI0MjcyNDcyMzUsICJiYW5kXzMiOiAxLjUzNzE4NTgwODY2OTAyMTUsICJiYW5kXzQiOiAwLjI4MTcyMDA5MjM3MDI3MDA3LCAiYmFuZF81IjogMS4wNzU4MTMyODYwODQwMDksICJ0YXJnZXQiOiAyLjc3MzA1MTczMTgwMjEyNDQsICJzYW1wbGVfaWQiOiAic2FtcGxlLTAwIiwgInNwbGl0IjogInRyYWluIn0sIHsiYmFuZF8wIjogLTAuNDExMDM1Mjk3MzQ4Mzk1MzMsICJiYW5kXzEiOiAtMC41NjI1Mzc4OTYwNzQxNjk2LCAiYmFuZF8yIjogMC4xMDQxMzczOTczNTcxODE2OCwgImJhbmRfMyI6IC0wLjEwNjE2OTgxODMzMTUwNDUzLCAiYmFuZF80IjogMC44OTc1MjQwNjIxOTcwODcsICJiYW5kXzUiOiAxLjUzNjI0MTk2NjI5MzU2NCwgInRhcmdldCI6IC0wLjE1NzIyMDE0MzkzNzExMDc4LCAic2FtcGxlX2lkIjogInNhbXBsZS0wMSIsICJzcGxpdCI6ICJ0cmFpbiJ9LCB7ImJhbmRfMCI6IDEuNjE3ODczMDQwNTk5MzY2LCAiYmFuZF8xIjogMi4xMDE3ODIxODA2MDA0NTYsICJiYW5kXzIiOiAtMS4zNDA3NTM1NTA0NDk4NzA0LCAiYmFuZF8zIjogLTMuMTgxOTg3NDMxNjkyMzcwNiwgImJhbmRfNCI6IC0xLjMyMzc0OTc3NDExOTg5ODcsICJiYW5kXzUiOiAtMC4yNjgxMzM3ODA1OTk1NTkzMywgInRhcmdldCI6IDAuNDYyMjE1Mzk3Mzk0MTk1MiwgInNhbXBsZV9pZCI6ICJzYW1wbGUtMDIiLCAic3BsaXQiOiAidHJhaW4ifSwgeyJiYW5kXzAiOiAtMC42MTM4MjgwMDAwOTIwNTExLCAiYmFuZF8xIjogMS42MTg3MTY5MjAzODgxMzU3LCAiYmFuZF8yIjogLTIuMDgyOTE0ODY2OTI5MTgyNCwgImJhbmRfMyI6IC0wLjQxMTQyMDA3MTk2MTkxNzMsICJiYW5kXzQiOiAxLjc2NzQ0NDA3MTU0MTgzNSwgImJhbmRfNSI6IDAuODc2MTg5NTkyMzYzNDE0MiwgInRhcmdldCI6IC0zLjU4OTkwMjA0MTM3Mzg3MTQsICJzYW1wbGVfaWQiOiAic2FtcGxlLTAzIiwgInNwbGl0IjogInRyYWluIn0sIHsiYmFuZF8wIjogMC4zMDQ5NTYyNzQ3MTM2ODgxLCAiYmFuZF8xIjogLTAuMDk1NDI3NTMwMzA1MDYyOTQsICJiYW5kXzIiOiAxLjY1MjY1ODY5ODIwOTg2NiwgImJhbmRfMyI6IDAuNDAzOTkyNzY1NTYxNTk1OTcsICJiYW5kXzQiOiAwLjU0MTY3MTI2MDI1OTQyODIsICJiYW5kXzUiOiAtMC4zNzk2NzgzMzI0MjE2OTcsICJ0YXJnZXQiOiAyLjQ2MTMwMzMxODA4NjIwNDUsICJzYW1wbGVfaWQiOiAic2FtcGxlLTA0IiwgInNwbGl0IjogInRyYWluIn0sIHsiYmFuZF8wIjogMC4xMDk0MDYzNDUzNTgxNzUyNCwgImJhbmRfMSI6IDAuNTEyODA1MjQ5ODI1NDQ0MiwgImJhbmRfMiI6IC0wLjA4MDEwNDI5Mzc3OTIwOTA1LCAiYmFuZF8zIjogLTAuMjAzMDQwMDMxMTc5OTc1NjYsICJiYW5kXzQiOiAwLjI2NzExNDM5OTgxNzEwNjU1LCAiYmFuZF81IjogMC44NjkxNTAwMzE1NDE5NDA5LCAidGFyZ2V0IjogLTAuMDQ0ODI1OTMzNTc4ODQ0NTcsICJzYW1wbGVfaWQiOiAic2FtcGxlLTA1IiwgInNwbGl0IjogInRyYWluIn0sIHsiYmFuZF8wIjogMC4yNTAwODYwMTQxMjk4ODY0NiwgImJhbmRfMSI6IDEuMzQ0MTY5MTg4MDk4NzIyLCAiYmFuZF8yIjogMC43MDk1OTA2ODYyNjA2MDYyLCAiYmFuZF8zIjogLTAuNzUxMzk5NTk4NDAwMzcxMiwgImJhbmRfNCI6IC0wLjc5NjU3OTk3NzUyMTM5MzYsICJiYW5kXzUiOiAwLjM5NjA5NjU1ODc2NzE4OTk3LCAidGFyZ2V0IjogMC4yNzk2Mjk3ODM3MzEzNTA4MywgInNhbXBsZV9pZCI6ICJzYW1wbGUtMDYiLCAic3BsaXQiOiAidHJhaW4ifSwgeyJiYW5kXzAiOiAwLjExODE0MDA5NzQ5MTE3MDE1LCAiYmFuZF8xIjogMC4zNzI3MTczNjE1NDUzMTMyLCAiYmFuZF8yIjogLTEuMTMxMDkzNzMzODY5MjU4LCAiYmFuZF8zIjogLTAuMTQ0OTg1ODk3Mzg0MjEzMDUsICJiYW5kXzQiOiAtMi4wMDkxMDAyMDAzNDM0MDQ2LCAiYmFuZF81IjogMC43ODM3NzI1MDkyMjA1ODU4LCAidGFyZ2V0IjogLTEuNjkzMjYyOTExMTA5NjQxNiwgInNhbXBsZV9pZCI6ICJzYW1wbGUtMDciLCAic3BsaXQiOiAidHJhaW4ifSwgeyJiYW5kXzAiOiAwLjU2NzUwODQxOTczNjE0MzEsICJiYW5kXzEiOiAwLjc2NTE0Njg1NjkyMTM0OTYsICJiYW5kXzIiOiAwLjkxMzk1NjYzMzMxOTc1MzIsICJiYW5kXzMiOiAtMC45ODQyMzM1NDA5MjI5ODc2LCAiYmFuZF80IjogMS44MjYxNzg1NzcyMjQ0Njg1LCAiYmFuZF81IjogMC41MTU1NTg2ODUzOTA1NDAzLCAidGFyZ2V0IjogMi4yMTc3NzAyOTgzODQ1OTUsICJzYW1wbGVfaWQiOiAic2FtcGxlLTA4IiwgInNwbGl0IjogInRyYWluIn0sIHsiYmFuZF8wIjogLTAuMzUyNjM3NDQ4MDY4NTcwNiwgImJhbmRfMSI6IC0wLjUzMDM2NjY0MDM3NzYxMTQsICJiYW5kXzIiOiAwLjM3OTc0MzAxNzc1ODQzMDQ1LCAiYmFuZF8zIjogMC43NzkwNzE4NjM3OTUzMzkzLCAiYmFuZF80IjogMC4yNTkwMjUxMjg1NzI2MjMzMywgImJhbmRfNSI6IDAuMzUyOTc0NTgyMjM0MTMwNiwgInRhcmdldCI6IDAuMDI2NTk1NjM5NDYxODAyMzk2LCAic2FtcGxlX2lkIjogInNhbXBsZS0wOSIsICJzcGxpdCI6ICJ0cmFpbiJ9LCB7ImJhbmRfMCI6IC0xLjAwNjI5ODAzNzcxMzQzOTYsICJiYW5kXzEiOiAtMC40NjAzNDc2NTAxNjE2MTE4MywgImJhbmRfMiI6IDEuMjYyNjUxNDU3NzQxNjgxLCAiYmFuZF8zIjogLTAuNTU1MjM3NzY1NDYwNTgzOCwgImJhbmRfNCI6IC0xLjc0ODgyODgzMDQzMTQ1MzksICJiYW5kXzUiOiAwLjQ5Nzc1MDIyODA3MjYzMzgsICJ0YXJnZXQiOiAtMS4wNDY0NzM0OTkxNDU3OTcsICJzYW1wbGVfaWQiOiAic2FtcGxlLTEwIiwgInNwbGl0IjogInRyYWluIn0sIHsiYmFuZF8wIjogLTAuNjI5ODgyMjYwODY1MjU5NiwgImJhbmRfMSI6IC0wLjM3NjcwMTU3MjY3NjU3MjYsICJiYW5kXzIiOiAtMC42MjMwOTAzOTA4Njc0MzA5LCAiYmFuZF8zIjogMC4yMDMzMDcxMjE0MzcwMDM0NCwgImJhbmRfNCI6IC0xLjUwMzU1MTQ0OTkxNzU1NjQsICJiYW5kXzUiOiAtMC4zMDAxOTMxNjgyMzU0NTg1LCAidGFyZ2V0IjogLTIuMTU4NjA1NDI2MjgzMTU3OCwgInNhbXBsZV9pZCI6ICJzYW1wbGUtMTEiLCAic3BsaXQiOiAidHJhaW4ifSwgeyJiYW5kXzAiOiAyLjIxMzk1NjEzNzYxODk2MjUsICJiYW5kXzEiOiAtMS41ODM0MDk2MDQxMjM5MzM0LCAiYmFuZF8yIjogLTAuMzYyNjIxNTcyODM1NTg2NiwgImJhbmRfMyI6IC0wLjA1MDE5NjgyNTI4NzQ3NTMxLCAiYmFuZF80IjogMC4yNzg0NTA2MTE1Mzg3OTksICJiYW5kXzUiOiAwLjA4ODI3MTM2ODMxNDExMDczLCAidGFyZ2V0IjogNC45MzE0OTMxODA1NDg1NzMsICJzYW1wbGVfaWQiOiAic2FtcGxlLTEyIiwgInNwbGl0IjogInRyYWluIn0sIHsiYmFuZF8wIjogMC41NjM4NjAwNDU0MzU2MjE0LCAiYmFuZF8xIjogMC4xMTQ1NjMyMjY0MzAyMjE4NiwgImJhbmRfMiI6IC0xLjUxMzc0MjY2NjIxMjYzNzQsICJiYW5kXzMiOiAwLjE1NjYwOTM5ODc0NzE0Njg4LCAiYmFuZF80IjogMS4zMjgyMTA3NzQyMzEzMjg3LCAiYmFuZF81IjogLTEuNjQ0NzI5NzY2OTgxMzI5NywgInRhcmdldCI6IC0wLjA0NzM2MDUyMTM4OTI2MDEyLCAic2FtcGxlX2lkIjogInNhbXBsZS0xMyIsICJzcGxpdCI6ICJ0cmFpbiJ9LCB7ImJhbmRfMCI6IDAuODUzMzE3Mjg0NjIwODI1MSwgImJhbmRfMSI6IDAuOTIzNjgwOTMzMTk2MTcyNSwgImJhbmRfMiI6IC0wLjI1MjU3NzEzMTc1MDAwNjU3LCAiYmFuZF8zIjogLTAuMzEwNTgwMzQ1NDQ5NTUwNywgImJhbmRfNCI6IDAuOTE3MTc5ODc5NDc3NDcyNCwgImJhbmRfNSI6IDEuNTk3NzYyODUyNTczNDAyLCAidGFyZ2V0IjogMS4yNTc1ODYwNzk2ODIwNjc1LCAic2FtcGxlX2lkIjogInNhbXBsZS0xNCIsICJzcGxpdCI6ICJ0cmFpbiJ9LCB7ImJhbmRfMCI6IC0xLjI3NDIwMDM5NTcyMDEzNjQsICJiYW5kXzEiOiAtMC4wNDMyMzA4ODc3NTg2MzQyMzQsICJiYW5kXzIiOiAtMS43MzY2NDUyNTE1NDQzNjQ0LCAiYmFuZF8zIjogLTAuMjc1MjUyNjQ0MDE2NjYwOSwgImJhbmRfNCI6IC0wLjExMTU1MjM0MTcwMjE0MzYzLCAiYmFuZF81IjogMC40MDQwNDIwMTE1OTE4NzIyLCAidGFyZ2V0IjogLTQuMjkyNTYxNzI1NDA2MDIxNSwgInNhbXBsZV9pZCI6ICJzYW1wbGUtMTUiLCAic3BsaXQiOiAidHJhaW4ifSwgeyJiYW5kXzAiOiAtMC40OTk0OTgyNzg4MDc0OTQ1LCAiYmFuZF8xIjogMS44OTc5ODg2OTE5MjM1ODE2LCAiYmFuZF8yIjogMC4zNDEyMTMwMTUzNDYxNzc3NiwgImJhbmRfMyI6IC0xLjQyNTI4MzM5NjE0NDUyMjgsICJiYW5kXzQiOiAtMS4zODgwNTE2ODgxMDQwNTY1LCAiYmFuZF81IjogMS4wNjA5OTU0ODg2NzU1MTUsICJ0YXJnZXQiOiAtMi4wNDMzMjQxODE0MjQ3MTc2LCAic2FtcGxlX2lkIjogInNhbXBsZS0xNiIsICJzcGxpdCI6ICJ0cmFpbiJ9LCB7ImJhbmRfMCI6IC0wLjQ3MjAwMDY5MzkxNDI5OTYsICJiYW5kXzEiOiAwLjU2Njk0MjI3MjY4MDczNzksICJiYW5kXzIiOiAxLjQxNDEwNTE3NDI1NjQ4NiwgImJhbmRfMyI6IDAuNzExODgwOTQzNTUzMjEwMSwgImJhbmRfNCI6IDAuNTIxMDY3MjYzOTE5NzQ3MywgImJhbmRfNSI6IC0xLjI3NTQ4NDEyMzIyNzQxOTQsICJ0YXJnZXQiOiAwLjMzNTQ0NjI4NjA5OTA1MTgsICJzYW1wbGVfaWQiOiAic2FtcGxlLTE3IiwgInNwbGl0IjogInRyYWluIn0sIHsiYmFuZF8wIjogLTAuNTM4Nzg1MjY0MzYzNDExOCwgImJhbmRfMSI6IC0xLjY5MzQ0MjQ3MDM3MTE2NTIsICJiYW5kXzIiOiAxLjE3OTMzNDU4OTgzMzA5MzQsICJiYW5kXzMiOiAtMS4wMTg1NjE2NzkyMjMyNjQ2LCAiYmFuZF80IjogLTAuNzI2MTY5MTkxNDY5NjU1MiwgImJhbmRfNSI6IC0wLjIyNDEyNTQ3Nzk5Nzg3NzEsICJ0YXJnZXQiOiAwLjczNTkxMzg0ODc3NzUyNzksICJzYW1wbGVfaWQiOiAic2FtcGxlLTE4IiwgInNwbGl0IjogInRyYWluIn0sIHsiYmFuZF8wIjogMC44Mjk0MjgyOTE5MjkwNTIzLCAiYmFuZF8xIjogMC4zODI3MjM3OTE2NTUwNDk5NCwgImJhbmRfMiI6IDAuNzI0NzE3NTUxODU3OTM3LCAiYmFuZF8zIjogLTEuMjg2NDQ5MTM4NTk3Njg4LCAiYmFuZF80IjogLTAuNjgzNDQyMzYwMDU1MjMwNywgImJhbmRfNSI6IC0wLjg0NDQzMDE4MjU2NjYzNTIsICJ0YXJnZXQiOiAxLjk4MTI3NTEzOTkxOTI3MTQsICJzYW1wbGVfaWQiOiAic2FtcGxlLTE5IiwgInNwbGl0IjogInRyYWluIn0sIHsiYmFuZF8wIjogLTIuMzQ0OTczODg4MjkxOTAyLCAiYmFuZF8xIjogMC41MzAzNzU2MzcyNjY4NDQ2LCAiYmFuZF8yIjogLTAuMTYwMDA5OTY5MTQzNTk4ODgsICJiYW5kXzMiOiAxLjY4NTU3MzY5OTY4NTA0NDEsICJiYW5kXzQiOiAtMC4zOTgyNTQ0MDk5NzAyNzI0NSwgImJhbmRfNSI6IC0wLjA5OTg0MzkyMjk5NjYzNjk3LCAidGFyZ2V0IjogLTUuMjQ0NTQ5MTc5NDI5MTI1LCAic2FtcGxlX2lkIjogInNhbXBsZS0yMCIsICJzcGxpdCI6ICJ0cmFpbiJ9LCB7ImJhbmRfMCI6IDAuMTQyMDE4OTAxNTI2NzAyMzUsICJiYW5kXzEiOiAxLjc3NzU5MDA3MjAwMjk5NzgsICJiYW5kXzIiOiAxLjUzMzY1MzA2NjgyNTY0OSwgImJhbmRfMyI6IDEuMjQ5OTg4NTM0NTU4NTk1NywgImJhbmRfNCI6IDAuNjg0MjQ4MDk2MjU0MTg4NSwgImJhbmRfNSI6IDEuMDA3MTU3MTYzODUxMjcxNSwgInRhcmdldCI6IDEuMTMxMzI0NTkwOTU4ODcyLCAic2FtcGxlX2lkIjogInNhbXBsZS0yMSIsICJzcGxpdCI6ICJ0cmFpbiJ9LCB7ImJhbmRfMCI6IDEuOTU1NDI1MDEwNDA2NzYzOSwgImJhbmRfMSI6IC0wLjc5ODE2NzM5MDU3NDQ1MzUsICJiYW5kXzIiOiAwLjAxMjc4MDM5MTU1OTU0MDM4LCAiYmFuZF8zIjogMi4yNjI2ODI3Nzg1NTk4MTc0LCAiYmFuZF80IjogMC43NTk0ODc0MDU5ODk3ODc4LCAiYmFuZF81IjogLTEuMTU5Njc3MTczOTc3MzI5NywgInRhcmdldCI6IDQuNTQ4NTIyNzExNDgwNTg0LCAic2FtcGxlX2lkIjogInNhbXBsZS0yMiIsICJzcGxpdCI6ICJ0cmFpbiJ9LCB7ImJhbmRfMCI6IDAuNDI5OTI2OTEyNjI3MDIzMjYsICJiYW5kXzEiOiAtMC41MjYyMDk4OTQ5OTMyMzYsICJiYW5kXzIiOiAtMC43MDQwMzgxOTEyNzAwMDQzLCAiYmFuZF8zIjogLTAuMTMwMDMzMTkwMDI3MTM1NDMsICJiYW5kXzQiOiAxLjI5ODQwMTYwNjAwMTE3NSwgImJhbmRfNSI6IDAuNDUyMzk1ODU5Mzk4NjcwNiwgInRhcmdldCI6IDAuODA5MzA3NzI1MzgxMTgxMywgInNhbXBsZV9pZCI6ICJzYW1wbGUtMjMiLCAic3BsaXQiOiAidHJhaW4ifSwgeyJiYW5kXzAiOiAtMC45NjA2ODIzNzMxNDI3OTkzLCAiYmFuZF8xIjogMC42Nzc3MjY0NTM0NDg1NzE1LCAiYmFuZF8yIjogMS4zMDQ4NDkxMjkyMDU4MjIsICJiYW5kXzMiOiAtMC4yNjk1NTczNTI3Njk3OTUzLCAiYmFuZF80IjogLTIuMjExNzc2OTUwMzQ3MTEzLCAiYmFuZF81IjogLTAuMDcyODgzOTc1OTI0ODcwNTQsICJ0YXJnZXQiOiAtMS42NDMyODExODkxNTI5MTcsICJzYW1wbGVfaWQiOiAic2FtcGxlLTI0IiwgInNwbGl0IjogInRyYWluIn0sIHsiYmFuZF8wIjogMC45MzI4MDY5NDkzNjgwMDk1LCAiYmFuZF8xIjogLTAuNTgzODQ1NTQ4MzkzMzI3OCwgImJhbmRfMiI6IDAuMzgyNzI2Mjg2MDQzMjcyNjMsICJiYW5kXzMiOiAwLjczNzA1OTE0NzI2NjMzNTksICJiYW5kXzQiOiAtMC4yNjcxNjc5MTkyNDc2MzgyLCAiYmFuZF81IjogLTAuNDQ0MzEyMTk0MzA3ODQ4MywgInRhcmdldCI6IDIuNDcxMTk0NjUzNjQ2Mjg0MywgInNhbXBsZV9pZCI6ICJzYW1wbGUtMjUiLCAic3BsaXQiOiAidHJhaW4ifSwgeyJiYW5kXzAiOiAtMC4zMzQ3ODgyMzg2NDAxNzgsICJiYW5kXzEiOiAtMS4yNjA5MDEzOTY5NjYyNDQ0LCAiYmFuZF8yIjogMS4xMTAxMDY1MTcwNTMyNTA1LCAiYmFuZF8zIjogMS4wNzAxNzE4MDAzNzUyNTQ1LCAiYmFuZF80IjogLTAuOTA2NjY1NTYzNzUzMDIzOCwgImJhbmRfNSI6IDAuNjQxNTA2NjkxOTE1MDMyNiwgInRhcmdldCI6IDAuNzkyMzg1Njg4NjIxODkxMSwgInNhbXBsZV9pZCI6ICJzYW1wbGUtMjYiLCAic3BsaXQiOiAidHJhaW4ifSwgeyJiYW5kXzAiOiAtMC4wMjA1MzE1NTM1MjkxNjMzLCAiYmFuZF8xIjogMC43NDE2ODg3MjE1ODcyNDgyLCAiYmFuZF8yIjogMS4yMTk5MTAxMTI1NTUyNzEsICJiYW5kXzMiOiAxLjU5MzczMzA2NTA5ODU5NDYsICJiYW5kXzQiOiAtMC40NDc5Mzg2ODUzMjYyNjcsICJiYW5kXzUiOiAwLjU0OTI3MDY5NjUxNTA5ODcsICJ0YXJnZXQiOiAwLjY3Mjc2MzM2MzkzNzQ5NjEsICJzYW1wbGVfaWQiOiAic2FtcGxlLTI3IiwgInNwbGl0IjogInRyYWluIn0sIHsiYmFuZF8wIjogLTAuMzczODI0NzI1MDkwODE4NTQsICJiYW5kXzEiOiAxLjQ3MjQ4NDY4NDg4MjQ5MSwgImJhbmRfMiI6IDAuMjAwMjA2NDEzNzkxMjcwMiwgImJhbmRfMyI6IDguOTYzMDY2MTYyNTUwNzU5ZS0wNSwgImJhbmRfNCI6IC0wLjEyOTU2Mzg4MzIxNzA4MjUsICJiYW5kXzUiOiAtMi4wNDc5MTUwMDgwNTY5Njg2LCAidGFyZ2V0IjogLTEuMzE5MzIzNDA3ODAxNDY2MiwgInNhbXBsZV9pZCI6ICJzYW1wbGUtMjgiLCAic3BsaXQiOiAidHJhaW4ifSwgeyJiYW5kXzAiOiAtMC42MDQ2ODY2OTgxNzQ4NzE4LCAiYmFuZF8xIjogLTAuNTI5NDM5ODcxOTUzOTAwNiwgImJhbmRfMiI6IC0wLjc4MjAxMzIzNTUzNzkzMTIsICJiYW5kXzMiOiAyLjcxMTY5OTMxNzk4MDQ3MSwgImJhbmRfNCI6IC0wLjc5Mzc0NjUzMjE4MDE5MjgsICJiYW5kXzUiOiAwLjEzMjYzODMzNTgyODYyMDIyLCAidGFyZ2V0IjogLTEuOTU4ODEwMjQ1NjI5NDk3MywgInNhbXBsZV9pZCI6ICJzYW1wbGUtMjkiLCAic3BsaXQiOiAidHJhaW4ifSwgeyJiYW5kXzAiOiAxLjA3NzE0ODk5MTcyNDcwNCwgImJhbmRfMSI6IDEuMzIwNjk5NjQzOTY0OTQ1NywgImJhbmRfMiI6IC0xLjAxNDA5OTYyOTQ1NzM0LCAiYmFuZF8zIjogMC4yNDY3NDg3Nzk0OTg3MzU0MiwgImJhbmRfNCI6IDEuMTQ1ODExMjM0ODQ3NjE4NiwgImJhbmRfNSI6IC0yLjg5NDM2MzExNzAzMjQ5OTUsICJ0YXJnZXQiOiAwLjgxNzA4MDcyMzIyNzYwMTIsICJzYW1wbGVfaWQiOiAic2FtcGxlLTMwIiwgInNwbGl0IjogInRlc3QifSwgeyJiYW5kXzAiOiAtMC4xMzYzMTQ4NDE1NTU5MzcxOCwgImJhbmRfMSI6IC0wLjYxMzYxMjg3OTk2MDg4NzIsICJiYW5kXzIiOiAwLjY3MDMzMzg0MjQxNjY3NiwgImJhbmRfMyI6IDAuODM3NzcxNDMyMDIwMjg0LCAiYmFuZF80IjogLTAuODU1NDE5MjM3NjYyMDMzNCwgImJhbmRfNSI6IC0wLjg4OTEyMjU3Mzc5MjQyNDEsICJ0YXJnZXQiOiAwLjQ1MjA0ODQwNDY5MjIyNDM1LCAic2FtcGxlX2lkIjogInNhbXBsZS0zMSIsICJzcGxpdCI6ICJ0ZXN0In0sIHsiYmFuZF8wIjogMS4xMDYwNDA1Njg2NzkyODUxLCAiYmFuZF8xIjogLTEuMTQyMzQzOTQ1NDYzMTUwNSwgImJhbmRfMiI6IC0xLjY1NTI2NTA3MzI5NTM0MTgsICJiYW5kXzMiOiAwLjU2MjY5NjUzMzM0MTQ5MDMsICJiYW5kXzQiOiAwLjAwNjcwODMwMDkyNDg3NTg3OCwgImJhbmRfNSI6IC0wLjkzMDMyMTY4NDUxNjM0NDQsICJ0YXJnZXQiOiAxLjEzNjE3NjE2Mzg2NzU3NjcsICJzYW1wbGVfaWQiOiAic2FtcGxlLTMyIiwgInNwbGl0IjogInRlc3QifSwgeyJiYW5kXzAiOiAtMC44MzI1ODg2MzMyNDkyNDU2LCAiYmFuZF8xIjogMC4yMDgyMTc1NjA2NDY2MjI3LCAiYmFuZF8yIjogMC40OTgyOTAwOTEwOTk4MjUsICJiYW5kXzMiOiAwLjEyNjg0MjI5MzM4MTQwNTMyLCAiYmFuZF80IjogMC4yMTgyNTE0NzA1MzQ4NDc2NCwgImJhbmRfNSI6IDAuNjQ1MzczMDk4MDMxMjc0NSwgInRhcmdldCI6IC0xLjE5NTQ2NjEzMDk3MjYxNywgInNhbXBsZV9pZCI6ICJzYW1wbGUtMzMiLCAic3BsaXQiOiAidGVzdCJ9LCB7ImJhbmRfMCI6IDAuNzExNDMyMDI2MDg2MDI0MSwgImJhbmRfMSI6IDEuMzM4MDc3ODYwNTQxMDY1LCAiYmFuZF8yIjogMC44ODkxMzMzMDg3MDYyMTIsICJiYW5kXzMiOiAwLjIzNTIyMTk1MTE1NDE2NzU4LCAiYmFuZF80IjogMC4wMTg4MzMyMjY0MjM1MDQ0MzQsICJiYW5kXzUiOiAwLjMwMzI0MzUzNDA4MTE0NjYsICJ0YXJnZXQiOiAxLjY0OTc4NjQwMzU2MjI0NTYsICJzYW1wbGVfaWQiOiAic2FtcGxlLTM0IiwgInNwbGl0IjogInRlc3QifSwgeyJiYW5kXzAiOiAwLjQ4MTMyNDU1NDkzNzY2MzIsICJiYW5kXzEiOiAtMC4zOTg5NjEzMTAyNDg1NDAwNCwgImJhbmRfMiI6IC0xLjEyMTA5MDQ2ODk5NjA1NjEsICJiYW5kXzMiOiAwLjMzNjA3ODIzNjgwNzU1NzcsICJiYW5kXzQiOiAtMS44Nzk4MDk2NTY3MTMxMzEzLCAiYmFuZF81IjogMC43NzM1ODMyMjYyNTUxNDUzLCAidGFyZ2V0IjogLTAuNTA2NzAxNDM3OTM0MTE3OCwgInNhbXBsZV9pZCI6ICJzYW1wbGUtMzUiLCAic3BsaXQiOiAidGVzdCJ9LCB7ImJhbmRfMCI6IDAuMjM4OTYwMTU2NDYwNjg5ODgsICJiYW5kXzEiOiAwLjkxMjk5NTE4NjczNTc2MjUsICJiYW5kXzIiOiAwLjUyMDA2NTA5MDU0MjA4NjYsICJiYW5kXzMiOiAtMS4zOTc4NjQ3NzI1NDI0Njk4LCAiYmFuZF80IjogLTAuMzA1NDQ5MDA2MDIzNDE4NywgImJhbmRfNSI6IC0wLjk5MTU3OTI1NjQ0ODg3LCAidGFyZ2V0IjogMC40MzgyNDY5MTM1NzA1NDc0LCAic2FtcGxlX2lkIjogInNhbXBsZS0zNiIsICJzcGxpdCI6ICJ0ZXN0In0sIHsiYmFuZF8wIjogLTAuMzI2MDY3MTA5MzUxODI5MywgImJhbmRfMSI6IC0wLjUxNzYyNjM2MDM3NTg1MTksICJiYW5kXzIiOiAxLjUwMDY4MTgyNjg1OTg2MywgImJhbmRfMyI6IDAuMzUxODgxMDM0NDI4NDU0MTQsICJiYW5kXzQiOiAwLjQzNTg5NTM4MTA1NTQ1NzIsICJiYW5kXzUiOiAwLjQwNTI4ODMwMTMxNzAyOTAzLCAidGFyZ2V0IjogMS4yNDYzNzc1MDU3MDgxMzMsICJzYW1wbGVfaWQiOiAic2FtcGxlLTM3IiwgInNwbGl0IjogInRlc3QifSwgeyJiYW5kXzAiOiAtMC44NzMwMDY5MDQzMDY1NDc5LCAiYmFuZF8xIjogMS4xMjU3Mzg2MjQ2MTY0MzYsICJiYW5kXzIiOiAwLjY0Mzk5OTg3NDUwNjY2NTgsICJiYW5kXzMiOiAtMi4yMTAwNTMyMTg5OTE3MjIsICJiYW5kXzQiOiAxLjIzOTU3MzkxNzE5OTg1NiwgImJhbmRfNSI6IC0wLjUwNTEwNDcxNDg0MDMwMjcsICJ0YXJnZXQiOiAtMS4yOTQzNzYwMzI2MDU2NjE1LCAic2FtcGxlX2lkIjogInNhbXBsZS0zOCIsICJzcGxpdCI6ICJ0ZXN0In0sIHsiYmFuZF8wIjogLTAuNTU1Mzg1MTg5NzY1NDM2OCwgImJhbmRfMSI6IC0xLjMxNDk5NjI1MDQ2NDkxMjksICJiYW5kXzIiOiAxLjQ4MDA5OTU2NDUwNTAxODMsICJiYW5kXzMiOiAtMC4yNDcwMjk0MTE3Njc5OTk3LCAiYmFuZF80IjogLTAuMzc1MDM4MTM1Nzg5NTk1OTQsICJiYW5kXzUiOiAwLjYwOTM3NTA2ODU2NDg5MzQsICJ0YXJnZXQiOiAwLjkwOTI1ODI2NzA0MzQ5MzQsICJzYW1wbGVfaWQiOiAic2FtcGxlLTM5IiwgInNwbGl0IjogInRlc3QifV19",
-                "display_name": "内嵌数据（Base64 JSON）",
-                "advanced": false,
+                "show": false,
+                "name": "config_json",
+                "value": "{}",
+                "display_name": "高级 JSON（旧流程兼容）",
+                "advanced": true,
                 "api_editable": false,
-                "input_types": [
-                  "Message"
-                ],
+                "input_types": [],
                 "dynamic": false,
-                "info": "",
+                "info": "仅在 json 模式使用；普通任务直接填写表单。",
                 "title_case": false,
                 "track_in_telemetry": false,
                 "copy_field": false,
@@ -36,33 +411,45 @@
                 "type": "str",
                 "_input_type": "MultilineInput"
               },
-              "code": {
-                "type": "code",
-                "required": true,
+              "ui_mode": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "options": [
+                  "form",
+                  "json"
+                ],
+                "options_metadata": [],
+                "combobox": false,
+                "dialog_inputs": {},
+                "toggle": false,
+                "override_skip": false,
+                "required": false,
                 "placeholder": "",
-                "list": false,
                 "show": true,
-                "multiline": true,
-                "value": "\"\"\"Source code is embedded in each exported flow, including its imports.\"\"\"\n\nimport base64\nimport hashlib\nimport json\nimport tempfile\nfrom pathlib import Path\n\nfrom lfx.custom import Component\nfrom lfx.io import MultilineInput, Output\nfrom lfx.schema import Data, DataFrame\n\n\nclass ScienceFixtureBundle(Component):\n    display_name = \"内嵌数据包\"\n    description = \"读取流程内嵌的表格、文件和来源信息，核对 SHA-256 后写入本次运行的临时目录。\"\n    name = \"ScienceFixtureBundle\"\n    icon = \"FlaskConical\"\n    inputs = [MultilineInput(name=\"bundle_base64\", display_name=\"内嵌数据（Base64 JSON）\", value=\"e30=\")]\n    outputs = [\n        Output(name=\"table\", display_name=\"样例表格\", method=\"build_table\", group_outputs=True),\n        Output(name=\"data\", display_name=\"文件与证据\", method=\"build_data\", group_outputs=True),\n    ]\n\n    def build_table(self) -> DataFrame:\n        return DataFrame(json.loads(base64.b64decode(self.bundle_base64, validate=True)).get(\"records\", []))\n\n    def build_data(self) -> Data:\n        bundle = json.loads(base64.b64decode(self.bundle_base64, validate=True))\n        root = Path(tempfile.mkdtemp(prefix=\"studyui-science-\"))\n        outputs = root / \"results\"\n        outputs.mkdir()\n        paths = {\"output\": str(outputs)}\n        for name, blob in bundle.get(\"assets\", {}).items():\n            if Path(name).name != name or name in {\"\", \".\", \"..\", \"output\", \"results\"}:\n                raise ValueError(\"Asset names must be simple unique filenames\")\n            raw = base64.b64decode(blob[\"base64\"], validate=True)\n            if hashlib.sha256(raw).hexdigest() != blob[\"sha256\"]:\n                raise ValueError(f\"Embedded asset checksum mismatch: {name}\")\n            path = root / name\n            path.write_bytes(raw)\n            paths[name] = str(path)\n        return Data(\n            data={\n                **bundle.get(\"data\", {}),\n                \"asset_paths\": paths,\n                \"synthetic\": bool(bundle.get(\"synthetic\", True)),\n            }\n        )\n",
-                "fileTypes": [],
-                "file_path": "",
-                "password": false,
-                "name": "code",
+                "name": "ui_mode",
+                "value": "form",
+                "display_name": "参数配置方式",
                 "advanced": true,
                 "api_editable": false,
-                "dynamic": true,
-                "info": "",
-                "load_from_db": false,
-                "title_case": false
+                "input_types": [],
+                "dynamic": false,
+                "info": "form：使用界面表单；json：使用完整高级 JSON，兼容已有流程。",
+                "real_time_refresh": true,
+                "title_case": false,
+                "track_in_telemetry": true,
+                "external_options": {},
+                "type": "str",
+                "_input_type": "DropdownInput"
               }
             },
-            "description": "读取流程内嵌的表格、文件和来源信息，核对 SHA-256 后写入本次运行的临时目录。",
-            "icon": "FlaskConical",
+            "description": "可追溯的表格导入；具体方法与前提见随仓库提供的手册。",
+            "icon": "FileSpreadsheet",
             "base_classes": [
               "JSON",
+              "Message",
               "Table"
             ],
-            "display_name": "内嵌数据包",
+            "display_name": "表格导入",
             "documentation": "",
             "minimized": false,
             "custom_fields": {},
@@ -77,10 +464,10 @@
                 ],
                 "selected": "Table",
                 "name": "table",
-                "display_name": "样例表格",
+                "display_name": "结果表格",
                 "method": "build_table",
                 "value": "__UNDEFINED__",
-                "cache": true,
+                "cache": false,
                 "allows_loop": false,
                 "group_outputs": true,
                 "tool_mode": true
@@ -90,27 +477,57 @@
                   "JSON"
                 ],
                 "selected": "JSON",
-                "name": "data",
-                "display_name": "文件与证据",
-                "method": "build_data",
+                "name": "report",
+                "display_name": "结果与追溯",
+                "method": "build_report",
                 "value": "__UNDEFINED__",
-                "cache": true,
+                "cache": false,
+                "allows_loop": false,
+                "group_outputs": true,
+                "tool_mode": true
+              },
+              {
+                "types": [
+                  "Message"
+                ],
+                "selected": "Message",
+                "name": "summary",
+                "display_name": "运行摘要",
+                "method": "build_summary",
+                "value": "__UNDEFINED__",
+                "cache": false,
                 "allows_loop": false,
                 "group_outputs": true,
                 "tool_mode": true
               }
             ],
-            "field_order": [],
+            "field_order": [
+              "input_data",
+              "source_file",
+              "cfg_path",
+              "cfg_embedded",
+              "cfg_encoding",
+              "cfg_sheet",
+              "cfg_header",
+              "cfg_delimiter",
+              "cfg_decimal_separator",
+              "cfg_range",
+              "cfg_names",
+              "cfg_id_columns",
+              "cfg_dtype",
+              "ui_mode",
+              "config_json"
+            ],
             "beta": false,
             "legacy": false,
             "edited": false,
             "metadata": {},
             "tool_mode": false
           },
-          "type": "ScienceFixtureBundle",
-          "id": "ScienceFixtureBundle-paper-pls"
+          "type": "ScienceIoTableImport",
+          "id": "ScienceIoTableImport-paper-pls"
         },
-        "id": "ScienceFixtureBundle-paper-pls",
+        "id": "ScienceIoTableImport-paper-pls",
         "type": "genericNode",
         "position": {
           "x": 0,
@@ -213,7 +630,7 @@
                 "name": "cfg_filename",
                 "value": "",
                 "display_name": "报告文件名",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -289,7 +706,7 @@
                 "name": "cfg_title",
                 "value": "Materials analysis report",
                 "display_name": "报告标题",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -306,7 +723,7 @@
                 "list": false,
                 "show": true,
                 "multiline": true,
-                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceExportReport(ScienceFormMixin, Component):\n    display_name = \"材料科学·分析报告生成\"\n    description = \"可追溯的分析报告生成；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceExportReport\"\n    icon = \"FileText\"\n    ui_contract_version = 2\n    ui_operation_key = \"export.report\"\n    inputs = node_inputs(\"export.report\", {\"format\": \"html\"})\n    outputs = node_outputs(\"export.report\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"export.report\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"export.report\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"export.report\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"export.report\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"export.report\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"export.report\")\n",
+                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceExportReport(ScienceFormMixin, Component):\n    display_name = \"报告\"\n    description = \"可追溯的报告；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceExportReport\"\n    icon = \"FileText\"\n    ui_contract_version = 2\n    ui_operation_key = \"export.report\"\n    inputs = node_inputs(\"export.report\", {\"format\": \"html\"})\n    outputs = node_outputs(\"export.report\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"export.report\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"export.report\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"export.report\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"export.report\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"export.report\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"export.report\")\n",
                 "fileTypes": [],
                 "file_path": "",
                 "password": false,
@@ -377,14 +794,14 @@
                 "_input_type": "DropdownInput"
               }
             },
-            "description": "可追溯的分析报告生成；具体方法与前提见随仓库提供的手册。",
+            "description": "可追溯的报告；具体方法与前提见随仓库提供的手册。",
             "icon": "FileText",
             "base_classes": [
               "JSON",
               "Message",
               "Table"
             ],
-            "display_name": "材料科学·分析报告生成",
+            "display_name": "报告",
             "documentation": "",
             "minimized": false,
             "custom_fields": {},
@@ -581,7 +998,7 @@
                 "name": "cfg_explanation",
                 "value": "",
                 "display_name": "文献解释（待核对适用性）",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -604,7 +1021,7 @@
                 "name": "cfg_hypothesis",
                 "value": "",
                 "display_name": "待验证推测",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -669,7 +1086,7 @@
                 "name": "cfg_max_rows",
                 "value": 40,
                 "display_name": "最多展示行数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -730,9 +1147,9 @@
                 "placeholder": "",
                 "show": true,
                 "name": "cfg_title",
-                "value": "结果与文献证据",
+                "value": "证据",
                 "display_name": "报告标题",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -749,7 +1166,7 @@
                 "list": false,
                 "show": true,
                 "multiline": true,
-                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceLitResultEvidence(ScienceFormMixin, Component):\n    display_name = \"材料科学·结果与文献证据\"\n    description = \"可追溯的结果与文献证据；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceLitResultEvidence\"\n    icon = \"Quote\"\n    ui_contract_version = 2\n    ui_operation_key = \"lit.result_evidence\"\n    inputs = node_inputs(\"lit.result_evidence\", {\"max_rows\": 20})\n    outputs = node_outputs(\"lit.result_evidence\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"lit.result_evidence\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"lit.result_evidence\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"lit.result_evidence\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"lit.result_evidence\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"lit.result_evidence\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"lit.result_evidence\")\n",
+                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceLitResultEvidence(ScienceFormMixin, Component):\n    display_name = \"证据\"\n    description = \"可追溯的证据；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceLitResultEvidence\"\n    icon = \"Quote\"\n    ui_contract_version = 2\n    ui_operation_key = \"lit.result_evidence\"\n    inputs = node_inputs(\"lit.result_evidence\", {\"max_rows\": 20})\n    outputs = node_outputs(\"lit.result_evidence\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"lit.result_evidence\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"lit.result_evidence\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"lit.result_evidence\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"lit.result_evidence\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"lit.result_evidence\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"lit.result_evidence\")\n",
                 "fileTypes": [],
                 "file_path": "",
                 "password": false,
@@ -820,14 +1237,14 @@
                 "_input_type": "DropdownInput"
               }
             },
-            "description": "可追溯的结果与文献证据；具体方法与前提见随仓库提供的手册。",
+            "description": "可追溯的证据；具体方法与前提见随仓库提供的手册。",
             "icon": "Quote",
             "base_classes": [
               "JSON",
               "Message",
               "Table"
             ],
-            "display_name": "材料科学·结果与文献证据",
+            "display_name": "证据",
             "documentation": "",
             "minimized": false,
             "custom_fields": {},
@@ -977,7 +1394,7 @@
                 "name": "cfg_cv_folds",
                 "value": 3,
                 "display_name": "训练集成分选择折数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1126,7 +1543,7 @@
                 "name": "cfg_n_components",
                 "value": 4,
                 "display_name": "成分数（CV 时为搜索上限）",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1191,7 +1608,7 @@
                 "name": "cfg_scale",
                 "value": true,
                 "display_name": "按训练集标准差缩放特征",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1296,7 +1713,7 @@
                 "list": false,
                 "show": true,
                 "multiline": true,
-                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceMaterialsChemometrics(ScienceFormMixin, Component):\n    display_name = \"材料科学·PCA/PLS 化学计量学\"\n    description = \"可追溯的PCA/PLS 化学计量学；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceMaterialsChemometrics\"\n    icon = \"ChartScatter\"\n    ui_contract_version = 2\n    ui_operation_key = \"materials.chemometrics\"\n    inputs = node_inputs(\n        \"materials.chemometrics\", {\"method\": \"pca\", \"n_components\": 2, \"scale\": True, \"cv_folds\": 0}\n    )\n    outputs = node_outputs(\"materials.chemometrics\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"materials.chemometrics\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"materials.chemometrics\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"materials.chemometrics\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"materials.chemometrics\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"materials.chemometrics\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"materials.chemometrics\")\n",
+                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceMaterialsChemometrics(ScienceFormMixin, Component):\n    display_name = \"PCA/PLS\"\n    description = \"可追溯的PCA/PLS；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceMaterialsChemometrics\"\n    icon = \"ChartScatter\"\n    ui_contract_version = 2\n    ui_operation_key = \"materials.chemometrics\"\n    inputs = node_inputs(\n        \"materials.chemometrics\", {\"method\": \"pca\", \"n_components\": 2, \"scale\": True, \"cv_folds\": 0}\n    )\n    outputs = node_outputs(\"materials.chemometrics\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"materials.chemometrics\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"materials.chemometrics\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"materials.chemometrics\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"materials.chemometrics\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"materials.chemometrics\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"materials.chemometrics\")\n",
                 "fileTypes": [],
                 "file_path": "",
                 "password": false,
@@ -1367,14 +1784,14 @@
                 "_input_type": "DropdownInput"
               }
             },
-            "description": "可追溯的PCA/PLS 化学计量学；具体方法与前提见随仓库提供的手册。",
+            "description": "可追溯的PCA/PLS；具体方法与前提见随仓库提供的手册。",
             "icon": "ChartScatter",
             "base_classes": [
               "JSON",
               "Message",
               "Table"
             ],
-            "display_name": "材料科学·PCA/PLS 化学计量学",
+            "display_name": "PCA/PLS",
             "documentation": "",
             "minimized": false,
             "custom_fields": {},
@@ -1474,6 +1891,52 @@
     ],
     "edges": [
       {
+        "source": "ScienceLitResultEvidence-paper-pls-evidence",
+        "target": "ScienceExportReport-paper-pls-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceLitResultEvidence",
+            "id": "ScienceLitResultEvidence-paper-pls-evidence",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceExportReport-paper-pls-report",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceLitResultEvidence-paper-pls-evidence",
+        "target": "ScienceExportReport-paper-pls-report",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceLitResultEvidence",
+            "id": "ScienceLitResultEvidence-paper-pls-evidence",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceExportReport-paper-pls-report",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
         "source": "ScienceMaterialsChemometrics-paper-pls",
         "target": "ScienceExportReport-paper-pls-report",
         "data": {
@@ -1497,12 +1960,58 @@
         }
       },
       {
-        "source": "ScienceFixtureBundle-paper-pls",
+        "source": "ScienceMaterialsChemometrics-paper-pls",
+        "target": "ScienceLitResultEvidence-paper-pls-evidence",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceMaterialsChemometrics",
+            "id": "ScienceMaterialsChemometrics-paper-pls",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceLitResultEvidence-paper-pls-evidence",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceMaterialsChemometrics-paper-pls",
+        "target": "ScienceLitResultEvidence-paper-pls-evidence",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceMaterialsChemometrics",
+            "id": "ScienceMaterialsChemometrics-paper-pls",
+            "name": "report",
+            "output_types": [
+              "JSON"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_data",
+            "id": "ScienceLitResultEvidence-paper-pls-evidence",
+            "inputTypes": [
+              "Data",
+              "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceIoTableImport-paper-pls",
         "target": "ScienceMaterialsChemometrics-paper-pls",
         "data": {
           "sourceHandle": {
-            "dataType": "ScienceFixtureBundle",
-            "id": "ScienceFixtureBundle-paper-pls",
+            "dataType": "ScienceIoTableImport",
+            "id": "ScienceIoTableImport-paper-pls",
             "name": "table",
             "output_types": [
               "Table"
@@ -1511,98 +2020,6 @@
           "targetHandle": {
             "fieldName": "input_table",
             "id": "ScienceMaterialsChemometrics-paper-pls",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceMaterialsChemometrics-paper-pls",
-        "target": "ScienceLitResultEvidence-paper-pls-evidence",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceMaterialsChemometrics",
-            "id": "ScienceMaterialsChemometrics-paper-pls",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceLitResultEvidence-paper-pls-evidence",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceLitResultEvidence-paper-pls-evidence",
-        "target": "ScienceExportReport-paper-pls-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceLitResultEvidence",
-            "id": "ScienceLitResultEvidence-paper-pls-evidence",
-            "name": "report",
-            "output_types": [
-              "JSON"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_data",
-            "id": "ScienceExportReport-paper-pls-report",
-            "inputTypes": [
-              "Data",
-              "JSON"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceLitResultEvidence-paper-pls-evidence",
-        "target": "ScienceExportReport-paper-pls-report",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceLitResultEvidence",
-            "id": "ScienceLitResultEvidence-paper-pls-evidence",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceExportReport-paper-pls-report",
-            "inputTypes": [
-              "DataFrame",
-              "Table"
-            ],
-            "type": "other"
-          }
-        }
-      },
-      {
-        "source": "ScienceMaterialsChemometrics-paper-pls",
-        "target": "ScienceLitResultEvidence-paper-pls-evidence",
-        "data": {
-          "sourceHandle": {
-            "dataType": "ScienceMaterialsChemometrics",
-            "id": "ScienceMaterialsChemometrics-paper-pls",
-            "name": "table",
-            "output_types": [
-              "Table"
-            ]
-          },
-          "targetHandle": {
-            "fieldName": "input_table",
-            "id": "ScienceLitResultEvidence-paper-pls-evidence",
             "inputTypes": [
               "DataFrame",
               "Table"

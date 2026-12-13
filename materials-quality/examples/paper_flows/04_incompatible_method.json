@@ -77,7 +77,7 @@
                 "name": "cfg_allow_intensity_loss",
                 "value": "no",
                 "display_name": "允许去除绝对强度",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -118,7 +118,7 @@
                 "name": "cfg_area_ranges",
                 "value": [],
                 "display_name": "积分窗口",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -147,7 +147,7 @@
                 "name": "cfg_equally_spaced",
                 "value": "unknown",
                 "display_name": "坐标是否等间距",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -219,7 +219,7 @@
                 "name": "cfg_fit_scope",
                 "value": "unknown",
                 "display_name": "学习型变换拟合范围",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -257,7 +257,7 @@
                 "name": "cfg_goal",
                 "value": "normalization",
                 "display_name": "分析目标",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -331,7 +331,7 @@
                 "name": "cfg_groups_disjoint",
                 "value": "unknown",
                 "display_name": "样品与重复组是否隔离",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -380,7 +380,7 @@
                 "name": "cfg_n_components",
                 "value": 0,
                 "display_name": "主成分/潜变量数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -408,7 +408,7 @@
                 "name": "cfg_n_components_enabled",
                 "value": "否",
                 "display_name": "自定义主成分/潜变量数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -470,7 +470,7 @@
                 "name": "cfg_nonzero_variance",
                 "value": "yes",
                 "display_name": "逐谱是否有非零方差",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -501,7 +501,7 @@
                 "name": "cfg_positive_peaks",
                 "value": "unknown",
                 "display_name": "目标是否为向上的峰",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -525,7 +525,7 @@
                 "name": "cfg_prominence",
                 "value": 0.0,
                 "display_name": "候选峰突出度",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -553,7 +553,7 @@
                 "name": "cfg_prominence_enabled",
                 "value": "否",
                 "display_name": "自定义候选峰突出度",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -701,7 +701,7 @@
                 "name": "cfg_signal_type",
                 "value": "darkfield_intensity",
                 "display_name": "测量信号定义",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -777,7 +777,7 @@
                 "name": "cfg_smooth_window",
                 "value": 0,
                 "display_name": "SG 窗口点数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -805,7 +805,7 @@
                 "name": "cfg_smooth_window_enabled",
                 "value": "否",
                 "display_name": "自定义SG 窗口点数",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -879,7 +879,7 @@
                 "name": "cfg_split_confirmed",
                 "value": "unknown",
                 "display_name": "是否已划分训练与测试",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -946,7 +946,7 @@
                 "name": "cfg_top_k",
                 "value": 5,
                 "display_name": "最多显示候选",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1020,7 +1020,7 @@
                 "name": "cfg_x_unit",
                 "value": "nm",
                 "display_name": "物理坐标单位",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1088,7 +1088,7 @@
                 "name": "cfg_y_unit",
                 "value": "counts",
                 "display_name": "信号单位",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1105,7 +1105,7 @@
                 "list": false,
                 "show": true,
                 "multiline": true,
-                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceLitMethodRecommend(ScienceFormMixin, Component):\n    display_name = \"材料科学·有依据的方法建议\"\n    description = \"可追溯的有依据的方法建议；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceLitMethodRecommend\"\n    icon = \"BookOpenCheck\"\n    ui_contract_version = 2\n    ui_operation_key = \"lit.method_recommend\"\n    inputs = node_inputs(\"lit.method_recommend\", {\"top_k\": 5, \"signal_type\": \"unknown\", \"x_unit\": \"unknown\"})\n    outputs = node_outputs(\"lit.method_recommend\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"lit.method_recommend\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"lit.method_recommend\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"lit.method_recommend\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"lit.method_recommend\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"lit.method_recommend\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"lit.method_recommend\")\n",
+                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceLitMethodRecommend(ScienceFormMixin, Component):\n    display_name = \"方法建议\"\n    description = \"可追溯的方法建议；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceLitMethodRecommend\"\n    icon = \"BookOpenCheck\"\n    ui_contract_version = 2\n    ui_operation_key = \"lit.method_recommend\"\n    inputs = node_inputs(\"lit.method_recommend\", {\"top_k\": 5, \"signal_type\": \"unknown\", \"x_unit\": \"unknown\"})\n    outputs = node_outputs(\"lit.method_recommend\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"lit.method_recommend\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"lit.method_recommend\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"lit.method_recommend\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"lit.method_recommend\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"lit.method_recommend\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"lit.method_recommend\")\n",
                 "fileTypes": [],
                 "file_path": "",
                 "password": false,
@@ -1176,14 +1176,14 @@
                 "_input_type": "DropdownInput"
               }
             },
-            "description": "可追溯的有依据的方法建议；具体方法与前提见随仓库提供的手册。",
+            "description": "可追溯的方法建议；具体方法与前提见随仓库提供的手册。",
             "icon": "BookOpenCheck",
             "base_classes": [
               "JSON",
               "Message",
               "Table"
             ],
-            "display_name": "材料科学·有依据的方法建议",
+            "display_name": "方法建议",
             "documentation": "",
             "minimized": false,
             "custom_fields": {},
@@ -1386,7 +1386,7 @@
                 "name": "cfg_filename",
                 "value": "",
                 "display_name": "报告文件名",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1462,7 +1462,7 @@
                 "name": "cfg_title",
                 "value": "绝对强度比较：不适用方法说明",
                 "display_name": "报告标题",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -1479,7 +1479,7 @@
                 "list": false,
                 "show": true,
                 "multiline": true,
-                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceExportReport(ScienceFormMixin, Component):\n    display_name = \"材料科学·分析报告生成\"\n    description = \"可追溯的分析报告生成；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceExportReport\"\n    icon = \"FileText\"\n    ui_contract_version = 2\n    ui_operation_key = \"export.report\"\n    inputs = node_inputs(\"export.report\", {\"format\": \"html\"})\n    outputs = node_outputs(\"export.report\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"export.report\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"export.report\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"export.report\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"export.report\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"export.report\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"export.report\")\n",
+                "value": "# Generated by scripts.build_science_components.\n# Edit the shared adapter or catalog instead.\nfrom lfx.custom import Component\nfrom lfx.schema import Data, DataFrame, Message\n\nfrom materials_quality.science.canvas_adapter import (\n    node_inputs,\n    node_outputs,\n    output_artifacts,\n    output_features,\n    output_report,\n    output_summary,\n    output_table,\n)\nfrom materials_quality.science.ui_schema import ScienceFormMixin, refresh_config\n\n\nclass ScienceExportReport(ScienceFormMixin, Component):\n    display_name = \"报告\"\n    description = \"可追溯的报告；具体方法与前提见随仓库提供的手册。\"\n    name = \"ScienceExportReport\"\n    icon = \"FileText\"\n    ui_contract_version = 2\n    ui_operation_key = \"export.report\"\n    inputs = node_inputs(\"export.report\", {\"format\": \"html\"})\n    outputs = node_outputs(\"export.report\")\n\n    def update_build_config(self, build_config, field_value, field_name=None):\n        return refresh_config(self, \"export.report\", build_config, field_value, field_name)\n\n    def build_table(self) -> DataFrame:\n        return output_table(self, \"export.report\")\n\n    def build_report(self) -> Data:\n        return output_report(self, \"export.report\")\n\n    def build_features(self) -> DataFrame:\n        return output_features(self, \"export.report\")\n\n    def build_artifacts(self) -> DataFrame:\n        return output_artifacts(self, \"export.report\")\n\n    def build_summary(self) -> Message:\n        return output_summary(self, \"export.report\")\n",
                 "fileTypes": [],
                 "file_path": "",
                 "password": false,
@@ -1550,14 +1550,14 @@
                 "_input_type": "DropdownInput"
               }
             },
-            "description": "可追溯的分析报告生成；具体方法与前提见随仓库提供的手册。",
+            "description": "可追溯的报告；具体方法与前提见随仓库提供的手册。",
             "icon": "FileText",
             "base_classes": [
               "JSON",
               "Message",
               "Table"
             ],
-            "display_name": "材料科学·分析报告生成",
+            "display_name": "报告",
             "documentation": "",
             "minimized": false,
             "custom_fields": {},
@@ -1645,17 +1645,17 @@
           "sourceHandle": {
             "dataType": "ScienceLitMethodRecommend",
             "id": "ScienceLitMethodRecommend-paper-blocked",
-            "name": "report",
+            "name": "table",
             "output_types": [
-              "JSON"
+              "Table"
             ]
           },
           "targetHandle": {
-            "fieldName": "reports",
+            "fieldName": "input_table",
             "id": "ScienceExportReport-paper-blocked-report",
             "inputTypes": [
-              "Data",
-              "JSON"
+              "DataFrame",
+              "Table"
             ],
             "type": "other"
           }
@@ -1668,17 +1668,17 @@
           "sourceHandle": {
             "dataType": "ScienceLitMethodRecommend",
             "id": "ScienceLitMethodRecommend-paper-blocked",
-            "name": "table",
+            "name": "report",
             "output_types": [
-              "Table"
+              "JSON"
             ]
           },
           "targetHandle": {
-            "fieldName": "input_table",
+            "fieldName": "reports",
             "id": "ScienceExportReport-paper-blocked-report",
             "inputTypes": [
-              "DataFrame",
-              "Table"
+              "Data",
+              "JSON"
             ],
             "type": "other"
           }

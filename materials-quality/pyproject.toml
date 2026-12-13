@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "studyui-materials-quality"
 version = "0.8.0"
-description = "StudyUI materials-science research components, workflow engine and agent harness"
+description = "StudyUI materials-science research components, workflow execution and ZCode tool service"
 readme = "README.md"
 license = "PolyForm-Noncommercial-1.0.0"
 requires-python = ">=3.10,<3.15"
@@ -21,9 +21,9 @@ dependencies = [
 
 [project.optional-dependencies]
 canvas = ["lfx==1.13.5", "langchain-community>=0.4,<0.5"]
-dev = ["pytest>=8,<10", "ruff==0.17.3", "build>=1.2"]
+# Keep development installs aligned with the reproducible test environment.
+dev = ["pytest==9.0.2", "ruff==0.17.3", "build>=1.2"]
 ui-test = ["playwright==1.64.1"]
-dsh-sdk = ["deepseek-harness-sdk==0.2.2rc2"]
 instruments = ["h5py>=3.10,<4", "netCDF4>=1.6,<2", "zarr>=2.18,<3"]
 science = [
   "pyarrow>=19,<26",

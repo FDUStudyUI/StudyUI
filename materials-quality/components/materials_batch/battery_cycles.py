@@ -25,7 +25,7 @@ COLUMNS = {
 
 
 class BatteryCycles(Component):
-    display_name = "材料批量·电池循环与容量保持率"
+    display_name = "电池循环"
     description = "从逐循环容量表或相位电流曲线得到逐电芯放电容量、保持率与可选库仑效率，保留异常循环。"
     name = "BatteryCycles"
     icon = "BatteryCharging"
@@ -85,7 +85,7 @@ class BatteryCycles(Component):
         ),
     ]
     outputs = [
-        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=True, cache=False)
+        Output(name=name, display_name=label, method=f"build_{name}", group_outputs=False, cache=False)
         for name, label in (
             ("features", "逐电芯循环结果"),
             ("report", "结果与追溯"),

@@ -552,16 +552,16 @@ CATALOG = [
         "default_config": default,
     }
     for key, title, requirement, default in [
-        ("search", "文献搜索", "文献搜索", {"provider": "local", "method": "keyword", "query": "ZnO"}),
-        ("metadata", "文献元数据提取", "文献元数据提取", {"provider": "local"}),
+        ("search", "搜索", "搜索", {"provider": "local", "method": "keyword", "query": "ZnO"}),
+        ("metadata", "元数据", "元数据", {"provider": "local"}),
         (
             "extract",
-            "材料与性能信息提取",
-            "材料与性能信息提取",
+            "信息提取",
+            "信息提取",
             {"method": "regex", "patterns": {"strength": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>MPa|GPa)"}},
         ),
-        ("compare", "多篇文献对比", "多篇文献对比", {"target_units": {}}),
-        ("sources", "引文与来源记录", "引文与来源记录", {"save": False}),
-        ("summary", "文献综述摘要", "文献综述摘要", {"question": "strength", "top_k": 5}),
+        ("compare", "文献对比", "文献对比", {"target_units": {}}),
+        ("sources", "引文", "引文", {"save": False}),
+        ("summary", "综述", "综述", {"question": "strength", "top_k": 5}),
     ]
 ]

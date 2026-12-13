@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceLitSearch(ScienceFormMixin, Component):
-    display_name = "材料科学·文献搜索"
-    description = "可追溯的文献搜索；具体方法与前提见随仓库提供的手册。"
+    display_name = "搜索"
+    description = "可追溯的搜索；具体方法与前提见随仓库提供的手册。"
     name = "ScienceLitSearch"
     icon = "Search"
     ui_contract_version = 2

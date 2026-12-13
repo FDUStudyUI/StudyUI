@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class SciencePreprocessMerge(ScienceFormMixin, Component):
-    display_name = "材料科学·多表合并"
-    description = "可追溯的多表合并；具体方法与前提见随仓库提供的手册。"
+    display_name = "合并"
+    description = "可追溯的合并；具体方法与前提见随仓库提供的手册。"
     name = "SciencePreprocessMerge"
     icon = "Merge"
     ui_contract_version = 2

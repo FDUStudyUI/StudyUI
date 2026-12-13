@@ -1,7 +1,7 @@
 """Build material flows through the Agent and execute them against analytic data.
 
-Default mode uses scripted tool responses to test orchestration reproducibly.
---live uses the configured external model and reports those results separately.
+Default mode compiles deterministic protocols; it does not measure the agent.
+--live uses the running ZCode kernel and reports those results separately.
 Synthetic cases test engineering and numerical behavior, not real instrument validity.
 """
 
@@ -15,8 +15,9 @@ import numpy as np
 import pandas as pd
 
 from materials_quality.agent.file_workflow_client import FileWorkflowClient
-from materials_quality.agent.harness import StudyUIAgent
-from materials_quality.agent.model import ChatModel
+from materials_quality.agent.material_protocols import compile_material_protocol
+from materials_quality.agent.workflow import apply_actions
+from materials_quality.evaluation.benchmark_suite import _kernel_evaluation, _kernel_workflow
 from materials_quality.science.catalog import component_class
 
 
@@ -47,45 +48,13 @@ def cases(root):
         yield spec
 
 
-class ProtocolModel:
-    model = "scripted-protocol-contract"
-
-    def __init__(self, spec):
-        self.spec = spec
-        self.calls = 0
-
-    def complete(self, *args, **kwargs):
-        self.calls += 1
-        if self.calls == 1:
-            return {
-                "tool_calls": [
-                    {
-                        "id": "build",
-                        "function": {
-                            "name": "build_workflow",
-                            "arguments": json.dumps(
-                                {
-                                    "name": self.spec["task"],
-                                    "rationale": "显式确认参数",
-                                    "protocol": self.spec,
-                                }
-                            ),
-                        },
-                    }
-                ]
-            }
-        return {"content": "流程已生成，尚未执行。"}
-
-
 def evaluate(output, repeats=3, live=False):
     from lfx.graph import Graph
 
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
-    if live and not all(os.environ.get(k) for k in ["STUDYUI_MODEL_BASE_URL", "STUDYUI_MODEL"]):
-        raise ValueError(
-            "--live requires STUDYUI_MODEL_BASE_URL and STUDYUI_MODEL; configure the key securely."
-        )
+    if live and not all(os.environ.get(k) for k in ["STUDYUI_KERNEL_URL", "STUDYUI_KERNEL_TOKEN"]):
+        raise ValueError("--live requires the running authenticated ZCode service.")
     keys = [
         "io.table_import",
         "materials.mechanics",
@@ -101,8 +70,8 @@ def evaluate(output, repeats=3, live=False):
         }
     }
     record = {
-        "mode": "live_model" if live else "scripted_tool_contract",
-        "model": os.environ.get("STUDYUI_MODEL") if live else "scripted-protocol-contract",
+        "mode": "live_model" if live else "protocol_contract",
+        "model": os.environ.get("STUDYUI_MODEL") if live else "protocol-compiler",
         "data": "analytic_synthetic",
         "repeats_per_task": repeats,
         "runs": [],
@@ -118,12 +87,6 @@ def evaluate(output, repeats=3, live=False):
             client = FileWorkflowClient(
                 run_root / "workflows", run_root / "components", catalog_loader=lambda: catalog
             )
-            model = ChatModel() if live else ProtocolModel(spec)
-            agent = StudyUIAgent(run_root / "state.db", canvas=client, model=model)
-            project = agent.store.create_project("Stability evaluation")
-            agent.store.add_project_directory(project, str(run_root))
-            agent.permissions.set_preset(project, "project_collaboration")
-            session = agent.new_session(project_id=project)
             started = time.monotonic()
             result = {
                 "task": spec["task"],
@@ -144,17 +107,19 @@ def evaluate(output, repeats=3, live=False):
                     )
                     + "生成可编辑表单、曲线和 HTML 报告节点，先保存流程。"
                 )
-                turn = agent.run_turn(session, prompt)
-                result["agent_status"] = turn["task_status"]
-                result["tool_steps"] = [
-                    {k: step[k] for k in ("name", "ok", "duration_ms") if k in step}
-                    for step in turn.get("tool_steps", [])
-                ]
-                result["token_usage"] = turn.get("token_usage")
-                flows = client.list_flows()
-                if turn["task_status"] != "completed" or len(flows) != 1:
-                    raise ValueError("Agent did not produce exactly one completed workflow")
-                flow = client.get_flow(flows[0]["id"])
+                if live:
+                    turn = _kernel_evaluation(run_root, prompt)
+                    result["agent_status"] = turn["status"]
+                    result["tool_steps"] = turn.get("tool_calls", [])
+                    result["token_usage"] = turn.get("usage")
+                    flow = _kernel_workflow(turn, run_root / "components", catalog)
+                else:
+                    compiled = compile_material_protocol(spec)
+                    created = client.get_flow(client.create_flow(spec["task"])["id"])
+                    flow, _ = apply_actions(created, compiled["actions"], catalog)
+                    flow["studyui_protocol"] = compiled["protocol"]
+                    client.update_flow(flow["id"], flow)
+                result["agent_measured"] = live
                 result["workflow_built"] = True
                 # A declaration alone is not execution proof. Check the compiled native controls too.
                 protocol = flow.get("studyui_protocol", {})

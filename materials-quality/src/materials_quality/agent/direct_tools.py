@@ -1,10 +1,6 @@
-"""Deterministic, read-only analysis tools for the StudyUI agent harness.
+"""Deterministic analysis helpers reusing the scientific operation registry.
 
-The canvas engine already owns a registry of validated science operations.  The
-dialogue harness could only inspect file *structure*, so it could not answer
-numeric questions about an authorized data file without building and running a
-workflow.  These helpers expose the same deterministic operations (plus a
-battery-cycle summary and a table-quality audit) as bounded tool results.
+Includes bounded result tables, battery-cycle summaries and table-quality audits.
 """
 
 from __future__ import annotations
@@ -465,7 +461,7 @@ def _normalize_operation_config(operation: str, config: dict | None) -> tuple[di
 def _apply_requested_preprocessing(table: pd.DataFrame, config: dict) -> tuple[pd.DataFrame, list[str], dict]:
     """Apply explicit, auditable row cleanup before a statistics operation.
 
-    The dialogue harness has no chained table node, so a model cannot easily
+    Single-operation calls have no chained table node, so callers cannot directly
     hand a deduplicated frame to a test.  These opt-in flags perform only the
     requested deterministic cleanup and return counts; they never silently
     impute or drop data otherwise.
@@ -567,7 +563,7 @@ def _regression_outlier_candidates(table: pd.DataFrame | None, config: dict) -> 
 
     This is an aggregate diagnostic, not a data dump: at most three rows, with
     the feature, target, fitted value and residual.  It gives the dialogue
-    harness enough evidence to apply a scientific outlier guard without
+    caller enough evidence to apply a scientific outlier guard without
     exposing the full measurement table.
     """
     if not isinstance(table, pd.DataFrame):
@@ -706,7 +702,7 @@ def execute_operation(
 
     if operation not in ALLOWED_OPERATIONS:
         raise ValueError(
-            f"operation {operation!r} is not available to the dialogue harness; "
+            f"operation {operation!r} is not available as a direct analysis operation; "
             "use one of: " + ", ".join(sorted(ALLOWED_OPERATIONS))
         )
     item = catalog.get(operation)

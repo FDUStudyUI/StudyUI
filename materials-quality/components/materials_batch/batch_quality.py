@@ -9,7 +9,7 @@ from materials_quality.quality_ui import QualityFormMixin, form_inputs, legacy_i
 
 
 class MaterialBatchQuality(QualityFormMixin, Component):
-    display_name = "批量·共享质量检查"
+    display_name = "质量检查"
     description = "对每份完整样品执行所选规则，保留原始值，标记需要复核或跳过的样品。"
     name = "MaterialBatchQuality"
     icon = "ShieldCheck"
@@ -22,8 +22,8 @@ class MaterialBatchQuality(QualityFormMixin, Component):
         IntInput(name="finding_limit", display_name="每份样品最多显示问题数", value=500, advanced=True),
     ]
     outputs = [
-        Output(name="batch", display_name="检查后批次", method="build_batch", group_outputs=True),
-        Output(name="summary", display_name="摘要", method="build_summary", group_outputs=True),
+        Output(name="batch", display_name="检查后批次", method="build_batch", group_outputs=False),
+        Output(name="summary", display_name="摘要", method="build_summary", group_outputs=False),
     ]
 
     def build_batch(self) -> Data:

@@ -1,155 +1,67 @@
+"""Browser startup and provider settings at the native-kernel boundary."""
+
 import json
-from pathlib import Path
 
 import pytest
 
-from materials_quality.agent import dsh_engine, dsh_web
+from materials_quality.agent import dsh_web
 
 
-def _settings(tmp_path, *, base_url="https://api.deepseek.com", credential_ref="studyui-model-test"):
-    path = tmp_path / "studyui-settings.json"
+def test_browser_starts_without_model_and_preserves_internal_transport(tmp_path, monkeypatch):
+    monkeypatch.delenv("STUDYUI_MODEL_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("STUDYUI_KERNEL_TOKEN", "internal-only")
+    env = dsh_web.build_web_environment(tmp_path / "settings.json")
+    assert env["DSH_HOME"] == str((tmp_path / "webui-home").resolve())
+    assert env["STUDYUI_KERNEL_TOKEN"] == "internal-only"
+    assert env["DSH_TELEMETRY_DISABLED"] == "1"
+    assert (tmp_path / "workspace").is_dir()
+
+
+@pytest.mark.parametrize("workspace", ["webui-home", "webui-home/research", "."])
+def test_state_and_research_files_cannot_overlap(tmp_path, workspace):
+    with pytest.raises(dsh_web.DshWebError, match="separate"):
+        dsh_web.build_web_environment(tmp_path / "settings.json", workspace_root=tmp_path / workspace)
+
+
+def test_provider_import_keeps_endpoint_and_active_selection(tmp_path, monkeypatch):
+    monkeypatch.setenv("STUDYUI_MODEL_API_KEY", "local-fixture-key")
+    monkeypatch.setenv("STUDYUI_DSH_BASE_URL", "https://wrong.example/anthropic")
+    path = tmp_path / "settings.json"
     path.write_text(
         json.dumps(
             {
-                "active_model_id": "model-1",
+                "active_model_id": "primary",
                 "models": {
-                    "model-1": {
-                        "id": "model-1",
-                        "name": "DeepSeek",
-                        "provider": "openai-compatible",
-                        "base_url": base_url,
-                        "model": "deepseek-flash",
-                        "credential_ref": credential_ref,
-                    }
+                    "secondary": {
+                        "model": "other",
+                        "base_url": "http://localhost:9999/v1",
+                        "credential_ref": "environment",
+                    },
+                    "primary": {
+                        "model": "deepseek-chat",
+                        "base_url": "https://api.deepseek.com",
+                        "credential_ref": "environment",
+                    },
                 },
             }
         ),
         encoding="utf-8",
     )
-    return path
+    models = dsh_web.configured_models(path)
+    assert [model["providerId"] for model in models] == ["primary", "secondary"]
+    assert models[0]["baseUrl"] == "https://api.deepseek.com"
+    assert models[1]["baseUrl"] == "http://localhost:9999/v1"
+    assert all(model["apiFormat"] == "openai-chat-completions" for model in models)
 
 
-def _home(tmp_path, monkeypatch):
-    monkeypatch.setenv("STUDYUI_DSH_HOME", str(tmp_path / "dsh-home"))
-
-
-def test_build_web_environment_accepts_official_and_scrubs(tmp_path, monkeypatch):
-    _home(tmp_path, monkeypatch)
-    settings = _settings(tmp_path, base_url="https://api.deepseek.com/v1")
-    monkeypatch.setenv("DEEPSEEK_BASE_URL", "https://gateway.example/v1")
-    monkeypatch.setenv("STUDYUI_DSH_BASE_URL", "https://gateway.example/anthropic")
-    monkeypatch.setenv("OPENAI_API_KEY", "leak")
-    monkeypatch.setenv("MY_SECRET_TOKEN", "leak")
-
-    env = dsh_web.build_web_environment(settings, api_key="sk-test")
-
-    assert env["DEEPSEEK_API_KEY"] == "sk-test"
-    assert env["DEEPSEEK_BASE_URL"] == "https://api.deepseek.com/anthropic"
-    assert env["DSH_HOME"] == str(tmp_path / "dsh-home")
-    assert "STUDYUI_DSH_BASE_URL" not in env
-    assert "OPENAI_API_KEY" not in env
-    assert "MY_SECRET_TOKEN" not in env
-    assert not dsh_web._is_within(Path(env["TEMP"]), Path(env["STUDYUI_WEB_WORKSPACE"]))
-
-
-def test_build_web_environment_routes_non_official_profile(tmp_path, monkeypatch):
-    _home(tmp_path, monkeypatch)
-    settings = _settings(tmp_path, base_url="https://gateway.example/v1")
-    data = json.loads(settings.read_text(encoding="utf-8"))
-    data["models"]["official"] = {
-        "id": "official",
-        "name": "DeepSeek 官方",
-        "base_url": "https://api.deepseek.com",
-        "model": "deepseek-flash",
-        "credential_ref": "environment",
-    }
-    settings.write_text(json.dumps(data), encoding="utf-8")
-    monkeypatch.setenv("STUDYUI_MODEL_API_KEY", "sk-env")
-
-    env = dsh_web.build_web_environment(settings)
-
-    assert env["STUDYUI_MODEL_API_KEY"] == "sk-env"
-    patch = (tmp_path / "dsh-home" / "profiles" / "studyui-web" / "cordis.patch.yml").read_text(
-        encoding="utf-8"
-    )
-    assert "llm-pi-ai" in patch
-    assert "api: openai-completions" in patch
-    assert 'baseURL: "https://gateway.example/v1"' in patch
-
-
-def test_build_web_environment_accepts_non_official_gateway(tmp_path, monkeypatch):
-    _home(tmp_path, monkeypatch)
-    settings = _settings(tmp_path, base_url="https://gateway.example/v1")
-
-    env = dsh_web.build_web_environment(settings, api_key="sk-test")
-    assert env["STUDYUI_MODEL_API_KEY"] == "sk-test"
-    patch = (tmp_path / "dsh-home" / "profiles" / "studyui-web" / "cordis.patch.yml").read_text(
-        encoding="utf-8"
-    )
-    assert "provider: studyui" in patch
-    assert "llm-pi-ai" in patch
-
-
-def test_build_web_environment_requires_api_key(tmp_path, monkeypatch):
-    _home(tmp_path, monkeypatch)
-    settings = _settings(tmp_path, credential_ref="environment")
-    monkeypatch.delenv("STUDYUI_MODEL_API_KEY", raising=False)
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-
-    with pytest.raises(dsh_web.DshWebError, match="模型 API key"):
-        dsh_web.build_web_environment(settings)
-
-
-def test_dsh_home_must_be_outside_workspace(tmp_path, monkeypatch):
-    workspace = tmp_path / "workspace"
-    monkeypatch.setenv("STUDYUI_DSH_HOME", str(workspace / "dsh-home"))
-    settings = _settings(tmp_path)
-
-    with pytest.raises(dsh_web.DshWebError, match="必须是相互独立的目录"):
-        dsh_web.build_web_environment(settings, api_key="sk-test", workspace_root=workspace)
-
-
-def test_model_profile_can_be_selected_explicitly(tmp_path, monkeypatch):
-    _home(tmp_path, monkeypatch)
-    settings = _settings(tmp_path)
-    data = json.loads(settings.read_text(encoding="utf-8"))
-    data["models"]["official-2"] = {
-        "id": "official-2",
-        "name": "DeepSeek 2",
-        "base_url": "https://api.deepseek.cn",
-        "model": "deepseek-flash",
-        "credential_ref": "environment",
-    }
-    data["active_model_id"] = "model-1"
-    settings.write_text(json.dumps(data), encoding="utf-8")
-    monkeypatch.setenv("STUDYUI_MODEL_API_KEY", "sk-env")
-
-    env = dsh_web.build_web_environment(settings, profile_id="official-2")
-
-    assert env["DEEPSEEK_API_KEY"] == "sk-env"
-    assert env["DEEPSEEK_BASE_URL"] == "https://api.deepseek.cn/anthropic"
-
-
-def test_map_base_url_ignores_launcher_override_for_web(monkeypatch):
-    monkeypatch.setenv("STUDYUI_DSH_BASE_URL", "https://gateway.example/anthropic")
+def test_redact_launch_token():
     assert (
-        dsh_engine.map_base_url("https://api.deepseek.com", allow_env_override=False)
-        == "https://api.deepseek.com/anthropic"
+        dsh_web.redact_token("http://127.0.0.1:8030/?token=secret-value&other=1")
+        == "http://127.0.0.1:8030/?token=***&other=1"
     )
-    assert (
-        dsh_engine.map_base_url("https://api.deepseek.com", allow_env_override=True)
-        == "https://gateway.example/anthropic"
-    )
-
-
-def test_redact_token_hides_only_the_launch_token():
-    url = "http://127.0.0.1:8030/?token=secret-value&other=1"
-    assert dsh_web.redact_token(url) == "http://127.0.0.1:8030/?token=***&other=1"
     assert dsh_web.redact_token("http://127.0.0.1:8030/") == "http://127.0.0.1:8030/"
-    assert (
-        dsh_web.redact_line("dsh web: http://127.0.0.1:8030/?token=secret-value\n")
-        == "dsh web: http://127.0.0.1:8030/?token=***\n"
-    )
+    assert "secret-value" not in dsh_web.redact_line("dsh web: http://127.0.0.1:8030/?token=secret-value\n")
 
 
 def test_parse_ready_url():

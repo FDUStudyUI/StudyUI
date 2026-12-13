@@ -139,7 +139,7 @@ def accept_ui(base_url, output, executable=None):
                         "异常值标记",
                         "重复记录检查",
                     ):
-                        expect(page.get_by_text(f"材料数据·{label}", exact=True)).to_have_count(2)
+                        expect(page.get_by_text(f"{label}", exact=True)).to_have_count(2)
                     page.screenshot(animations="disabled", path=str(output / "01-component-menu.png"))
                 _run(page)
                 report = _report(page)

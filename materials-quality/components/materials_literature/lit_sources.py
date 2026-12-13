@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceLitSources(ScienceFormMixin, Component):
-    display_name = "材料科学·引文与来源记录"
-    description = "可追溯的引文与来源记录；具体方法与前提见随仓库提供的手册。"
+    display_name = "引文"
+    description = "可追溯的引文；具体方法与前提见随仓库提供的手册。"
     name = "ScienceLitSources"
     icon = "Quote"
     ui_contract_version = 2

@@ -931,11 +931,11 @@ CATALOG = [
         "default_config": config,
     }
     for key, title, function, requirement, config in [
-        ("filter", "行列筛选", "filter_rows", "行列筛选", {}),
-        ("missing", "缺失值处理", "handle_missing", "缺失值处理", {"method": "keep"}),
-        ("units", "单位换算", "convert_units", "单位换算", {"source_units": {}, "target_units": {}}),
-        ("reshape", "格式转换", "reshape_table", "格式转换", {"method": "types", "types": {}}),
-        ("merge", "多表合并", "merge_tables", "多表合并", {"method": "join", "on": ["sample_id"]}),
-        ("normalize", "数据归一化", "normalize_table", "数据归一化", {"method": "minmax"}),
+        ("filter", "筛选", "filter_rows", "筛选", {}),
+        ("missing", "缺失值", "handle_missing", "缺失值", {"method": "keep"}),
+        ("units", "单位", "convert_units", "单位", {"source_units": {}, "target_units": {}}),
+        ("reshape", "宽长表", "reshape_table", "宽长表", {"method": "types", "types": {}}),
+        ("merge", "合并", "merge_tables", "合并", {"method": "join", "on": ["sample_id"]}),
+        ("normalize", "归一化", "normalize_table", "归一化", {"method": "minmax"}),
     ]
 ]

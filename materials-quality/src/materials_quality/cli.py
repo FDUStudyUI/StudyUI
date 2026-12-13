@@ -151,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_eval = sub.add_parser("eval-suite", help="Run the decoupled 3-dimension evaluation suite")
     p_eval.add_argument("--output", default="artifacts/materials-suite-eval")
-    p_eval.add_argument("--mode", choices=["reference", "agent_scripted", "agent_live"], default="reference")
+    p_eval.add_argument("--mode", choices=["reference", "protocol", "agent_live"], default="reference")
     p_eval.add_argument("--repeats", type=int, choices=range(2, 6), default=3)
     p_eval.add_argument("--skip-replay", action="store_true")
     p_eval.add_argument("--case-ids", default=None, help="Comma-separated subset of instrument case IDs")

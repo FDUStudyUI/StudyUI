@@ -139,7 +139,7 @@ def result_evidence(table=None, *, config=None, data=None, tables=None):
     return NodeResult(
         table=summary,
         data={
-            "title": c.get("title", "结果与文献证据"),
+            "title": c.get("title", "证据"),
             "evidence_bundle": bundle,
             "sources": sources,
             "parameters": {"columns": columns, "max_rows": limit},
@@ -153,7 +153,7 @@ def result_evidence(table=None, *, config=None, data=None, tables=None):
 CATALOG = [
     {
         "key": "lit.result_evidence",
-        "title": "结果与文献证据",
+        "title": "证据",
         "function": "materials_quality.science.result_evidence:result_evidence",
         "category": "literature",
         "requirement": "结果与来源关联",

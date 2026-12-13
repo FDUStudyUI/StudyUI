@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceIoTextImport(ScienceFormMixin, Component):
-    display_name = "材料科学·文本文件导入"
-    description = "可追溯的文本文件导入；具体方法与前提见随仓库提供的手册。"
+    display_name = "文本导入"
+    description = "可追溯的文本导入；具体方法与前提见随仓库提供的手册。"
     name = "ScienceIoTextImport"
     icon = "FileText"
     ui_contract_version = 2

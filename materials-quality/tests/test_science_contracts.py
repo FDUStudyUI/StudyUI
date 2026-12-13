@@ -38,3 +38,15 @@ def test_artifacts_have_real_output_directories_and_inputs_must_exist(tmp_path):
     assert api().read_path({}, {"file_path": str(source)}) == source.resolve()
     with pytest.raises(ValueError):
         api().read_path({"path": str(tmp_path / "absent")})
+
+
+def test_relative_inputs_resolve_from_the_working_directory(tmp_path, monkeypatch):
+    """Wheel installs have no repository checkout, so CWD is a valid base."""
+    (tmp_path / "examples" / "data").mkdir(parents=True)
+    source = tmp_path / "examples" / "data" / "samples.csv"
+    source.write_text("x\n1\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert api().read_path({"path": "examples/data/samples.csv"}) == source.resolve()
+    monkeypatch.delenv("STUDYUI_DATA_ROOT", raising=False)
+    with pytest.raises(ValueError, match="stay inside the repository"):
+        api().read_path({"path": "../outside.csv"})

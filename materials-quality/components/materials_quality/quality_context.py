@@ -7,7 +7,7 @@ from materials_quality.quality_ui import QualityFormMixin, form_inputs, legacy_i
 
 
 class MaterialQualityContext(QualityFormMixin, Component):
-    display_name = "材料数据·共享规则与追溯"
+    display_name = "质量规则"
     description = "绑定原始表格指纹、来源声明和共享规则；各检查连接同一规则端口。"
     name = "MaterialQualityContext"
     icon = "Fingerprint"
@@ -29,8 +29,8 @@ class MaterialQualityContext(QualityFormMixin, Component):
         ),
     ]
     outputs = [
-        Output(name="context", display_name="共享规则与来源", method="build_context", group_outputs=True),
-        Output(name="table_out", display_name="原始表格", method="pass_table", group_outputs=True),
+        Output(name="context", display_name="共享规则与来源", method="build_context", group_outputs=False),
+        Output(name="table_out", display_name="原始表格", method="pass_table", group_outputs=False),
     ]
 
     def build_context(self) -> Data:

@@ -11,10 +11,11 @@ from pathlib import Path
 
 from components.materials_batch.batch_spectrum_analyzer import BatchSpectrumAnalyzer
 from components.materials_batch.contrast_study import ContrastStudy
-from components.materials_sources.science_fixture_bundle import ScienceFixtureBundle
 from materials_quality.demos.catalog import ROOT, list_datasets, read_demo_bytes
 from materials_quality.science.ui_config_import import config_to_form
 from scripts.build_batch_examples import _dump, _id, _science
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _node(key, name, config=None, **connections):
@@ -46,15 +47,24 @@ def _build(info):
             },
         },
     }
-    source = _id(ScienceFixtureBundle(), case + "-source").set(
-        bundle_base64=base64.b64encode(json.dumps(bundle, ensure_ascii=False).encode()).decode()
+    data_dir = REPO_ROOT / "examples" / "science" / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    suffix = Path(info["filename"]).suffix or ".csv"
+    source_path = data_dir / f"demo-{case}-source{suffix}"
+    source_path.write_bytes(raw)
+    relative_csv = source_path.relative_to(REPO_ROOT).as_posix()
+    source = _science(
+        "io.table_import",
+        case + "-source",
+        cfg_path=relative_csv,
+        cfg_warnings=json.dumps(bundle["data"]["warnings"], ensure_ascii=False),
     )
-    config = {"path": "@asset:" + info["filename"]}
+    config = {"path": relative_csv}
     if case == "zirconia_xrd":
         config.update(delimiter=" ", range="A19:B3020", header=0)
-    imported = _node("io.table_import", case + "-import", config, input_data=source.build_data)
+    imported = _node("io.table_import", case + "-import", config, input_data=source.build_report)
     nodes = [source, imported]
-    reports = [source.build_data, imported.build_report]
+    reports = [source.build_report, imported.build_report]
 
     def add(key, suffix, config, **connections):
         node = _node(key, case + "-" + suffix, config, **connections)

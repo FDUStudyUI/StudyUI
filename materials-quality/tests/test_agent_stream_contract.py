@@ -5,8 +5,8 @@ from urllib.error import HTTPError
 import pytest
 
 from materials_quality.agent import model as model_module
+from materials_quality.agent.execution_control import TaskCancelled
 from materials_quality.agent.model import ChatModel
-from materials_quality.agent.tasks import TaskCancelled
 
 
 def frame(delta, finish=None):

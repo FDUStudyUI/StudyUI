@@ -1,6 +1,5 @@
 """Execute the committed demo graphs and independently check supplied data."""
 
-import base64
 import hashlib
 import json
 from pathlib import Path
@@ -51,16 +50,19 @@ def test_demo_prompts_are_short_and_task_focused():
 def test_stored_demo_flow_executes_with_raw_source_and_artifacts(dataset_id):
     from lfx.graph import Graph
 
-    from materials_quality.demos.catalog import get_dataset, read_demo_bytes
+    from materials_quality.demos.catalog import get_dataset
     from materials_quality.demos.reference import load_reference_flow
 
     info = get_dataset(dataset_id)
     payload = load_reference_flow(dataset_id)
     vertices = payload["data"]["nodes"]
-    source = next(v for v in vertices if v["data"]["type"] == "ScienceFixtureBundle")
-    bundle = json.loads(base64.b64decode(source["data"]["node"]["template"]["bundle_base64"]["value"]))
-    assert bundle["synthetic"] is True
-    assert base64.b64decode(bundle["assets"][info["filename"]]["base64"]) == read_demo_bytes(dataset_id)
+    source = next(
+        v for v in vertices if v["data"]["type"] == "ScienceIoTableImport" and v["id"].endswith("-source")
+    )
+    cfg_path = source["data"]["node"]["template"]["cfg_path"]["value"]
+    assert cfg_path and not Path(cfg_path).is_absolute()
+    csv_file = Path(__file__).resolve().parents[1] / cfg_path
+    assert csv_file.is_file(), cfg_path
     assert any(v["data"]["type"] == "ScienceIoTableImport" for v in vertices)
     graph = Graph.from_payload(payload)
     for step in graph.start():
@@ -68,7 +70,8 @@ def test_stored_demo_flow_executes_with_raw_source_and_artifacts(dataset_id):
             assert step.valid, step
     imported = graph.get_vertex("ScienceIoTableImport-" + dataset_id + "-import").results
     assert len(imported["table"]) == info["row_count"]
-    assert imported["report"].data["data"]["source_sha256"] == info["sha256"]
+    expected_sha = hashlib.sha256(csv_file.read_bytes()).hexdigest()
+    assert imported["report"].data["data"]["source_sha256"] == expected_sha
     final = graph.get_vertex("ScienceExportReport-" + dataset_id + "-report").results["report"].data
     artifacts = final["artifacts"]
     assert any(a.endswith(".html") for a in artifacts)

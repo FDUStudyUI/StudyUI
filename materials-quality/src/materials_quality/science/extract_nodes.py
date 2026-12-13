@@ -730,11 +730,11 @@ CATALOG = [
         "default_config": defaults,
     }
     for key, title, defaults in [
-        ("pdf_text", "PDF 文本提取", {"path": "", "method": "auto"}),
-        ("pdf_tables", "PDF 表格提取", {"path": "", "method": "auto"}),
-        ("image_ocr", "图片文字识别", {"path": "", "text_score": 0.5}),
-        ("image_tables", "图片表格提取", {"path": "", "header": True}),
-        ("chart_digitize", "图表数据提取", {"path": "", "calibration": {}, "color": [255, 0, 0]}),
-        ("convert_file", "文件格式转换", {"path": "", "target": "csv"}),
+        ("pdf_text", "PDF 文本", {"path": "", "method": "auto"}),
+        ("pdf_tables", "PDF 表格", {"path": "", "method": "auto"}),
+        ("image_ocr", "OCR", {"path": "", "text_score": 0.5}),
+        ("image_tables", "图片表格", {"path": "", "header": True}),
+        ("chart_digitize", "图表取数", {"path": "", "calibration": {}, "color": [255, 0, 0]}),
+        ("convert_file", "宽长表", {"path": "", "target": "csv"}),
     ]
 ]

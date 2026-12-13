@@ -13,7 +13,7 @@ from materials_quality.quality_ui import QualityFormMixin, form_inputs, legacy_i
 
 
 class MaterialSchemaCheck(QualityFormMixin, Component):
-    display_name = "材料数据·结构检查"
+    display_name = "结构检查"
     description = "检查必需字段及显式别名，报告缺失和歧义，不重命名原表。"
     icon = "ListChecks"
     name = "MaterialSchemaCheck"

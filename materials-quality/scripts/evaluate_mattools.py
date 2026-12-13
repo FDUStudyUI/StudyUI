@@ -207,7 +207,7 @@ def score(question_dir: Path, code: str, function_name: str, out_path: Path) -> 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--harnesses", default="studyui,claude_code,codex,native_dsh")
+    parser.add_argument("--harnesses", default="studyui,claude_code,codex")
     parser.add_argument("--split", default="dev", choices=["dev", "test", "test20", "all"])
     parser.add_argument("--tasks", default="", help="Comma-separated question ids")
     parser.add_argument("--repeats", type=int, default=1)
@@ -234,8 +234,6 @@ def main() -> int:
     harnesses = [h.strip() for h in args.harnesses.split(",") if h.strip()]
     runners = {
         "studyui": bench.run_studyui,
-        "studyui_dsh": bench.run_studyui_dsh,
-        "native_dsh": bench.run_native_dsh,
         "claude_code": bench.run_claude_code,
         "codex": bench.run_codex,
         "matos": bench.run_matos,
@@ -275,7 +273,6 @@ def main() -> int:
                     "max_turns": args.max_turns,
                     "model": bench.MODEL,
                     "studyui_source": str(REPO / "materials-quality" / "src"),
-                    "dsh_bin": str(bench.DEFAULT_DSH_BIN),
                     "node": bench.NODE,
                     "claude_bin": bench.CLAUDE,
                     "codex_bin": bench.CODEX,
@@ -300,9 +297,6 @@ def main() -> int:
                 if result_status != "ok":
                     status = "infrastructure"
                     error = error or str(result.get("error") or result_status)
-                if harness == "native_dsh" and "workspace grant failed" in final_text:
-                    status = "infrastructure"
-                    error = error or "native DSH workspace ACL sandbox failure"
                 if harness == "studyui" and "本次任务已达到时间预算" in final_text:
                     status = "infrastructure"
                     error = error or "studyui turn budget exceeded"

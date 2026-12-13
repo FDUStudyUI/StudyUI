@@ -9,7 +9,7 @@ from materials_quality.science.canvas_adapter import _digest
 
 
 class MaterialBatchSummary(Component):
-    display_name = "批量·结果汇总"
+    display_name = "结果汇总"
     description = "每份样品一行，保留质量发现、分析指标、失败原因和完整追溯；生成独立 HTML 报告。"
     name = "MaterialBatchSummary"
     icon = "Files"
@@ -18,10 +18,10 @@ class MaterialBatchSummary(Component):
         StrInput(name="output_dir", display_name="报告输出目录", value="", advanced=True),
     ]
     outputs = [
-        Output(name="table", display_name="样品汇总表", method="build_table", group_outputs=True),
-        Output(name="report", display_name="结果与追溯", method="build_report", group_outputs=True),
-        Output(name="artifacts", display_name="报告文件", method="build_artifacts", group_outputs=True),
-        Output(name="summary", display_name="摘要", method="build_summary", group_outputs=True),
+        Output(name="table", display_name="样品汇总表", method="build_table", group_outputs=False),
+        Output(name="report", display_name="结果与追溯", method="build_report", group_outputs=False),
+        Output(name="artifacts", display_name="报告文件", method="build_artifacts", group_outputs=False),
+        Output(name="summary", display_name="摘要", method="build_summary", group_outputs=False),
     ]
 
     def _result(self):

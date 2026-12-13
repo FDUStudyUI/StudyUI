@@ -16,8 +16,8 @@ from materials_quality.science.ui_schema import ScienceFormMixin, refresh_config
 
 
 class ScienceLitResultEvidence(ScienceFormMixin, Component):
-    display_name = "材料科学·结果与文献证据"
-    description = "可追溯的结果与文献证据；具体方法与前提见随仓库提供的手册。"
+    display_name = "证据"
+    description = "可追溯的证据；具体方法与前提见随仓库提供的手册。"
     name = "ScienceLitResultEvidence"
     icon = "Quote"
     ui_contract_version = 2

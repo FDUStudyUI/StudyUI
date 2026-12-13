@@ -571,7 +571,7 @@ def build_default_asset_graph() -> AssetGraph:
                 version="1.0.0",
                 scope="bundled",
                 domain="general",
-                entrypoint="materials_quality.agent.role_router:select_role",
+                entrypoint="materials_quality.assets.roles:ROLE_SPECS",
                 description=role.description,
                 applicability_scope=role.applicability_scope,
                 out_of_scope_cases=role.out_of_scope_cases,

@@ -6,7 +6,6 @@ import csv
 import hashlib
 import io
 import math
-import os
 import re
 import zipfile
 from pathlib import Path
@@ -29,72 +28,6 @@ SUPPORTED = {
 }
 NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 LIS_NUMBER = re.compile(r"^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$")
-READ_DENIAL = re.compile(
-    r"(?:不要|禁止|不得|不许|切勿|撤销).{0,12}(?:读取|访问|打开|检查|分析文件|文件访问)"
-    r"|(?:不允许|禁止).{0,8}文件(?:读取|访问)",
-    re.I,
-)
-
-
-def authorized_file(path, user_text):
-    """Only inspect a specific file explicitly supplied in this turn or session."""
-    if not isinstance(path, str) or not path.strip() or len(path) > 1200:
-        raise ValueError("请提供用户本轮明确指定的完整文件路径。")
-    if READ_DENIAL.search(str(user_text)):
-        raise PermissionError("用户已限制本次文件读取。")
-    clean_path = path.strip().strip("'\"").replace("\\", "/")
-    supplied = Path(clean_path)
-    cwd = Path.cwd()
-    original = cwd / supplied
-
-    message = str(user_text).replace("\\", "/")
-    quoted = re.compile(r"""(?<!\w)(?P<quote>["'`])(?P<path>[^\r\n]+?)(?P=quote)(?!\w)""")
-    mentions = {match["path"] for match in quoted.finditer(message)}
-    # Spaces are legal in paths. Unquoted paths occupy the whole line after
-    # an optional read instruction, so a suffix of a longer path cannot match.
-    prefix = re.compile(
-        r"^(?:请帮我|请|帮我|please\s+)?\s*"
-        r"(?:读取|访问|打开|检查|分析|研究|inspect|read|analy[sz]e|open|check)(?:\s+|[：:]\s*)",
-        re.IGNORECASE,
-    )
-    for line in quoted.sub("\x00", message).splitlines():
-        path_text = line.strip()
-        if path_text.endswith((".", "。", "!", "！", "?", "？")):
-            path_text = path_text[:-1].rstrip()
-        mentions.add(prefix.sub("", path_text, count=1))
-    candidates = {clean_path, original.as_posix()}
-    resolved = original.resolve()
-    for actual_path in (original, resolved):
-        candidates.add(actual_path.as_posix())
-        if actual_path.is_relative_to(cwd):
-            relative = actual_path.relative_to(cwd).as_posix()
-            candidates.update((relative, "./" + relative))
-
-    matched = bool(candidates & mentions)
-    if not matched and os.name == "nt":
-        lowercase_paths = {candidate.lower() for candidate in candidates}
-        for mention in mentions:
-            if mention.lower() in lowercase_paths:
-                mentioned_path = (cwd / mention).resolve()
-                if mentioned_path.as_posix() == resolved.as_posix():
-                    matched = True
-                    break
-    if not matched:
-        raise PermissionError("只能检查用户在会话中明确提供或提及的数据文件路径。")
-    if original.is_symlink():
-        raise ValueError("不支持符号链接文件；请提供真实文件路径。")
-    if not resolved.is_file():
-        raise ValueError(
-            f"文件不存在：{path.strip()}。请使用上传记录或项目目录返回的完整绝对路径；"
-            "仅提供文件名不会定位到会话上传目录。"
-        )
-    if resolved.suffix.casefold() not in SUPPORTED:
-        raise ValueError(
-            "仅支持本地 CSV、TSV、TXT、Markdown、DAT、XY、XYE、RAS、LIS 和 Excel 数据/证据文件。"
-        )
-    if resolved.stat().st_size > MAX_FILE_BYTES:
-        raise ValueError("文件超过结构检查的 25 MB 上限。")
-    return resolved
 
 
 def _labels(row, row_number):
@@ -293,6 +226,10 @@ def _workbook_sheets(book):
 def inspect_file(path):
     """Return format, file hash and structural metadata; omit numeric rows."""
     path = Path(path)
+    if path.suffix.casefold() not in SUPPORTED:
+        raise ValueError("Unsupported research file format")
+    if path.stat().st_size > MAX_FILE_BYTES:
+        raise ValueError("Research file exceeds 25 MB")
     raw = path.read_bytes()
     result = {
         "name": path.name,
