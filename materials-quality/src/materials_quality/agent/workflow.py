@@ -409,7 +409,7 @@ def ensure_result_preview(flow, catalog):
         }
         nodes.append(preview)
     connected = {
-        (edge.get("source"), edge.get("targetHandle"))
+        (edge.get("source"), (edge_handle(edge, "target") or {}).get("fieldName"))
         for edge in edges
         if isinstance(edge, dict) and edge.get("target") == preview.get("id")
     }
@@ -419,31 +419,49 @@ def ensure_result_preview(flow, catalog):
         for item in ((bundle.get("outputs") or []) if isinstance(bundle, dict) else [])
         if isinstance(item, dict)
     }
+    preview_fields = (preview.get("data") or {}).get("node", {}).get("template", {})
     for node in nodes:
         if not isinstance(node, dict) or node.get("id") == preview.get("id"):
             continue
         node_id = node.get("id")
         if not node_id or node_id in upstream:
             continue
-        outputs = {
-            item.get("name")
-            for item in (((node.get("data") or {}).get("node") or {}).get("outputs") or [])
-            if isinstance(item, dict)
-        }
+        node_data = node.get("data") or {}
+        node_outputs = (node_data.get("node") or {}).get("outputs") or []
+        outputs = {item.get("name"): item for item in node_outputs if isinstance(item, dict)}
         for source_name, target_name in _PREVIEW_INPUTS:
             if source_name not in outputs or source_name not in preview_outputs:
                 continue
             if (node_id, target_name) in connected:
                 continue
+            output = outputs[source_name]
+            output_types = output.get("types")
+            if not isinstance(output_types, list) or not output_types:
+                output_types = [output.get("selected")]
+            target_field = (
+                preview_fields.get(target_name) if isinstance(preview_fields, dict) else None
+            ) or {}
+            input_types = target_field.get("input_types")
+            # Canvas handles are objects; plain port names fail connection checks.
+            source_handle = {
+                "dataType": node_data.get("type"),
+                "id": node_id,
+                "name": source_name,
+                "output_types": output_types,
+            }
+            target_handle = {
+                "fieldName": target_name,
+                "id": preview["id"],
+                "inputTypes": list(input_types) if isinstance(input_types, list) else [],
+                "type": target_field.get("type") or "other",
+            }
             edge_id = f"reactflow__edge-{node_id}{source_name}-{preview['id']}{target_name}"
             edges.append(
                 {
                     "id": edge_id,
                     "source": node_id,
                     "target": preview["id"],
-                    "sourceHandle": source_name,
-                    "targetHandle": target_name,
-                    "data": {"sourceHandle": source_name, "targetHandle": target_name},
+                    "data": {"sourceHandle": source_handle, "targetHandle": target_handle},
                     "selected": False,
                     "animated": False,
                 }
