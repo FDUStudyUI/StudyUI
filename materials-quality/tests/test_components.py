@@ -47,7 +47,8 @@ def test_real_native_component_outputs_and_preserves_input(cls, config, want_pas
     if cls is MaterialUnitCheck:
         expected_ports.add("converted_table")
     assert {o["name"] for o in frontend["outputs"]} == expected_ports
-    assert all(o["group_outputs"] for o in frontend["outputs"])
+    # Multiple outputs are collapsed into one selector instead of separate ports.
+    assert not any(o["group_outputs"] for o in frontend["outputs"])
 
 
 @pytest.mark.parametrize(

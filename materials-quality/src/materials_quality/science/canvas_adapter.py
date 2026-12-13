@@ -324,6 +324,8 @@ def _lineage(envelopes):
 
 def _form_task_data(component, key, config, data):
     """Honor explicit native task controls without changing legacy auto-dispatch."""
+    if key == "stats.analysis":
+        key = f"stats.{config.get('method', 'grouped')}"
     if key not in {"stats.predict", "stats.evaluate"} or getattr(component, "ui_contract_version", 1) < 2:
         return data, None
     from .ui_schema import effective_mode
@@ -669,8 +671,18 @@ def _execute_single(component, key, config_override=None):
 def output_table(component, key):
     result, envelope = execute(component, key)
     if result.table is None:
+        item = get(key)
+        methods = item.get("table_methods")
+        method = envelope.get("provenance", {}).get("parameters", {}).get(item.get("method_path") or "method")
+        if methods is not None and method not in methods:
+            # The merged node keeps one static port list; methods without a
+            # table must not fail the whole build when the port is connected.
+            empty = DataFrame()
+            empty.attrs["table_available"] = False
+            empty.attrs["absence_reason"] = f"{item['title']} 的所选方法不产生表格。"
+            return empty
         if getattr(component, "ui_contract_version", 1) >= 2:
-            raise ValueError(f"{get(key)['title']} 当前方法不提供表格；请使用结果与追溯或生成文件输出。")
+            raise ValueError(f"{item['title']} 当前方法不提供表格；请使用结果与追溯或生成文件输出。")
         legacy = DataFrame()
         legacy.attrs["table_available"] = False
         legacy.attrs["absence_reason"] = "旧版兼容端口；该操作未产生表格，并非空数据集。"

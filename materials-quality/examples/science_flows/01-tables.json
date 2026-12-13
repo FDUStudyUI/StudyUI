@@ -99,9 +99,18 @@
               "cfg_delimiter": {
                 "tool_mode": false,
                 "trace_as_metadata": true,
-                "load_from_db": false,
-                "list": false,
-                "list_add_label": "Add More",
+                "options": [
+                  "auto",
+                  ",",
+                  ";",
+                  "|",
+                  "\t",
+                  " "
+                ],
+                "options_metadata": [],
+                "combobox": true,
+                "dialog_inputs": {},
+                "toggle": false,
                 "override_skip": false,
                 "required": false,
                 "placeholder": "",
@@ -113,11 +122,13 @@
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
-                "info": "auto 自动识别；手填一个实际字符，如逗号、分号、竖线或实际制表符；Excel 忽略。",
+                "info": "auto 自动识别；也可选择逗号、分号、竖线、制表符或空格，或手填一个实际字符；Excel 忽略。",
+                "real_time_refresh": true,
                 "title_case": false,
-                "track_in_telemetry": false,
+                "track_in_telemetry": true,
+                "external_options": {},
                 "type": "str",
-                "_input_type": "StrInput"
+                "_input_type": "DropdownInput"
               },
               "cfg_dtype": {
                 "tool_mode": false,
@@ -364,6 +375,29 @@
                 "type": "str",
                 "_input_type": "DropdownInput"
               },
+              "cfg_warnings": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "load_from_db": false,
+                "list": false,
+                "list_add_label": "Add More",
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_warnings",
+                "value": "",
+                "display_name": "运行提示（JSON）",
+                "advanced": true,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "演示流程使用；普通导入留空。",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "str",
+                "_input_type": "StrInput"
+              },
               "code": {
                 "type": "code",
                 "required": true,
@@ -469,7 +503,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -483,7 +517,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -497,7 +531,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -506,6 +540,7 @@
               "source_file",
               "cfg_path",
               "cfg_embedded",
+              "cfg_warnings",
               "cfg_encoding",
               "cfg_sheet",
               "cfg_header",
@@ -681,7 +716,7 @@
                 "placeholder": "",
                 "show": true,
                 "name": "cfg_output_dir",
-                "value": "@asset:output",
+                "value": "",
                 "display_name": "报告输出目录",
                 "advanced": true,
                 "api_editable": false,
@@ -821,7 +856,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -835,7 +870,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -849,7 +884,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -978,9 +1013,18 @@
               "cfg_delimiter": {
                 "tool_mode": false,
                 "trace_as_metadata": true,
-                "load_from_db": false,
-                "list": false,
-                "list_add_label": "Add More",
+                "options": [
+                  "auto",
+                  ",",
+                  ";",
+                  "|",
+                  "\t",
+                  " "
+                ],
+                "options_metadata": [],
+                "combobox": true,
+                "dialog_inputs": {},
+                "toggle": false,
                 "override_skip": false,
                 "required": false,
                 "placeholder": "",
@@ -992,11 +1036,13 @@
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
-                "info": "auto 自动识别；手填一个实际字符，如逗号、分号、竖线或实际制表符；Excel 忽略。",
+                "info": "auto 自动识别；也可选择逗号、分号、竖线、制表符或空格，或手填一个实际字符；Excel 忽略。",
+                "real_time_refresh": true,
                 "title_case": false,
-                "track_in_telemetry": false,
+                "track_in_telemetry": true,
+                "external_options": {},
                 "type": "str",
-                "_input_type": "StrInput"
+                "_input_type": "DropdownInput"
               },
               "cfg_dtype": {
                 "tool_mode": false,
@@ -1179,7 +1225,7 @@
                 "placeholder": "",
                 "show": true,
                 "name": "cfg_path",
-                "value": "@asset:samples.csv",
+                "value": "examples/science/data/01-tables-samples.csv",
                 "display_name": "本地文件路径",
                 "advanced": false,
                 "api_editable": false,
@@ -1242,6 +1288,29 @@
                 "external_options": {},
                 "type": "str",
                 "_input_type": "DropdownInput"
+              },
+              "cfg_warnings": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "load_from_db": false,
+                "list": false,
+                "list_add_label": "Add More",
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_warnings",
+                "value": "",
+                "display_name": "运行提示（JSON）",
+                "advanced": true,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "演示流程使用；普通导入留空。",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "str",
+                "_input_type": "StrInput"
               },
               "code": {
                 "type": "code",
@@ -1348,7 +1417,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -1362,7 +1431,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -1376,7 +1445,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -1385,6 +1454,7 @@
               "source_file",
               "cfg_path",
               "cfg_embedded",
+              "cfg_warnings",
               "cfg_encoding",
               "cfg_sheet",
               "cfg_header",
@@ -1825,7 +1895,7 @@
                 "placeholder": "",
                 "show": true,
                 "name": "cfg_path",
-                "value": "@asset:samples.sqlite",
+                "value": "examples/science/io/fixtures/samples.sqlite",
                 "display_name": "本地文件路径",
                 "advanced": false,
                 "api_editable": false,
@@ -2033,7 +2103,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -2047,7 +2117,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -2061,7 +2131,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -2240,7 +2310,7 @@
                 "name": "cfg_date_formats",
                 "value": {},
                 "display_name": "日期格式映射",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2574,7 +2644,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -2588,7 +2658,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -2602,7 +2672,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -2776,7 +2846,7 @@
                 "name": "cfg_group_by",
                 "value": [],
                 "display_name": "分组列",
-                "advanced": false,
+                "advanced": true,
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
@@ -2994,7 +3064,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -3008,7 +3078,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -3022,7 +3092,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -3289,7 +3359,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -3303,7 +3373,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -3317,7 +3387,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -3461,7 +3531,20 @@
                     "display_name": "运算符",
                     "type": "str",
                     "description": "运算符",
-                    "edit_mode": "inline"
+                    "edit_mode": "inline",
+                    "options": [
+                      "eq",
+                      "ne",
+                      "lt",
+                      "le",
+                      "gt",
+                      "ge",
+                      "in",
+                      "not_in",
+                      "contains",
+                      "isna",
+                      "notna"
+                    ]
                   },
                   {
                     "name": "value",
@@ -3721,7 +3804,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -3735,7 +3818,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -3749,7 +3832,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -4296,7 +4379,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -4310,7 +4393,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -4324,7 +4407,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -4467,9 +4550,27 @@
               "cfg_calibration_blank_column": {
                 "tool_mode": false,
                 "trace_as_metadata": true,
-                "load_from_db": false,
-                "list": false,
-                "list_add_label": "Add More",
+                "options": [
+                  "sample_id",
+                  "specimen",
+                  "group",
+                  "condition",
+                  "replicate",
+                  "x",
+                  "y",
+                  "value",
+                  "strain",
+                  "stress",
+                  "temperature",
+                  "date",
+                  "time",
+                  "source_id",
+                  "text"
+                ],
+                "options_metadata": [],
+                "combobox": true,
+                "dialog_inputs": {},
+                "toggle": false,
                 "override_skip": false,
                 "required": false,
                 "placeholder": "",
@@ -4482,17 +4583,41 @@
                 "input_types": [],
                 "dynamic": false,
                 "info": "可选。填写后用对应行的空白值。",
+                "real_time_refresh": true,
                 "title_case": false,
-                "track_in_telemetry": false,
+                "track_in_telemetry": true,
+                "external_options": {},
                 "type": "str",
-                "_input_type": "StrInput"
+                "_input_type": "DropdownInput"
               },
               "cfg_calibration_input_unit": {
                 "tool_mode": false,
                 "trace_as_metadata": true,
-                "load_from_db": false,
-                "list": false,
-                "list_add_label": "Add More",
+                "options": [
+                  "unspecified",
+                  "cm^-1",
+                  "nm",
+                  "um",
+                  "eV",
+                  "THz",
+                  "px",
+                  "nm",
+                  "um",
+                  "mm",
+                  "cm",
+                  "m",
+                  "s",
+                  "min",
+                  "h",
+                  "ms",
+                  "mg",
+                  "g",
+                  "kg"
+                ],
+                "options_metadata": [],
+                "combobox": true,
+                "dialog_inputs": {},
+                "toggle": false,
                 "override_skip": false,
                 "required": false,
                 "placeholder": "",
@@ -4505,10 +4630,12 @@
                 "input_types": [],
                 "dynamic": false,
                 "info": "标准信号、空白、参考必须使用同一单位。",
+                "real_time_refresh": true,
                 "title_case": false,
-                "track_in_telemetry": false,
+                "track_in_telemetry": true,
+                "external_options": {},
                 "type": "str",
-                "_input_type": "StrInput"
+                "_input_type": "DropdownInput"
               },
               "cfg_calibration_output": {
                 "tool_mode": false,
@@ -4536,9 +4663,26 @@
               "cfg_calibration_output_unit": {
                 "tool_mode": false,
                 "trace_as_metadata": true,
-                "load_from_db": false,
-                "list": false,
-                "list_add_label": "Add More",
+                "options": [
+                  "unspecified",
+                  "Pa",
+                  "kPa",
+                  "MPa",
+                  "GPa",
+                  "bar",
+                  "atm",
+                  "mol/L",
+                  "mmol/L",
+                  "umol/L",
+                  "ppm",
+                  "ppb",
+                  "wt%",
+                  "at%"
+                ],
+                "options_metadata": [],
+                "combobox": true,
+                "dialog_inputs": {},
+                "toggle": false,
                 "override_skip": false,
                 "required": false,
                 "placeholder": "",
@@ -4551,10 +4695,12 @@
                 "input_types": [],
                 "dynamic": false,
                 "info": "填写已知标准的实际单位，例如 MPa。",
+                "real_time_refresh": true,
                 "title_case": false,
-                "track_in_telemetry": false,
+                "track_in_telemetry": true,
+                "external_options": {},
                 "type": "str",
-                "_input_type": "StrInput"
+                "_input_type": "DropdownInput"
               },
               "cfg_calibration_reference": {
                 "tool_mode": false,
@@ -4581,9 +4727,27 @@
               "cfg_calibration_reference_column": {
                 "tool_mode": false,
                 "trace_as_metadata": true,
-                "load_from_db": false,
-                "list": false,
-                "list_add_label": "Add More",
+                "options": [
+                  "sample_id",
+                  "specimen",
+                  "group",
+                  "condition",
+                  "replicate",
+                  "x",
+                  "y",
+                  "value",
+                  "strain",
+                  "stress",
+                  "temperature",
+                  "date",
+                  "time",
+                  "source_id",
+                  "text"
+                ],
+                "options_metadata": [],
+                "combobox": true,
+                "dialog_inputs": {},
+                "toggle": false,
                 "override_skip": false,
                 "required": false,
                 "placeholder": "",
@@ -4596,10 +4760,12 @@
                 "input_types": [],
                 "dynamic": false,
                 "info": "可选。填写后用对应行的参考值。",
+                "real_time_refresh": true,
                 "title_case": false,
-                "track_in_telemetry": false,
+                "track_in_telemetry": true,
+                "external_options": {},
                 "type": "str",
-                "_input_type": "StrInput"
+                "_input_type": "DropdownInput"
               },
               "cfg_calibration_reference_enabled": {
                 "tool_mode": false,
@@ -4926,7 +5092,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -4940,7 +5106,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -4954,7 +5120,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -5186,7 +5352,7 @@
                 "placeholder": "",
                 "show": true,
                 "name": "cfg_output_dir",
-                "value": "@asset:output",
+                "value": "",
                 "display_name": "导出目录",
                 "advanced": true,
                 "api_editable": false,
@@ -5325,7 +5491,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -5339,7 +5505,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -5353,7 +5519,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -5367,7 +5533,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],

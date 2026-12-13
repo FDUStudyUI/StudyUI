@@ -99,9 +99,18 @@
               "cfg_delimiter": {
                 "tool_mode": false,
                 "trace_as_metadata": true,
-                "load_from_db": false,
-                "list": false,
-                "list_add_label": "Add More",
+                "options": [
+                  "auto",
+                  ",",
+                  ";",
+                  "|",
+                  "\t",
+                  " "
+                ],
+                "options_metadata": [],
+                "combobox": true,
+                "dialog_inputs": {},
+                "toggle": false,
                 "override_skip": false,
                 "required": false,
                 "placeholder": "",
@@ -113,11 +122,13 @@
                 "api_editable": false,
                 "input_types": [],
                 "dynamic": false,
-                "info": "auto 自动识别；手填一个实际字符，如逗号、分号、竖线或实际制表符；Excel 忽略。",
+                "info": "auto 自动识别；也可选择逗号、分号、竖线、制表符或空格，或手填一个实际字符；Excel 忽略。",
+                "real_time_refresh": true,
                 "title_case": false,
-                "track_in_telemetry": false,
+                "track_in_telemetry": true,
+                "external_options": {},
                 "type": "str",
-                "_input_type": "StrInput"
+                "_input_type": "DropdownInput"
               },
               "cfg_dtype": {
                 "tool_mode": false,
@@ -364,6 +375,29 @@
                 "type": "str",
                 "_input_type": "DropdownInput"
               },
+              "cfg_warnings": {
+                "tool_mode": false,
+                "trace_as_metadata": true,
+                "load_from_db": false,
+                "list": false,
+                "list_add_label": "Add More",
+                "override_skip": false,
+                "required": false,
+                "placeholder": "",
+                "show": true,
+                "name": "cfg_warnings",
+                "value": "",
+                "display_name": "运行提示（JSON）",
+                "advanced": true,
+                "api_editable": false,
+                "input_types": [],
+                "dynamic": false,
+                "info": "演示流程使用；普通导入留空。",
+                "title_case": false,
+                "track_in_telemetry": false,
+                "type": "str",
+                "_input_type": "StrInput"
+              },
               "code": {
                 "type": "code",
                 "required": true,
@@ -469,7 +503,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -483,7 +517,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -497,7 +531,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -506,6 +540,7 @@
               "source_file",
               "cfg_path",
               "cfg_embedded",
+              "cfg_warnings",
               "cfg_encoding",
               "cfg_sheet",
               "cfg_header",
@@ -681,7 +716,7 @@
                 "placeholder": "",
                 "show": true,
                 "name": "cfg_output_dir",
-                "value": "@asset:output",
+                "value": "",
                 "display_name": "报告输出目录",
                 "advanced": true,
                 "api_editable": false,
@@ -821,7 +856,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -835,7 +870,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -849,7 +884,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -1194,7 +1229,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -1208,7 +1243,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -1222,7 +1257,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -1514,7 +1549,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -1528,7 +1563,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -1542,7 +1577,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -1926,7 +1961,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -1940,7 +1975,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -1954,7 +1989,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -2196,7 +2231,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -2210,7 +2245,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -2224,7 +2259,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -2346,7 +2381,7 @@
                 "placeholder": "",
                 "show": true,
                 "name": "cfg_output_dir",
-                "value": "@asset:output",
+                "value": "",
                 "display_name": "保存目录",
                 "advanced": true,
                 "api_editable": false,
@@ -2515,7 +2550,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -2529,7 +2564,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -2543,7 +2578,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -2557,7 +2592,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -2915,7 +2950,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -2929,7 +2964,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               },
               {
@@ -2943,7 +2978,7 @@
                 "value": "__UNDEFINED__",
                 "cache": false,
                 "allows_loop": false,
-                "group_outputs": true,
+                "group_outputs": false,
                 "tool_mode": true
               }
             ],
@@ -3019,6 +3054,29 @@
             "inputTypes": [
               "Data",
               "JSON"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "source": "ScienceIoTableImport-09-literature",
+        "target": "ScienceLitSearch-search",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ScienceIoTableImport",
+            "id": "ScienceIoTableImport-09-literature",
+            "name": "table",
+            "output_types": [
+              "Table"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "input_table",
+            "id": "ScienceLitSearch-search",
+            "inputTypes": [
+              "DataFrame",
+              "Table"
             ],
             "type": "other"
           }

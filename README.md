@@ -18,7 +18,7 @@ Web 界面沿用 DSH 的对话、工作区和控制面板，并集成工作流�
 
 Python 服务负责材料数据、方法协议、MCP 工具、工作流存储和 lfx 科学计算，不再运行另一套 Agent 循环。画布工作流保留为可检查、可恢复的 JSON；科学节点输出来源、参数、结果和警告。
 
-资产包括 70 个登记的材料科学节点、45 条参考资产和科研技能包。材料数据可经过导入、质量检查、科学计算、绘图和报告形成完整流程。
+资产包括 71 个登记的材料科学节点、45 条参考资产和科研技能包。材料数据可经过导入、质量检查、科学计算、绘图和报告形成完整流程。
 
 ### 核心能力
 
@@ -105,7 +105,7 @@ flowchart LR
 
 ## 节点类型与完整清单
 
-节点覆盖 10 个类别，共 **70 个登记组件**。科学计算节点使用操作 key 标识（如 `materials.xrd`）；质量、批量、Skills 等原生组件使用组件类名标识（如 `MaterialUnitCheck`）。
+节点覆盖 10 个类别，共 **71 个登记组件**。科学计算节点使用操作 key 标识（如 `materials.xrd`）；质量、批量、Skills 等原生组件使用组件类名标识（如 `MaterialUnitCheck`）。
 
 | 类别 | 数量 | 主要能力 |
 |---|---:|---|
@@ -114,14 +114,14 @@ flowchart LR
 | 预处理 | 6 | 筛选、缺失值、单位换算、整形、合并、归一化 |
 | 数据质量 | 8 | 模式、缺失、类型、单位、重复、异常和报告汇总 |
 | 材料分析 | 8 | XRD、光谱、热分析、力学、SEM/EDS、显微结构、电学 |
-| 统计与建模 | 8 | 分组统计、分布、相关、显著性、回归、预测、模型评估 |
+| 统计与建模 | 9 | 统计（分组汇总/分布/相关/显著性/多重比较/回归/预测/评估） |
 | 可视化与导出 | 6 | 科研图、CSV/Excel、HTML/Markdown 报告 |
 | 批量处理 | 10 | 多文件、多样品、逐曲线光谱、时序和跨文件比较 |
 | 文献与证据 | 8 | 检索、元数据、证据抽取、比较、来源登记 |
 | Skills 与 AI | 3 | 科研技能规划/执行、AI 分析子代理 |
 
 <details>
-<summary><strong>展开完整节点清单（70 个）</strong></summary>
+<summary><strong>展开完整节点清单（71 个）</strong></summary>
 
 ### 数据接入（7）
 
@@ -193,20 +193,15 @@ XRD、光谱、热分析、力学、SEM/EDS、显微结构和电学。
 | TG/DSC 热分析 | `materials.thermal` |
 | XRD 数据处理 | `materials.xrd` |
 
-### 统计与建模（8）
+### 统计与建模（9）
 
-分组统计、分布、相关、显著性、回归、预测和评估。
+画布只显示合并后的「统计」节点；选择方法后只出现该方法需要的参数。
 
 | 节点 | 类型标识 |
 |---|---|
-| 相关性分析 | `stats.correlation` |
-| 分布检查 | `stats.distribution` |
-| 模型评估 | `stats.evaluate` |
-| 分组统计 | `stats.grouped` |
-| 多重比较 | `stats.multiple` |
-| 预测模型 | `stats.predict` |
-| 回归分析 | `stats.regression` |
-| 显著性检验 | `stats.significance` |
+| 统计 | `stats.analysis` |
+
+旧版按方法拆分的 `stats.grouped`、`stats.distribution`、`stats.correlation`、`stats.significance`、`stats.multiple`、`stats.regression`、`stats.predict`、`stats.evaluate` 仍可加载既有流程，但不再出现在节点栏和示例中。
 
 ### 可视化与导出（6）
 
@@ -364,7 +359,7 @@ StudyUI/
 │  └─ spikes/                           # 技术预研
 ├─ demo_datasets/                       # 五个演示的原始数据
 ├─ materials-quality/
-│  ├─ components/                       # 48 个生成的科学组件（70 个登记节点的操作键部分）
+│  ├─ components/                       # 49 个生成的科学组件（71 个登记节点的操作键部分）
 │  ├─ src/materials_quality/
 │  │  ├─ agent/                         # 材料服务、原生内核接口、MCP 与科学工作流执行
 │  │  ├─ science/                       # 科学计算、节点目录与表单适配
