@@ -69,8 +69,9 @@ class Flow:
         self.depth = {self.source.get_id(): 0}
         self.operations = {}
         self.methods = {}
+        self.labels = {self.source.get_id(): "示例数据"}
 
-    def add(self, alias, key, config=None, *, table=None, upstream=None, tables=(), reports=()):
+    def add(self, alias, key, config=None, *, table=None, upstream=None, tables=(), reports=(), label=None):
         node = component_class(key)()
         node.set_id(f"{node.name}-{alias}")
         config = _resolve_asset_values(config or {}, self.assets)
@@ -120,6 +121,8 @@ class Flow:
         self.operations[alias] = key
         if key == "stats.analysis":
             self.methods[alias] = config.get("method")
+        if label:
+            self.labels[node.get_id()] = label
         self.depth[node.get_id()] = 1 + max(self.depth[p.get_id()] for p in parents)
         return alias
 
@@ -146,6 +149,10 @@ class Flow:
             vertex["position"] = {"x": depth * 575, "y": count[depth] * 740}
             count[depth] += 1
             vertex["type"] = "genericNode"
+            # Repeated component types (five 统计 branches) are indistinguishable
+            # on the canvas, so examples carry a per-node label.
+            if vertex["id"] in self.labels:
+                vertex["data"]["node"]["display_name"] = self.labels[vertex["id"]]
         return payload
 
 
@@ -153,9 +160,13 @@ def table_flow():
     f = Flow(
         "01-tables",
         "01 表格整理与单位换算（合成）",
+        records=[
+            {"文件": "samples.csv", "用途": "缺失值、单位与筛选的初始数据"},
+            {"文件": "samples.sqlite", "用途": "数据库中的参考强度"},
+        ],
         assets={"samples.csv": b"sample,value\nA1,12\nB2,\nC3,56\n", "samples.sqlite": IO / "samples.sqlite"},
     )
-    f.add("csv", "io.table_import", {"path": "@asset:samples.csv"})
+    f.add("csv", "io.table_import", {"path": "@asset:samples.csv"}, label="初始数据（CSV）")
     f.add(
         "sql",
         "io.database_import",
@@ -164,6 +175,7 @@ def table_flow():
             "path": "@asset:samples.sqlite",
             "query": "SELECT sample, value AS reference_MPa FROM samples",
         },
+        label="数据库参考值",
     )
     f.add(
         "types",
@@ -211,6 +223,10 @@ def documents_flow():
     f = Flow(
         "02-documents",
         "02 PDF 与定宽文本提取（合成）",
+        records=[
+            {"文件": "native.pdf", "用途": "原生文本与表格提取"},
+            {"文件": "fixed-width.txt", "用途": "定宽列解析"},
+        ],
         assets={"native.pdf": IO / "native.pdf", "fixed.txt": IO / "fixed-width.txt"},
     )
     f.add("pdf", "io.pdf_import", {"path": "@asset:native.pdf"})
@@ -229,6 +245,10 @@ def images_flow():
     f = Flow(
         "03-images",
         "03 图像 OCR、表格与标定曲线（合成）",
+        records=[
+            {"文件": "table.png", "用途": "OCR 与图像表格"},
+            {"文件": "curve.png", "用途": "标定曲线数字化"},
+        ],
         assets={"table.png": IO / "table.png", "curve.png": IO / "curve.png"},
     )
     f.add("image", "io.image_import", {"path": "@asset:table.png"})
@@ -255,9 +275,13 @@ def spectra_flow():
     f = Flow(
         "04-spectra",
         "04 仪器衍射与振动光谱（合成）",
+        records=[
+            {"文件": "mixture.xy", "用途": "衍射全谱与参考库拟合"},
+            {"文件": "spectrum.csv", "用途": "原始与扣基线光谱"},
+        ],
         assets={"mixture.xy": xy, "spectrum.csv": MAT / "synthetic_spectrum.csv"},
     )
-    f.add("instrument", "io.instrument_import", {"path": "@asset:mixture.xy"})
+    f.add("instrument", "io.instrument_import", {"path": "@asset:mixture.xy"}, label="衍射谱（XY）")
     f.add(
         "xrd",
         "materials.xrd",
@@ -265,7 +289,7 @@ def spectra_flow():
         table="instrument",
         reports=["instrument"],
     )
-    f.add("spectrum", "io.table_import", {"path": "@asset:spectrum.csv"})
+    f.add("spectrum", "io.table_import", {"path": "@asset:spectrum.csv"}, label="光谱（CSV）")
     f.add(
         "raman",
         "materials.spectra",
@@ -309,7 +333,7 @@ def mechanical_flow():
         table="fixture",
         upstream="mechanics",
     )
-    f.add("heat", "io.table_import", {"path": "@asset:dsc.csv"})
+    f.add("heat", "io.table_import", {"path": "@asset:dsc.csv"}, label="DSC 原始热流")
     f.add(
         "dsc",
         "materials.thermal",
@@ -332,12 +356,16 @@ def morphology_flow():
     f = Flow(
         "06-morphology",
         "06 显微孔隙与 EDS 成分（合成）",
+        records=[
+            {"文件": "micrograph.png", "用途": "孔隙分割与面积统计"},
+            {"文件": "composition.csv", "用途": "定量 EDS 成分"},
+        ],
         assets={
             "micrograph.png": MAT / "synthetic_micrograph.png",
             "composition.csv": MAT / "synthetic_quantified_eds.csv",
         },
     )
-    f.add("image", "io.image_import", {"path": "@asset:micrograph.png"})
+    f.add("image", "io.image_import", {"path": "@asset:micrograph.png"}, label="显微照片")
     f.add(
         "pores",
         "materials.microstructure",
@@ -364,19 +392,28 @@ def statistics_flow():
         "stats.analysis",
         {"method": "grouped", "group": "group", "columns": ["value"]},
         table="fixture",
+        label="分组汇总",
     )
-    f.add("distribution", "stats.analysis", {"method": "distribution", "column": "value"}, table="fixture")
+    f.add(
+        "distribution",
+        "stats.analysis",
+        {"method": "distribution", "column": "value"},
+        table="fixture",
+        label="分布检查",
+    )
     f.add(
         "correlation",
         "stats.analysis",
         {"method": "correlation", "columns": ["x", "y"], "correlation_method": "pearson"},
         table="fixture",
+        label="相关性",
     )
     f.add(
         "anova",
         "stats.analysis",
         {"method": "significance", "group": "group", "column": "value", "significance_method": "anova"},
         table="fixture",
+        label="显著性检验",
     )
     f.add(
         "tukey",
@@ -384,6 +421,7 @@ def statistics_flow():
         {"method": "multiple", "group": "group", "column": "value", "multiple_method": "tukey"},
         table="fixture",
         upstream="anova",
+        label="多重比较",
     )
     f.add(
         "box",
@@ -413,6 +451,7 @@ def model_flow():
             "preprocess.filter",
             {"conditions": [{"column": "partition", "op": "eq", "value": alias}]},
             table="fixture",
+            label="训练集" if alias == "development" else "测试集",
         )
     f.add(
         "train",
@@ -427,6 +466,7 @@ def model_flow():
         },
         table="development",
         upstream="development",
+        label="回归训练",
     )
     f.add(
         "predict",
@@ -435,6 +475,7 @@ def model_flow():
         table="external",
         upstream="train",
         reports=["external"],
+        label="模型预测",
     )
     f.add(
         "evaluate",
@@ -442,6 +483,7 @@ def model_flow():
         {"method": "evaluate", "y_true": "y", "y_pred": "y_pred"},
         table="predict",
         upstream="predict",
+        label="模型评估",
     )
     f.add(
         "plot",
@@ -472,6 +514,7 @@ def literature_flow():
         "lit.search",
         {"provider": "local", "method": "boolean", "query": "ZnO AND NOT GaN"},
         table="fixture",
+        label="文献检索",
     )
     f.add("metadata", "lit.metadata", {"provider": "local"}, table="search", upstream="search")
     pattern = (
